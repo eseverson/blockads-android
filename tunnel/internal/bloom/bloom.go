@@ -16,6 +16,8 @@ const (
 	bloomVersion = 1
 	// Header: magic(4) + version(4) + bitCount(8) + hashCount(4) + padding(4) = 24 bytes
 	bloomHeaderSize = 24
+	// Far above what OptimalBloomParams yields; bounds per-lookup work on a corrupt header.
+	maxHashCount = 64
 )
 
 // BloomFilter is a memory-mapped, read-only probabilistic data structure.
@@ -175,6 +177,11 @@ func LoadBloomFilter(path string) (*BloomFilter, error) {
 
 	bitCount := binary.BigEndian.Uint64(data[8:16])
 	hashCount := binary.BigEndian.Uint32(data[16:20])
+	if bitCount == 0 || hashCount == 0 || hashCount > maxHashCount {
+		unix.Munmap(data)
+		f.Close()
+		return nil, fmt.Errorf("invalid bloom params: bitCount=%d hashCount=%d", bitCount, hashCount)
+	}
 
 	expectedSize := int64(bloomHeaderSize) + int64(bitCount/8)
 	if size < expectedSize {

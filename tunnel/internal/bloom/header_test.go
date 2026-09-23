@@ -33,7 +33,6 @@ func TestLoadBloomFilterRejectsBadParams(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			t.Skip("known bug: LoadBloomFilter accepts zero bits or an out-of-range hash count")
 			bf, err := LoadBloomFilter(writeBloomFile(t, c.bitCount, c.hashCount, make([]byte, 8)))
 			if err == nil {
 				bf.Close()
