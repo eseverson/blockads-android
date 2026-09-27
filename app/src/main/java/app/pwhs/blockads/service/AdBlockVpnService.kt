@@ -79,16 +79,18 @@ class AdBlockVpnService : VpnService() {
         fun requestRestart(context: Context) {
             val s = status.state.value
             if (s == VpnState.RUNNING || s == VpnState.STARTING) {
-                context.startService(Intent(context, AdBlockVpnService::class.java).apply { action = ACTION_RESTART })
+                context.tryStartService(Intent(context, AdBlockVpnService::class.java).apply { action = ACTION_RESTART })
             }
         }
 
-        fun start(context: Context) {
-            context.startService(Intent(context, AdBlockVpnService::class.java).apply { action = ACTION_START })
-        }
+        // ACTION_START always reaches startForeground (or finds the service already foreground).
+        fun start(context: Context): Boolean = context.tryStartService(
+            Intent(context, AdBlockVpnService::class.java).apply { action = ACTION_START },
+            foreground = true,
+        )
 
         fun stop(context: Context) {
-            context.startService(Intent(context, AdBlockVpnService::class.java).apply { action = ACTION_STOP })
+            context.tryStartService(Intent(context, AdBlockVpnService::class.java).apply { action = ACTION_STOP })
         }
 
         var activeTunnelAdapter: GoTunnelAdapter? = null

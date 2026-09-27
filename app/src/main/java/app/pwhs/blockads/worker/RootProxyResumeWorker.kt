@@ -1,8 +1,6 @@
 package app.pwhs.blockads.worker
 
 import android.content.Context
-import android.content.Intent
-import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import app.pwhs.blockads.service.RootProxyService
@@ -19,15 +17,7 @@ class RootProxyResumeWorker(
 
     override suspend fun doWork(): Result {
         return try {
-            val intent = Intent(applicationContext, RootProxyService::class.java).apply {
-                action = RootProxyService.ACTION_START
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                applicationContext.startForegroundService(intent)
-            } else {
-                applicationContext.startService(intent)
-            }
-            Result.success()
+            if (RootProxyService.start(applicationContext)) Result.success() else Result.retry()
         } catch (e: Exception) {
             Timber.e(e, "Failed to resume Root Proxy")
             Result.retry()
