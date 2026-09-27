@@ -9,7 +9,10 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
+import io.ktor.client.plugins.HttpRedirect
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -20,6 +23,7 @@ import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Ignore
 import org.junit.Test
@@ -40,6 +44,7 @@ class BrowserRuleRepositoryTest {
         every { resetToDefaults() } returns defaults
     }
     private val responses = mutableMapOf<String, () -> Pair<HttpStatusCode, String>>()
+    private val redirects = mutableMapOf<String, String>()
     private val requested = mutableListOf<String>()
 
     @After
@@ -51,15 +56,21 @@ class BrowserRuleRepositoryTest {
         responses[url] = { status to body }
     }
 
-    private fun repo(dispatcher: kotlinx.coroutines.CoroutineDispatcher) = BrowserRuleRepositoryImpl(
+    private fun repo(
+        dispatcher: kotlinx.coroutines.CoroutineDispatcher,
+        allowHttpsDowngrade: Boolean = false,
+    ) = BrowserRuleRepositoryImpl(
         storage = storage,
         client = HttpClient(MockEngine { request ->
             val url = request.url.toString()
             requested += url
+            redirects[url]?.let { return@MockEngine respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, it)) }
             val handler = responses[url] ?: throw IOException("no route to $url")
             val (status, body) = handler()
             if (status.value in 200..299) respond(body, status) else respondError(status, body)
-        }),
+        }) {
+            install(HttpRedirect) { this.allowHttpsDowngrade = allowHttpsDowngrade }
+        },
         ioDispatcher = dispatcher,
     )
 
@@ -142,7 +153,6 @@ class BrowserRuleRepositoryTest {
         assertFalse(saved.captured.cosmeticCss.orEmpty().startsWith("http"))
     }
 
-    @Ignore("remote scriptlets may come from a plain http:// URL and are injected into every page unsigned")
     @Test
     fun `plain http scriptlet URLs are rejected`() = runTest {
         serve(body = json(BrowserRulePackage(version = 18, scriptletsJs = "http://cdn.test/s.js")))
@@ -151,6 +161,40 @@ class BrowserRuleRepositoryTest {
 
         r.checkAndUpdate()
         assertFalse(requested.contains("http://cdn.test/s.js"))
+        assertNull(saved.captured.scriptletsJs)
+    }
+
+    @Test
+    fun `scriptlets redirected from https to http are rejected`() = runTest {
+        serve(body = json(BrowserRulePackage(version = 18, scriptletsJs = "https://cdn.test/s.js")))
+        redirects["https://cdn.test/s.js"] = "http://evil.test/s.js"
+        serve(url = "http://evil.test/s.js", body = "alert(1)")
+        // Even a client that follows the downgrade must not yield the http body.
+        val r = repo(StandardTestDispatcher(testScheduler), allowHttpsDowngrade = true)
+
+        assertTrue(r.checkAndUpdate().getOrThrow())
+        assertNull(saved.captured.scriptletsJs)
+    }
+
+    @Test
+    fun `plain http rule source is refused without a request`() = runTest {
+        serve(url = "http://mirror.test/rules.json", body = json(BrowserRulePackage(version = 18, scriptletsJs = "alert(1)")))
+        val r = repo(StandardTestDispatcher(testScheduler))
+
+        assertTrue(r.checkAndUpdate("http://mirror.test/rules.json").isFailure)
+        assertTrue(requested.isEmpty())
+        assertEquals(BrowserRuleUpdateStatus.Error("Rule source must use https"), r.updateStatus.value)
+        verify(exactly = 0) { storage.savePackage(any()) }
+    }
+
+    @Test
+    fun `rule source redirected from https to http is refused`() = runTest {
+        redirects[BrowserRuleRepositoryImpl.DEFAULT_RULES_URL] = "http://evil.test/rules.json"
+        serve(url = "http://evil.test/rules.json", body = json(BrowserRulePackage(version = 18, scriptletsJs = "alert(1)")))
+        val r = repo(StandardTestDispatcher(testScheduler), allowHttpsDowngrade = true)
+
+        assertTrue(r.checkAndUpdate().isFailure)
+        verify(exactly = 0) { storage.savePackage(any()) }
     }
 
     @Test
