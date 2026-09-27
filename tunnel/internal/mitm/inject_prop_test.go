@@ -129,7 +129,6 @@ func TestInjectorKnownBugs(t *testing.T) {
 		}
 	})
 	t.Run("non-ASCII shifts offsets", func(t *testing.T) {
-		t.Skip("known bug: bytes.ToLower changes length on non-ASCII input, misplacing tags or panicking")
 		for _, in := range []string{"Ⱥ<head>X", "\xff\xff<head>X"} {
 			func() {
 				defer func() {
@@ -185,16 +184,12 @@ func FuzzInjectingReader(f *testing.F) {
 	f.Add([]byte("<HEAD>"), uint8(1), uint8(1))
 	f.Add([]byte("a<he"), uint8(2), uint8(3))
 	f.Add([]byte("<header>"), uint8(3), uint8(200))
+	f.Add([]byte("\xff\xff<head>X"), uint8(0), uint8(63))
 	f.Fuzz(func(t *testing.T, in []byte, which, bufSize uint8) {
 		if bytes.Contains(in, []byte(injectionTags)) {
 			t.Skip("input already contains the tags")
 		}
 		names := []string{"whole", "onebyte", "half", "dataerr"}
-		for _, c := range in {
-			if c >= 0x80 {
-				t.Skip("known bug: non-ASCII input shifts offsets (may panic)")
-			}
-		}
 		mk := injectReaders[names[int(which)%len(names)]]
 		out := readInjected(t, mk(in), int(bufSize)+1)
 		stripped, injected := stripInjection(out)

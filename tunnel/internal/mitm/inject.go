@@ -121,7 +121,7 @@ func (r *injectingReader) Read(p []byte) (int, error) {
 	}
 
 	// Search for <head in the data first (case-insensitive)
-	lower := bytes.ToLower(data)
+	lower := asciiLower(data)
 	idx := bytes.Index(lower, headTagBytes) // finds "<head"
 
 	if idx < 0 {
@@ -146,7 +146,7 @@ func (r *injectingReader) Read(p []byte) (int, error) {
 			carryLen = len(data)
 		}
 		// Only carry if there's a potential partial match at the end
-		endBytes := bytes.ToLower(data[len(data)-carryLen:])
+		endBytes := asciiLower(data[len(data)-carryLen:])
 		hasPartial := false
 		for i := 1; i <= carryLen; i++ {
 			if bytes.Equal(endBytes[carryLen-i:], headTagBytes[:i]) {
@@ -206,6 +206,19 @@ func (r *injectingReader) Read(p []byte) (int, error) {
 
 	tagEnd := idx + closeIdx + 1
 	return r.doInject(p, data, tagEnd, err)
+}
+
+// asciiLower lowercases A-Z only, so offsets into the result stay valid in b
+// (bytes.ToLower re-encodes non-ASCII and invalid UTF-8, changing the length).
+func asciiLower(b []byte) []byte {
+	out := make([]byte, len(b))
+	for i, c := range b {
+		if 'A' <= c && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		out[i] = c
+	}
+	return out
 }
 
 // doInject splices the lightweight asset tags into the data buffer right at tagEnd.
