@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -92,14 +91,8 @@ type Engine struct {
 	appResolver     AppResolver
 	appUidResolver  AppUidResolver
 
-	adTries    []*MmapTrie
-	adTrieIDs  []string
-	secTries   []*MmapTrie
-	secTrieIDs []string
-
-	// Bloom filters for fast pre-filtering (skip trie if definitely clean)
-	adBlooms  []*BloomFilter
-	secBlooms []*BloomFilter
+	// filters is read lock-free on the lookup hot path; see filterSet.
+	filters atomic.Pointer[filterSet]
 
 	mu         sync.Mutex
 	running    bool
@@ -237,104 +230,7 @@ func (e *Engine) SetDomainChecker(checker DomainChecker) {
 // SetTries loads the native memory-mapped domain tries and bloom filters for blazing-fast lookups in Go.
 // It accepts the comma-separated absolute paths to the ad/security binary trie files and their corresponding bloom filter files.
 func (e *Engine) SetTries(adTriePathsCsv, secTriePathsCsv, adBloomPathsCsv, secBloomPathsCsv string) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-
-	// Close old tries
-	for _, t := range e.adTries {
-		if t != nil {
-			t.Close()
-		}
-	}
-	e.adTries = nil
-	e.adTrieIDs = nil
-
-	for _, t := range e.secTries {
-		if t != nil {
-			t.Close()
-		}
-	}
-	e.secTries = nil
-	e.secTrieIDs = nil
-
-	// Close old bloom filters
-	for _, bf := range e.adBlooms {
-		if bf != nil {
-			bf.Close()
-		}
-	}
-	e.adBlooms = nil
-
-	for _, bf := range e.secBlooms {
-		if bf != nil {
-			bf.Close()
-		}
-	}
-	e.secBlooms = nil
-
-	// Load ad tries
-	for _, path := range strings.Split(adTriePathsCsv, ",") {
-		path = strings.TrimSpace(path)
-		if path == "" {
-			continue
-		}
-		t, err := LoadMmapTrie(path)
-		if err != nil {
-			logf("Failed to load Ad Trie from %s: %v", path, err)
-		} else {
-			e.adTries = append(e.adTries, t)
-			id := strings.TrimSuffix(filepath.Base(path), ".trie")
-			e.adTrieIDs = append(e.adTrieIDs, id)
-			logf("Loaded Ad Trie from Go native Mmap: %s", path)
-		}
-	}
-
-	// Load security tries
-	for _, path := range strings.Split(secTriePathsCsv, ",") {
-		path = strings.TrimSpace(path)
-		if path == "" {
-			continue
-		}
-		t, err := LoadMmapTrie(path)
-		if err != nil {
-			logf("Failed to load Security Trie from %s: %v", path, err)
-		} else {
-			e.secTries = append(e.secTries, t)
-			id := strings.TrimSuffix(filepath.Base(path), ".trie")
-			e.secTrieIDs = append(e.secTrieIDs, id)
-			logf("Loaded Security Trie from Go native Mmap: %s", path)
-		}
-	}
-
-	// Load ad bloom filter
-	for _, path := range strings.Split(adBloomPathsCsv, ",") {
-		path = strings.TrimSpace(path)
-		if path == "" {
-			continue
-		}
-		bf, err := LoadBloomFilter(path)
-		if err != nil {
-			logf("Failed to load Ad Bloom Filter from %s: %v", path, err)
-		} else {
-			e.adBlooms = append(e.adBlooms, bf)
-			logf("Loaded Ad Bloom Filter for fast pre-filtering: %s", path)
-		}
-	}
-
-	// Load security bloom filter
-	for _, path := range strings.Split(secBloomPathsCsv, ",") {
-		path = strings.TrimSpace(path)
-		if path == "" {
-			continue
-		}
-		bf, err := LoadBloomFilter(path)
-		if err != nil {
-			logf("Failed to load Security Bloom Filter from %s: %v", path, err)
-		} else {
-			e.secBlooms = append(e.secBlooms, bf)
-			logf("Loaded Security Bloom Filter for fast pre-filtering: %s", path)
-		}
-	}
+	e.swapFilters(loadFilterSet(adTriePathsCsv, secTriePathsCsv, adBloomPathsCsv, secBloomPathsCsv))
 }
 
 // SetFirewallChecker sets the Kotlin-side firewall checker.

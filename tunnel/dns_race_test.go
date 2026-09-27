@@ -77,11 +77,10 @@ func TestResolveHostForProtectionLiteral(t *testing.T) {
 	e.SetOutboundAdapter(nil)
 }
 
-// serveDNS reads secTrieIDs/adTrieIDs after releasing e.mu, and the
-// setters write engine fields with no lock, while queries run on other
-// goroutines. -race reports both.
+// The setters write engine fields with no lock while queries run on other
+// goroutines. -race reports it.
 func TestDNSConfigRace(t *testing.T) {
-	t.Skip("known bug: trie IDs are read outside e.mu and setters are unlocked; -race fails")
+	t.Skip("known bug: setters are unlocked; -race fails")
 	adTrie, adBloom := compileTrie(t, "ads", "ads.example.com")
 	up := startUpstream(t, defaultUpstream)
 	e, _ := newServeEngine(t, up.addr)

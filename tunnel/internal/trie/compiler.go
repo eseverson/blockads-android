@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/nqmgaming/blockads-tunnel/internal/atomicfile"
 	"github.com/nqmgaming/blockads-tunnel/internal/bloom"
 )
 
@@ -240,55 +241,53 @@ func (n *trieBuilderNode) saveToFile(path string) error {
 		}
 	}
 
-	f, err := os.Create(path)
+	// Replaced atomically: a live engine may have the old file mapped.
+	err := atomicfile.Write(path, func(f *bufio.Writer) error {
+		header := make([]byte, headerSize)
+		binary.BigEndian.PutUint32(header[0:4], trieMagic)
+		binary.BigEndian.PutUint32(header[4:8], trieVersion)
+		binary.BigEndian.PutUint32(header[8:12], uint32(nodeCount))
+		binary.BigEndian.PutUint32(header[12:16], uint32(domainCount))
+		f.Write(header)
+
+		queue2 := []*trieBuilderNode{n}
+		for len(queue2) > 0 {
+			node := queue2[0]
+			queue2 = queue2[1:]
+
+			if node.isTerminal {
+				f.WriteByte(1)
+			} else {
+				f.WriteByte(0)
+			}
+
+			sortedLabels := sortedKeys(node.children)
+			countBuf := make([]byte, 4)
+			binary.BigEndian.PutUint32(countBuf, uint32(len(sortedLabels)))
+			f.Write(countBuf)
+
+			for _, label := range sortedLabels {
+				child := node.children[label]
+
+				lenBuf := make([]byte, 2)
+				binary.BigEndian.PutUint16(lenBuf, uint16(len(label)))
+				f.Write(lenBuf)
+				f.WriteString(label)
+
+				offBuf := make([]byte, 4)
+				binary.BigEndian.PutUint32(offBuf, uint32(offsets[child]))
+				f.Write(offBuf)
+			}
+
+			for _, label := range sortedLabels {
+				queue2 = append(queue2, node.children[label])
+			}
+		}
+		return nil // bufio errors are sticky; Flush reports them
+	})
 	if err != nil {
-		return fmt.Errorf("create trie file: %w", err)
+		return fmt.Errorf("write trie file: %w", err)
 	}
-	defer f.Close()
-
-	header := make([]byte, headerSize)
-	binary.BigEndian.PutUint32(header[0:4], trieMagic)
-	binary.BigEndian.PutUint32(header[4:8], trieVersion)
-	binary.BigEndian.PutUint32(header[8:12], uint32(nodeCount))
-	binary.BigEndian.PutUint32(header[12:16], uint32(domainCount))
-	if _, err := f.Write(header); err != nil {
-		return err
-	}
-
-	queue2 := []*trieBuilderNode{n}
-	for len(queue2) > 0 {
-		node := queue2[0]
-		queue2 = queue2[1:]
-
-		if node.isTerminal {
-			f.Write([]byte{1})
-		} else {
-			f.Write([]byte{0})
-		}
-
-		sortedLabels := sortedKeys(node.children)
-		countBuf := make([]byte, 4)
-		binary.BigEndian.PutUint32(countBuf, uint32(len(sortedLabels)))
-		f.Write(countBuf)
-
-		for _, label := range sortedLabels {
-			child := node.children[label]
-
-			lenBuf := make([]byte, 2)
-			binary.BigEndian.PutUint16(lenBuf, uint16(len(label)))
-			f.Write(lenBuf)
-			f.Write([]byte(label))
-
-			offBuf := make([]byte, 4)
-			binary.BigEndian.PutUint32(offBuf, uint32(offsets[child]))
-			f.Write(offBuf)
-		}
-
-		for _, label := range sortedLabels {
-			queue2 = append(queue2, node.children[label])
-		}
-	}
-
 	return nil
 }
 
