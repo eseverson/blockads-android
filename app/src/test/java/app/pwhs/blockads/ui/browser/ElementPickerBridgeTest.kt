@@ -12,9 +12,14 @@ import org.robolectric.Shadows.shadowOf
 @RunWith(RobolectricTestRunner::class)
 class ElementPickerBridgeTest {
 
-    private val picked = mutableListOf<Pair<String, String>>()
+    private val picked = mutableListOf<String>()
     private var dismissed = 0
-    private val bridge = ElementPickerBridge(onRulePicked = { s, d -> picked += s to d }, onDismissed = { dismissed++ })
+    private var active = true
+    private val bridge = ElementPickerBridge(
+        isPickerActive = { active },
+        onRulePicked = { picked += it },
+        onDismissed = { dismissed++ },
+    )
 
     @Test
     fun `callbacks are posted to the main thread`() {
@@ -28,7 +33,19 @@ class ElementPickerBridgeTest {
         assertTrue(picked.isEmpty())
 
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(listOf(".ad" to "news.test", "#banner" to ""), picked)
+        assertEquals(listOf(".ad", "#banner"), picked)
         assertEquals(1, dismissed)
+    }
+
+    @Test
+    fun `calls are dropped while the picker is closed`() {
+        active = false
+        bridge.onPickerCompleted("body", "victim.test")
+        bridge.onPickerCompleted("body")
+        bridge.onPickerDismissed()
+
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(picked.isEmpty())
+        assertEquals(0, dismissed)
     }
 }

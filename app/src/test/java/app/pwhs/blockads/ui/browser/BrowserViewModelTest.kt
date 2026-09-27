@@ -181,6 +181,7 @@ class BrowserViewModelTest {
     @Test
     fun `picking an element stores the rule and re-injects`() = runTest {
         val vm = newVm()
+        vm.processIntent(BrowserUiIntent.PageStarted("https://www.news.test/story"))
         vm.processIntent(BrowserUiIntent.ToggleBentoMenu(true))
         vm.processIntent(BrowserUiIntent.ActivateElementPicker)
         assertTrue(vm.uiState.value.isElementPickerActive)
@@ -200,7 +201,6 @@ class BrowserViewModelTest {
         assertFalse(vm.uiState.value.isElementPickerActive)
     }
 
-    @Ignore("the picker bridge is on every page, and the view model saves a rule for whatever domain the page passes")
     @Test
     fun `picked rules are only saved for the page being shown`() = runTest {
         val vm = newVm()
