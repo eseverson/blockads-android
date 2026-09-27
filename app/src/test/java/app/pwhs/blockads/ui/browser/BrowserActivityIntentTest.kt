@@ -6,7 +6,6 @@ import androidx.compose.runtime.MutableState
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -46,7 +45,6 @@ class BrowserActivityIntentTest {
         assertEquals("https://c.test", activity.currentUrl)
     }
 
-    @Ignore("the exported browser loads a javascript: URL from EXTRA_URL or intent data into the open page")
     @Test
     fun `javascript urls from intents are refused`() {
         val activity = launch(browserIntent().putExtra(BrowserActivity.EXTRA_URL, "javascript:alert(document.cookie)"))
@@ -55,5 +53,15 @@ class BrowserActivityIntentTest {
             activity, "onNewIntent", ReflectionHelpers.ClassParameter.from(Intent::class.java, browserIntent().setData(Uri.parse("javascript:alert(1)")))
         )
         assertFalse(activity.currentUrl.startsWith("javascript:"))
+    }
+
+    @Test
+    fun `only http and https urls from intents are loaded`() {
+        for (url in listOf("JavaScript:alert(1)", " javascript:alert(1)", "file:///data/data/app.pwhs.blockads/shared_prefs/x.xml",
+            "content://app.pwhs.blockads.provider/x", "intent://x#Intent;scheme=http;end", "data:text/html,<script>alert(1)</script>")) {
+            assertEquals(url, "https://m.youtube.com", launch(browserIntent().putExtra(BrowserActivity.EXTRA_URL, url)).currentUrl)
+        }
+        assertEquals("http://a.test/", launch(browserIntent().putExtra(BrowserActivity.EXTRA_URL, "http://a.test/")).currentUrl)
+        assertEquals("HTTPS://a.test/", launch(browserIntent().setData(Uri.parse("HTTPS://a.test/"))).currentUrl)
     }
 }

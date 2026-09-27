@@ -8,6 +8,7 @@ import android.graphics.Rect
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Rational
@@ -44,6 +45,13 @@ class BrowserActivity : ComponentActivity() {
                 putExtra(EXTRA_URL, url)
             }
         }
+
+        /** The activity is exported, so only web URLs from an intent are loaded; javascript:, file:, etc. are dropped. */
+        private fun Intent.webUrl(): String? {
+            val url = (getStringExtra(EXTRA_URL) ?: dataString)?.trim()
+            val scheme = url?.let { Uri.parse(it).scheme?.lowercase() }
+            return url.takeIf { scheme == "http" || scheme == "https" }
+        }
     }
 
     private val _isInPipMode = mutableStateOf(false)
@@ -59,10 +67,7 @@ class BrowserActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val newUrl = intent.getStringExtra(EXTRA_URL) ?: intent.dataString
-        if (!newUrl.isNullOrBlank()) {
-            _currentUrl.value = newUrl
-        }
+        intent.webUrl()?.let { _currentUrl.value = it }
     }
 
     private val notificationPermissionLauncher = registerForActivityResult(
@@ -78,8 +83,7 @@ class BrowserActivity : ComponentActivity() {
         checkNotificationPermission()
         requestMediaAudioFocus()
 
-        val targetUrl = intent.getStringExtra(EXTRA_URL) ?: intent.dataString ?: "https://m.youtube.com"
-        _currentUrl.value = targetUrl
+        intent.webUrl()?.let { _currentUrl.value = it }
 
         isAutoPipEnabled = getSharedPreferences("browser_settings", Context.MODE_PRIVATE)
             .getBoolean("auto_pip_enabled", false)
