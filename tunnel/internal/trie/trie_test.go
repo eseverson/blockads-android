@@ -102,27 +102,92 @@ func TestLoadMmapTrieErrors(t *testing.T) {
 	}
 }
 
-// A corrupt file can point a node's exact and "*" children back at itself, so each
-// label doubles the work in matchWithWildcard.
-func TestContainsOrParentCyclicTrieIsBounded(t *testing.T) {
-	t.Skip("exponential in label count on crafted cyclic tries; bounding it needs a visited set or depth budget on the hot path")
+// rawNode is a hand-written node record: labels[i] points at file offset children[i].
+type rawNode struct {
+	terminal bool
+	labels   []string
+	children []uint32
+}
+
+func writeRawTrie(t *testing.T, nodes []rawNode) string {
+	t.Helper()
 	buf := make([]byte, headerSize)
 	binary.BigEndian.PutUint32(buf[0:4], trieMagic)
 	binary.BigEndian.PutUint32(buf[4:8], trieVersion)
-	buf = append(buf, 0, 0, 0, 0, 2)
-	for _, label := range []string{"*", "a"} {
-		buf = append(buf, 0, byte(len(label)))
-		buf = append(buf, label...)
-		buf = binary.BigEndian.AppendUint32(buf, headerSize)
+	binary.BigEndian.PutUint32(buf[8:12], uint32(len(nodes)))
+	for _, n := range nodes {
+		term := byte(0)
+		if n.terminal {
+			term = 1
+		}
+		buf = append(buf, term)
+		buf = binary.BigEndian.AppendUint32(buf, uint32(len(n.labels)))
+		for i, label := range n.labels {
+			buf = binary.BigEndian.AppendUint16(buf, uint16(len(label)))
+			buf = append(buf, label...)
+			buf = binary.BigEndian.AppendUint32(buf, n.children[i])
+		}
 	}
-	path := filepath.Join(t.TempDir(), "cyclic.trie")
-	os.WriteFile(path, buf, 0o600)
-	tr := loadTrie(t, path)
+	path := filepath.Join(t.TempDir(), "raw.trie")
+	if err := os.WriteFile(path, buf, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// A corrupt file can point a node's exact and "*" children back at itself, so each
+// label doubles the work in matchWithWildcard. Such files must be rejected at load.
+func TestContainsOrParentCyclicTrieIsBounded(t *testing.T) {
+	const root = headerSize
+	// root has two children, so its record is 5 + 2*(2+1+4) bytes.
+	const next = root + 5 + 2*7
+	cases := map[string][]rawNode{
+		"self loop":        {{labels: []string{"*", "a"}, children: []uint32{root, root}}},
+		"back edge":        {{labels: []string{"a"}, children: []uint32{next}}, {labels: []string{"a"}, children: []uint32{root}}},
+		"shared child":     {{labels: []string{"*", "a"}, children: []uint32{next, next}}, {terminal: true}},
+		"offset past end":  {{labels: []string{"a"}, children: []uint32{1 << 20}}},
+		"mid-record child": {{labels: []string{"a"}, children: []uint32{root + 1}}},
+		"unreached node":   {{}, {terminal: true}},
+		"truncated count":  {{labels: []string{"a", "b"}, children: []uint32{next, next + 5}}, {}},
+	}
+	for name, nodes := range cases {
+		t.Run(name, func(t *testing.T) {
+			tr, err := LoadMmapTrie(writeRawTrie(t, nodes))
+			if err == nil {
+				tr.Close()
+				t.Fatal("loaded a malformed trie, want error")
+			}
+		})
+	}
+}
+
+// A well-formed chain of "*" nodes queried with "*" labels must not try the
+// same child as both the exact and the wildcard match.
+func TestContainsOrParentWildcardChainIsBounded(t *testing.T) {
+	const depth = 40
+	nodes := make([]rawNode, depth+1)
+	for i := 0; i < depth; i++ {
+		nodes[i] = rawNode{labels: []string{"*"}, children: []uint32{uint32(headerSize + (i+1)*(5+2+1+4))}}
+	}
+	tr := loadTrie(t, writeRawTrie(t, nodes))
 
 	start := time.Now()
-	tr.ContainsOrParent(strings.Repeat("a.", 40) + "b")
+	if tr.ContainsOrParent(strings.Repeat("*.", depth) + "*") {
+		t.Error("matched a trie with no terminal node")
+	}
 	if d := time.Since(start); d > time.Second {
 		t.Fatalf("lookup took %v", d)
+	}
+}
+
+func TestLoadMmapTrieAcceptsCompilerOutput(t *testing.T) {
+	var domains []string
+	for i := 0; i < 500; i++ {
+		domains = append(domains, fmt.Sprintf("h%d.*.t%d.example%d.com", i, i%17, i%3))
+	}
+	tr := loadTrie(t, writeTrie(t, append(domains, "*.*.x.org")))
+	if !tr.ContainsOrParent("h3.cdn.t3.example0.com") || !tr.ContainsOrParent("a.b.x.org") {
+		t.Error("lookup missed a compiled domain")
 	}
 }
 
@@ -141,8 +206,7 @@ func FuzzLoadMmapTrie(f *testing.F) {
 			return
 		}
 		defer tr.Close()
-		// Few labels: deeper lookups hit the known blowup in TestContainsOrParentCyclicTrieIsBounded.
-		for _, d := range []string{"", "ads.example.com", "a.b", "q.z.x.y", "*.*"} {
+		for _, d := range []string{"", "ads.example.com", "a.b", "q.z.x.y", "*.*", strings.Repeat("*.", 64) + "a.b"} {
 			tr.ContainsOrParent(d)
 		}
 	})
