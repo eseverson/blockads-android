@@ -40,7 +40,7 @@ class WireGuardProfileCorruptionTest {
     @Test
     fun `saving a profile never destroys stored profiles that fail to parse`() = runTest {
         val store = newStore()
-        val prefs = WireGuardPreferences(store)
+        val prefs = WireGuardPreferences(newStore(), store)
         prefs.addOrUpdateWgProfile(profile("home", "home-private-key"), makeActive = true)
         // A field type change, as a schema migration or partial write could produce.
         store.edit { p ->

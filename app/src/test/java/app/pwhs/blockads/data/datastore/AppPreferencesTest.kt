@@ -27,7 +27,9 @@ class AppPreferencesTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val directBoot by lazy { DirectBootPreferences(context) }
-    private val prefs by lazy { AppPreferences(tempFolder.newPreferencesDataStore(), directBoot) }
+    private val prefs by lazy {
+        AppPreferences(tempFolder.newPreferencesDataStore(), directBoot, tempFolder.newPreferencesDataStore())
+    }
 
     @Test
     fun `vpn, reconnect and routing changes are mirrored to direct boot storage`() = runTest {

@@ -22,17 +22,25 @@ import kotlinx.coroutines.flow.first
 
 val Context.blockAdsDataStore: DataStore<Preferences> by preferencesDataStore(name = "blockads_prefs")
 
+/** WireGuard profiles and their keys, kept out of backups: see backup_rules.xml. */
+val Context.wireGuardSecretsDataStore: DataStore<Preferences> by preferencesDataStore(name = "blockads_wg_secrets")
+
 class AppPreferences internal constructor(
     private val dataStore: DataStore<Preferences>,
     private val directBootPrefs: DirectBootPreferences,
+    wireGuardSecretsStore: DataStore<Preferences>,
 ) {
 
-    constructor(context: Context) : this(context.blockAdsDataStore, DirectBootPreferences(context))
+    constructor(context: Context) : this(
+        context.blockAdsDataStore,
+        DirectBootPreferences(context),
+        context.wireGuardSecretsDataStore,
+    )
 
     val dns = DnsPreferences(dataStore)
     val appearance = AppearancePreferences(dataStore)
     val filter = FilterPreferences(dataStore)
-    val wireguard = WireGuardPreferences(dataStore)
+    val wireguard = WireGuardPreferences(dataStore, wireGuardSecretsStore)
     val vpnSecurity = VpnSecurityPreferences(dataStore)
     val shadowsocks = ShadowsocksPreferences(dataStore)
     val tailscale = TailscalePreferences(dataStore)

@@ -22,7 +22,7 @@ class WireGuardProfilesTest {
     val tempFolder = TemporaryFolder()
 
     private val store by lazy { tempFolder.newPreferencesDataStore() }
-    private val prefs by lazy { WireGuardPreferences(store) }
+    private val prefs by lazy { WireGuardPreferences(tempFolder.newPreferencesDataStore(), store) }
 
     private fun config(key: String) = WireGuardConfig(
         interfaceConfig = WireGuardInterface(privateKey = key, address = listOf("10.0.0.2/32")),
