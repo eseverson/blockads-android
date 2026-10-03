@@ -47,6 +47,7 @@ class CustomFilterManager(
             return@withContext Result.failure(CustomFilterException("No URLs provided"))
         }
         val combinedUrl = cleanUrls.joinToString("\n")
+        var insertedRow: Long? = null
 
         try {
             val existing = filterListDao.getByOriginalUrl(combinedUrl)
@@ -105,6 +106,7 @@ class CustomFilterManager(
             )
 
             val insertedId = filterListDao.insert(filterEntity)
+            insertedRow = insertedId
             val copied = copyExtractedArtifacts(extractedFiles, insertedId)
 
             val updatedEntity = filterEntity.copy(
@@ -121,6 +123,7 @@ class CustomFilterManager(
             Result.success(updatedEntity)
         } catch (e: Exception) {
             Timber.e(e, "Failed to add custom filter via API, trying local compile")
+            localCompiler.discardPartialInsert(insertedRow)
             addCustomFilterLocally(cleanUrls, displayName, category)
         }
     }

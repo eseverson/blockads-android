@@ -18,7 +18,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -69,7 +68,6 @@ class CustomFilterManagerTest {
         customFilterApi = api,
     )
 
-    @Ignore("known bug: a failure after insert leaves a partial filter row")
     @Test
     fun `a failure after the insert leaves no filter row behind`() = runTest {
         // A non-empty directory where the trie goes makes the copy fail after the row exists.

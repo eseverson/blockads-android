@@ -42,6 +42,7 @@ internal class CustomFilterLocalCompiler(
         val tempCssFile = File("${tempBase.absolutePath}.css")
         val tempScriptletsFile = File("${tempBase.absolutePath}.scriptlets")
         val tempModulesFile = File("${tempBase.absolutePath}.modules.json")
+        var insertedRow: Long? = null
 
         try {
             downloadRawFilterUrls(cleanUrls, tempFile)
@@ -73,6 +74,7 @@ internal class CustomFilterLocalCompiler(
                 lastUpdated = System.currentTimeMillis()
             )
             val insertedId = filterListDao.insert(filterEntity)
+            insertedRow = insertedId
 
             tempTrieFile.copyTo(File(remoteFilterDir, "$insertedId.trie"), overwrite = true)
             tempBloomFile.copyTo(File(remoteFilterDir, "$insertedId.bloom"), overwrite = true)
@@ -100,6 +102,7 @@ internal class CustomFilterLocalCompiler(
             Result.success(updatedEntity)
         } catch (e: Exception) {
             Timber.e(e, "Local compile failed")
+            discardPartialInsert(insertedRow)
             Result.failure(CustomFilterException("Local compile failed: ${e.message}", e))
         } finally {
             tempFile.delete()
@@ -144,6 +147,17 @@ internal class CustomFilterLocalCompiler(
         } finally {
             tempFile.delete()
         }
+    }
+
+    /** Drops a row inserted before a later step failed, so the fallback does not duplicate it. */
+    suspend fun discardPartialInsert(id: Long?) {
+        if (id == null) return
+        runCatching {
+            val remoteFilterDir = File(context.filesDir, REMOTE_FILTERS_DIR)
+            listOf("trie", "bloom", "css", "scriptlets", "modules.json")
+                .forEach { File(remoteFilterDir, "$id.$it").delete() }
+            filterListDao.getById(id)?.let { filterListDao.delete(it) }
+        }.onFailure { Timber.e(it, "Failed to discard partial custom filter id=$id") }
     }
 
     private suspend fun downloadRawFilterUrls(urls: List<String>, destFile: File) {

@@ -108,10 +108,8 @@ class FilterCompileWorker(
                 tempFile.absolutePath, tempTrie.absolutePath, tempBloom.absolutePath
             ).toInt()
 
-            if (ruleCount == 0) {
-                showResultNotification(name, false, "No valid domains found")
-                return Result.failure()
-            }
+            // Throw so the catch below also removes the placeholder row.
+            if (ruleCount == 0) error("No valid domains found")
 
             val hasCss = tempCss.exists() && tempCss.length() > 0
             val hasScriptlets = tempScriptlets.exists() && tempScriptlets.length() > 0

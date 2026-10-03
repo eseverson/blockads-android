@@ -17,7 +17,6 @@ import io.mockk.unmockkAll
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.dsl.module
@@ -128,7 +127,6 @@ class FilterCompileWorkerTest {
         assertTrue(rows.isEmpty())
     }
 
-    @Ignore("with zero rules the worker returns before its cleanup, leaving the 'Compiling' placeholder row behind")
     @Test
     fun `zero rules removes the placeholder`() {
         rows[7] = FilterList(id = 7, name = "Compiling", url = "https://lists.test/a.txt", ruleCount = 0)
