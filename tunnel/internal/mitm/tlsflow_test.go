@@ -241,21 +241,33 @@ func TestMitmTLSFlowClientRejectsCertBlacklists(t *testing.T) {
 	}
 }
 
-// Any error string containing "tls:" blacklists the host, including
-// failures that have nothing to do with pinning.
+// Handshake failures that are not the client rejecting our certificate
+// (a non-TLS client, a protocol mismatch) must not blacklist the host.
 func TestMitmTLSFlowNonPinningErrorDoesNotBlacklist(t *testing.T) {
-	t.Skip("known bug: the blacklist trigger matches any error containing \"tls:\"")
 	pki := newTestPKI(t)
 	upstreamRootPool().AddCert(pki.cert)
 	cm, _ := newTestCertManager(t)
 	flow := startUpstream(t, pki.leaf(t, "plain.test"), tls.NoClientCert, htmlHandler)
-	filter := NewMitmFilter()
-	cli, done := runTLSFlow(t, cm, filter, "plain.test", flow)
-	io.WriteString(cli, "GET / HTTP/1.1\r\nHost: plain.test\r\n\r\n")
-	cli.Close()
-	waitClosed(t, done)
-	if filter.GetBlacklistCount() != 0 {
-		t.Fatal("a non-TLS client blacklisted the host")
+
+	for _, tc := range []struct {
+		name   string
+		client func(net.Conn)
+	}{
+		{"non-tls", func(c net.Conn) { io.WriteString(c, "GET / HTTP/1.1\r\nHost: plain.test\r\n\r\n") }},
+		{"old-version", func(c net.Conn) {
+			tls.Client(c, &tls.Config{ServerName: "plain.test", MinVersion: tls.VersionTLS10, MaxVersion: tls.VersionTLS11}).Handshake()
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			filter := NewMitmFilter()
+			cli, done := runTLSFlow(t, cm, filter, "plain.test", flow)
+			tc.client(cli)
+			cli.Close()
+			waitClosed(t, done)
+			if filter.GetBlacklistCount() != 0 {
+				t.Fatal("a handshake failure unrelated to our cert blacklisted the host")
+			}
+		})
 	}
 }
 

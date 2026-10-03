@@ -3,6 +3,7 @@ package mitm
 import (
 	"bufio"
 	"crypto/tls"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -107,12 +108,7 @@ func mitmTLSFlow(
 	tlsCfg := certMgr.GetDynamicTLSConfigForHost(hostname)
 	clientTLS := tls.Server(&peekReplayConn{Conn: clientConn, r: clientReader}, tlsCfg)
 	if err := clientTLS.Handshake(); err != nil {
-		errStr := err.Error()
-		if strings.Contains(errStr, "unknown certificate") ||
-			strings.Contains(errStr, "handshake failure") ||
-			strings.Contains(errStr, "certificate unknown") ||
-			strings.Contains(errStr, "bad certificate") ||
-			strings.Contains(errStr, "tls:") {
+		if clientRejectedCert(err) {
 			filter.BlacklistDomain(hostname)
 		}
 		return
@@ -124,6 +120,21 @@ func mitmTLSFlow(
 	}
 
 	relayHTTPFlow(clientTLS, serverConn, hostname, filter, blocker)
+}
+
+// clientRejectedCert reports whether the client refused our certificate (CA
+// not installed, pinning); other handshake failures are transient.
+func clientRejectedCert(err error) bool {
+	var opErr *net.OpError
+	if !errors.As(err, &opErr) || opErr.Op != "remote error" || opErr.Err == nil {
+		return false
+	}
+	switch strings.TrimPrefix(opErr.Err.Error(), "tls: ") {
+	case "bad certificate", "unsupported certificate", "revoked certificate",
+		"expired certificate", "unknown certificate", "unknown certificate authority":
+		return true
+	}
+	return false
 }
 
 // mitmHTTPFlow handles plaintext HTTP (port 80) flows. Same gates
