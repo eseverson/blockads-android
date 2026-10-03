@@ -191,7 +191,7 @@ fun BrowserWebView(
                     ): WebResourceResponse? {
                         if (request != null && uiState.adBlockEnabled) {
                             val fullUrl = request.url?.toString()?.lowercase(Locale.US) ?: ""
-                            val surrogate = BrowserAdBlocker.getSurrogateResponse(fullUrl)
+                            val surrogate = if (request.isForMainFrame) null else BrowserAdBlocker.getSurrogateResponse(fullUrl)
                             if (surrogate != null) {
                                 onIntent(BrowserUiIntent.AdBlocked)
                                 return surrogate
