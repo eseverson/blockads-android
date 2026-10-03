@@ -57,13 +57,17 @@ func TestMatchesGlobalRuleExclusion(t *testing.T) {
 	}
 }
 
-// A rule listed for both a domain and its parent is indexed under both keys,
-// so a host under both gets the same invocation twice.
+// A rule listed for both a domain and its parent, or twice, must be returned once.
 func TestMatchesNoDuplicates(t *testing.T) {
-	t.Skip("known bug: a rule indexed under a domain and its parent is returned twice")
-	s := BuildStore(ParseRules("example.com,www.example.com##+js(prevent-fetch, ads)"))
-	if got := s.Matches("www.example.com"); len(got) != 1 {
-		t.Fatalf("Matches returned %d rules, want 1", len(got))
+	for _, rule := range []string{
+		"example.com,www.example.com##+js(prevent-fetch, ads)",
+		"www.example.com,example.com##+js(prevent-fetch, ads)",
+		"www.example.com,www.example.com##+js(prevent-fetch, ads)",
+	} {
+		s := BuildStore(ParseRules(rule))
+		if got := s.Matches("www.example.com"); len(got) != 1 {
+			t.Errorf("%s: Matches returned %d rules, want 1", rule, len(got))
+		}
 	}
 }
 
