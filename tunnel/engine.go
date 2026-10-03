@@ -272,69 +272,41 @@ func (e *Engine) SetTries(adTriePathsCsv, secTriePathsCsv, adBloomPathsCsv, secB
 	}
 	e.secBlooms = nil
 
-	// Load ad tries
-	for _, path := range strings.Split(adTriePathsCsv, ",") {
+	e.adTries, e.adTrieIDs, e.adBlooms = loadFilterLists(adTriePathsCsv, adBloomPathsCsv, "Ad")
+	e.secTries, e.secTrieIDs, e.secBlooms = loadFilterLists(secTriePathsCsv, secBloomPathsCsv, "Security")
+}
+
+// loadFilterLists maps each trie with the bloom at the same CSV position, so
+// blooms[i] always belongs to tries[i]. A list whose trie fails is dropped
+// with its bloom; a bloom that fails is left nil and the trie is used alone.
+func loadFilterLists(triePathsCsv, bloomPathsCsv, kind string) (tries []*MmapTrie, ids []string, blooms []*BloomFilter) {
+	bloomPaths := strings.Split(bloomPathsCsv, ",")
+	for i, path := range strings.Split(triePathsCsv, ",") {
 		path = strings.TrimSpace(path)
 		if path == "" {
 			continue
 		}
 		t, err := LoadMmapTrie(path)
 		if err != nil {
-			logf("Failed to load Ad Trie from %s: %v", path, err)
-		} else {
-			e.adTries = append(e.adTries, t)
-			id := strings.TrimSuffix(filepath.Base(path), ".trie")
-			e.adTrieIDs = append(e.adTrieIDs, id)
-			logf("Loaded Ad Trie from Go native Mmap: %s", path)
-		}
-	}
-
-	// Load security tries
-	for _, path := range strings.Split(secTriePathsCsv, ",") {
-		path = strings.TrimSpace(path)
-		if path == "" {
+			logf("Failed to load %s Trie from %s: %v", kind, path, err)
 			continue
 		}
-		t, err := LoadMmapTrie(path)
-		if err != nil {
-			logf("Failed to load Security Trie from %s: %v", path, err)
-		} else {
-			e.secTries = append(e.secTries, t)
-			id := strings.TrimSuffix(filepath.Base(path), ".trie")
-			e.secTrieIDs = append(e.secTrieIDs, id)
-			logf("Loaded Security Trie from Go native Mmap: %s", path)
+		logf("Loaded %s Trie from Go native Mmap: %s", kind, path)
+		var bf *BloomFilter // nil when missing or broken: the trie is checked alone
+		if i < len(bloomPaths) {
+			if bloomPath := strings.TrimSpace(bloomPaths[i]); bloomPath != "" {
+				if bf, err = LoadBloomFilter(bloomPath); err != nil {
+					logf("Failed to load %s Bloom Filter from %s: %v", kind, bloomPath, err)
+				} else {
+					logf("Loaded %s Bloom Filter for fast pre-filtering: %s", kind, bloomPath)
+				}
+			}
 		}
+		tries = append(tries, t)
+		ids = append(ids, strings.TrimSuffix(filepath.Base(path), ".trie"))
+		blooms = append(blooms, bf)
 	}
-
-	// Load ad bloom filter
-	for _, path := range strings.Split(adBloomPathsCsv, ",") {
-		path = strings.TrimSpace(path)
-		if path == "" {
-			continue
-		}
-		bf, err := LoadBloomFilter(path)
-		if err != nil {
-			logf("Failed to load Ad Bloom Filter from %s: %v", path, err)
-		} else {
-			e.adBlooms = append(e.adBlooms, bf)
-			logf("Loaded Ad Bloom Filter for fast pre-filtering: %s", path)
-		}
-	}
-
-	// Load security bloom filter
-	for _, path := range strings.Split(secBloomPathsCsv, ",") {
-		path = strings.TrimSpace(path)
-		if path == "" {
-			continue
-		}
-		bf, err := LoadBloomFilter(path)
-		if err != nil {
-			logf("Failed to load Security Bloom Filter from %s: %v", path, err)
-		} else {
-			e.secBlooms = append(e.secBlooms, bf)
-			logf("Loaded Security Bloom Filter for fast pre-filtering: %s", path)
-		}
-	}
+	return tries, ids, blooms
 }
 
 // SetFirewallChecker sets the Kotlin-side firewall checker.
