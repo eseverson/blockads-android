@@ -92,7 +92,6 @@ func TestInjectorProperties(t *testing.T) {
 // The injector's known defects, one subtest each.
 func TestInjectorKnownBugs(t *testing.T) {
 	t.Run("carry dropped at EOF", func(t *testing.T) {
-		t.Skip("known bug: a trailing partial \"<head\" is dropped at EOF")
 		for _, in := range []string{"text ending in <he", "a<b<"} {
 			out := readInjected(t, iotest.OneByteReader(strings.NewReader(in)), 64)
 			if string(out) != in {
@@ -101,7 +100,6 @@ func TestInjectorKnownBugs(t *testing.T) {
 		}
 	})
 	t.Run("unclosed head dropped at EOF", func(t *testing.T) {
-		t.Skip("known bug: an unclosed \"<head\" tail is dropped at EOF")
 		in := "<html><head lang=en"
 		out := readInjected(t, strings.NewReader(in), 64)
 		if string(out) != in {
@@ -109,7 +107,6 @@ func TestInjectorKnownBugs(t *testing.T) {
 		}
 	})
 	t.Run("unbounded buffering without >", func(t *testing.T) {
-		t.Skip("known bug: \"<head\" with no '>' buffers the whole body in carry")
 		ir := NewInjectingReader(strings.NewReader("<head" + strings.Repeat("a", 4*scanLimit))).(*injectingReader)
 		buf := make([]byte, 512)
 		for i := 0; i < 8*scanLimit/512; i++ {

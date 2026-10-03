@@ -101,111 +101,72 @@ func (r *injectingReader) Read(p []byte) (int, error) {
 		r.pending = r.pending[n:]
 		return n, nil
 	}
+	if r.injected {
+		return r.upstream.Read(p)
+	}
 
-	// Read from upstream
 	n, err := r.upstream.Read(p)
-	if n == 0 || r.injected {
-		return n, err
+	if n == 0 && err == nil {
+		return 0, nil
 	}
 
 	// Prepend any carry bytes from the previous read
-	var data []byte
-	if len(r.carry) > 0 {
-		data = make([]byte, len(r.carry)+n)
-		copy(data, r.carry)
-		copy(data[len(r.carry):], p[:n])
-		r.carry = nil
-	} else {
-		data = make([]byte, n)
-		copy(data, p[:n])
+	data := append(r.carry, p[:n]...)
+	r.carry = nil
+
+	end, keep := findHead(asciiLower(data))
+	if end >= 0 {
+		return r.doInject(p, data, end, err)
 	}
 
-	// Search for <head in the data first (case-insensitive)
-	lower := asciiLower(data)
-	idx := bytes.Index(lower, headTagBytes) // finds "<head"
-
-	if idx < 0 {
-		// Check scan limit — stop trying to inject after 16KB if <head not found
-		r.scannedBytes += len(data)
-		if r.scannedBytes > scanLimit {
-			r.injected = true
-			nn := copy(p, data)
-			if nn < len(data) {
-				r.pending = data[nn:]
-			}
-			if err == io.EOF && len(r.pending) > 0 {
-				return nn, nil
-			}
-			return nn, err
-		}
-		// No match found. However, the end of data might contain a partial
-		// match (e.g., "<he" could be the start of "<head>").
-		// Carry the last len(headTagBytes)-1 bytes to the next read.
-		carryLen := len(headTagBytes) - 1
-		if carryLen > len(data) {
-			carryLen = len(data)
-		}
-		// Only carry if there's a potential partial match at the end
-		endBytes := asciiLower(data[len(data)-carryLen:])
-		hasPartial := false
-		for i := 1; i <= carryLen; i++ {
-			if bytes.Equal(endBytes[carryLen-i:], headTagBytes[:i]) {
-				r.carry = make([]byte, i)
-				copy(r.carry, data[len(data)-i:])
-				hasPartial = true
-				// Return everything except the carried bytes
-				outData := data[:len(data)-i]
-				if len(outData) == 0 {
-					// All data is potential carry — need more from upstream
-					return 0, err
-				}
-				nn := copy(p, outData)
-				if nn < len(outData) {
-					r.pending = outData[nn:]
-				}
-				if err == io.EOF && len(r.pending) > 0 {
-					return nn, nil
-				}
-				return nn, err
-			}
-		}
-		if !hasPartial {
-			nn := copy(p, data)
-			if nn < len(data) {
-				r.pending = data[nn:]
-			}
-			if err == io.EOF && len(r.pending) > 0 {
-				return nn, nil
-			}
-			return nn, err
-		}
-		// unreachable, but just in case
-		nn := copy(p, data)
-		return nn, err
+	// Give up at EOF/error or after scanLimit bytes without a complete <head> tag.
+	r.scannedBytes += n
+	if err != nil || r.scannedBytes > scanLimit {
+		r.injected = true
+		return r.emit(p, data, err)
 	}
 
-	// Found "<head" — now find the closing '>' of the head tag
-	closeIdx := bytes.IndexByte(lower[idx:], '>')
-	if closeIdx < 0 {
-		// The '>' hasn't arrived yet — carry everything from idx onward
-		r.carry = make([]byte, len(data)-idx)
-		copy(r.carry, data[idx:])
-		outData := data[:idx]
-		if len(outData) == 0 {
-			return 0, err
-		}
-		nn := copy(p, outData)
-		if nn < len(outData) {
-			r.pending = outData[nn:]
-		}
-		if err == io.EOF && len(r.pending) > 0 {
-			return nn, nil
-		}
-		return nn, err
-	}
+	// Hold back a possibly incomplete "<head...>" until more data arrives.
+	r.carry = append([]byte(nil), data[keep:]...)
+	return r.emit(p, data[:keep], nil)
+}
 
-	tagEnd := idx + closeIdx + 1
-	return r.doInject(p, data, tagEnd, err)
+// emit copies data into p, keeping the overflow in pending.
+func (r *injectingReader) emit(p, data []byte, err error) (int, error) {
+	n := copy(p, data)
+	if n < len(data) {
+		r.pending = data[n:]
+		if err == io.EOF {
+			err = nil
+		}
+	}
+	return n, err
+}
+
+// findHead returns the offset just past the first complete <head> tag in lower
+// (end), or end = -1 and the offset where a possibly incomplete one starts
+// (keep; len(lower) if none).
+func findHead(lower []byte) (end, keep int) {
+	for i, c := range lower {
+		if c != '<' {
+			continue
+		}
+		rest := lower[i:]
+		if len(rest) < len(headTagBytes) {
+			if bytes.HasPrefix(headTagBytes, rest) {
+				return -1, i
+			}
+			continue
+		}
+		if !bytes.HasPrefix(rest, headTagBytes) {
+			continue
+		}
+		if c := bytes.IndexByte(rest, '>'); c >= 0 {
+			return i + c + 1, i
+		}
+		return -1, i
+	}
+	return -1, len(lower)
 }
 
 // asciiLower lowercases A-Z only, so offsets into the result stay valid in b
