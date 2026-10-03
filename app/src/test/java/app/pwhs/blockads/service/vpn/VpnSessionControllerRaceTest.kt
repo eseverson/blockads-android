@@ -126,6 +126,42 @@ class VpnSessionControllerRaceTest {
     }
 
     @Test
+    fun `a stop that reaches the engine before the start's tunnel still stops it`() = session { f ->
+        f.startTunnelGate = CompletableDeferred()
+        f.controller.start()
+        advanceUntilIdle()
+        assertEquals(VpnState.RUNNING, f.state)
+        f.controller.stop()
+        runCurrent()
+        f.startTunnelGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertFalse("the engine kept the stopped session's tunnel", f.engineRunning)
+    }
+
+    @Test
+    fun `a stop during the start's vpnEnabled write still leaves it false`() = session { f ->
+        f.vpnEnabledGate = CompletableDeferred()
+        f.controller.start()
+        advanceUntilIdle()
+        f.controller.stop()
+        advanceUntilIdle()
+        f.vpnEnabledGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf(true, false), f.vpnEnabledWrites)
+    }
+
+    @Test
+    fun `a network-switch teardown after a stop leaves the stop to finish`() = session { f ->
+        startRunning(f)
+        f.controller.stop()
+        f.controller.tearDownForRestart()
+        advanceUntilIdle()
+        assertTrue("stopSelf" in f.events)
+        f.finalizeStops()
+        assertEquals(VpnState.STOPPED, f.state)
+    }
+
+    @Test
     fun `a revoke right after establishing stops the session and marks revoked`() = session { f ->
         startRunning(f)
         f.elapsed += 2_000

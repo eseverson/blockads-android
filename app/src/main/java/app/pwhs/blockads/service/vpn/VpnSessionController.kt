@@ -18,7 +18,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
@@ -47,6 +50,8 @@ class VpnSessionController(
     companion object {
         private const val RESTART_CLEANUP_DELAY_MS = 1000L
         private const val GO_STOP_TIMEOUT_MS = 300L
+        private const val LATE_ENGINE_STOP_POLL_MS = 100L
+        private const val LATE_ENGINE_STOP_RETRIES = 30
     }
 
     val retryManager = VpnRetryManager(maxRetries = 5, maxDelayMs = 60000L)
@@ -61,6 +66,11 @@ class VpnSessionController(
     @Volatile private var startJob: Job? = null
     @Volatile private var restartJob: Job? = null
     @Volatile private var stopJob: Job? = null
+    @Volatile private var engineStopJob: Job? = null
+    /** The start job that has handed its tunnel to the engine; its startTunnel returns once the engine stops. */
+    private var engineStart: Job? = null
+    /** Orders the start's vpnEnabled=true against a stop's false, so a stop always writes last. */
+    private val vpnEnabledMutex = Mutex()
     @Volatile private var resolvedWgConfigJson: String = ""
     var vpnStartTime: Long = 0L
         private set
@@ -105,7 +115,7 @@ class VpnSessionController(
         Timber.d("Restarting VPN to apply new settings")
         restartJob?.cancel()
         restartJob = scope.launch(ioDispatcher) {
-            val id = tearDownForRestart()
+            val id = tearDownForRestart() ?: return@launch
             retryManager.reset()
             delay(RESTART_CLEANUP_DELAY_MS)
             start(startedFromBoot = false, afterTeardown = id)
@@ -129,9 +139,11 @@ class VpnSessionController(
 
         startJob?.cancel()
         val pendingStop = stopJob
+        val pendingEngineStop = engineStopJob
         startJob = scope.launch {
             // A stop this start superseded still owns the old tunnel and engine; let it finish with them first.
             pendingStop?.join()
+            pendingEngineStop?.join()
             try {
                 val startupTime = clock()
 
@@ -207,7 +219,10 @@ class VpnSessionController(
                 connectingPhase = ""
                 val resumedFromReconnect = isReconnecting && vpnStartTime > 0L
                 isReconnecting = false
-                appPrefs.setVpnEnabled(true)
+                val current = vpnEnabledMutex.withLock {
+                    isCurrent(id).also { if (it) appPrefs.setVpnEnabled(true) }
+                }
+                if (!current) return@launch
 
                 host.refreshPrivateDnsState()
                 if (!resumedFromReconnect) {
@@ -233,9 +248,12 @@ class VpnSessionController(
                 engine.configure(config)
                 engine.startFilterUpdateWatcher(this)
 
-                vpnInterface?.let { pfd ->
-                    engine.startTunnel(pfd, resolvedWgConfigJson, httpsFilteringEnabled)
-                }
+                val pfd = synchronized(lock) {
+                    if (id != sessionId) return@launch
+                    engineStart = coroutineContext.job
+                    vpnInterface
+                } ?: return@launch
+                engine.startTunnel(pfd, resolvedWgConfigJson, httpsFilteringEnabled)
 
             } catch (e: CancellationException) {
                 Timber.d("VPN startup cancelled")
@@ -261,14 +279,30 @@ class VpnSessionController(
         return true
     }
 
+    /**
+     * Stops the engine for good. startTunnel blocks until the engine stops, so while [started] is still running
+     * the stop got there before the engine took that tunnel, and the engine needs stopping again.
+     */
+    private suspend fun stopEngine(started: Job?) {
+        engine.stop()
+        repeat(LATE_ENGINE_STOP_RETRIES) {
+            if (started == null || withTimeoutOrNull(LATE_ENGINE_STOP_POLL_MS) { started.join() } != null) return
+            engine.stop()
+        }
+        Timber.w("Engine start still running ${LATE_ENGINE_STOP_POLL_MS * LATE_ENGINE_STOP_RETRIES}ms after its stop")
+    }
+
     fun stop(
         showStoppedNotification: Boolean = true,
         onStopped: (() -> Unit)? = null,
     ) {
-        val tunnel = synchronized(lock) {
+        val (tunnel, started) = synchronized(lock) {
             sessionId++
             status.state.value = VpnState.STOPPING
-            vpnInterface.also { vpnInterface = null }
+            (vpnInterface to engineStart).also {
+                vpnInterface = null
+                engineStart = null
+            }
         }
         startJob?.cancel()
         startJob = null
@@ -284,10 +318,10 @@ class VpnSessionController(
         network.stopPeriodicMonitoring()
 
         stopJob = scope.launch(ioDispatcher) {
-            appPrefs.setVpnEnabled(false)
+            vpnEnabledMutex.withLock { appPrefs.setVpnEnabled(false) }
             closeQuietly(tunnel)
 
-            val goStop = scope.launch(NonCancellable + ioDispatcher) { engine.stop() }
+            val goStop = scope.launch(NonCancellable + ioDispatcher) { stopEngine(started) }.also { engineStopJob = it }
             if (withTimeoutOrNull(GO_STOP_TIMEOUT_MS) { goStop.join() } == null) {
                 Timber.w("Go tunnel stop still running after ${GO_STOP_TIMEOUT_MS}ms — finishing shutdown anyway")
             }
@@ -334,10 +368,13 @@ class VpnSessionController(
     fun onRevoke(): Boolean {
         Timber.w("VPN revoked by system or another VPN app")
         host.showRevokedNotification()
-        val tunnel = synchronized(lock) {
+        val (tunnel, started) = synchronized(lock) {
             sessionId++
             status.state.value = VpnState.STOPPED
-            vpnInterface.also { vpnInterface = null }
+            (vpnInterface to engineStart).also {
+                vpnInterface = null
+                engineStart = null
+            }
         }
         status.lastStoppedTimestamp = 0L
         status.privateDnsStrict.value = false
@@ -355,11 +392,11 @@ class VpnSessionController(
         restartJob = null
 
         stopJob = scope.launch(NonCancellable + ioDispatcher) {
-            appPrefs.setVpnEnabled(false)
+            vpnEnabledMutex.withLock { appPrefs.setVpnEnabled(false) }
             appPrefs.setVpnRevokedByAnotherApp(true)
             closeQuietly(tunnel)
 
-            val goStop = scope.launch(NonCancellable + ioDispatcher) { engine.stop() }
+            val goStop = scope.launch(NonCancellable + ioDispatcher) { stopEngine(started) }.also { engineStopJob = it }
             if (withTimeoutOrNull(GO_STOP_TIMEOUT_MS) { goStop.join() } == null) {
                 Timber.w("Go tunnel stop still running after ${GO_STOP_TIMEOUT_MS}ms — finishing shutdown anyway")
             }
@@ -407,11 +444,16 @@ class VpnSessionController(
         } catch (_: Exception) { }
     }
 
-    /** Returns the session id a follow-up start must still match. */
-    suspend fun tearDownForRestart(): Long {
-        val (id, tunnel) = synchronized(lock) {
+    /** Returns the session id a follow-up start must still match, or null when there was no session to tear down. */
+    suspend fun tearDownForRestart(): Long? {
+        val (id, tunnel, started) = synchronized(lock) {
+            val s = status.state.value
+            if (s != VpnState.RUNNING && s != VpnState.STARTING) return null
             status.state.value = VpnState.RESTARTING
-            ++sessionId to vpnInterface.also { vpnInterface = null }
+            Triple(++sessionId, vpnInterface, engineStart).also {
+                vpnInterface = null
+                engineStart = null
+            }
         }
         startJob?.cancel()
         isReconnecting = true
@@ -419,7 +461,7 @@ class VpnSessionController(
 
         network.stopNetworkMonitoring()
         network.stopPeriodicMonitoring()
-        engine.stop()
+        withContext(NonCancellable) { stopEngine(started) }
         try {
             tunnel?.close()
         } catch (e: Exception) {
