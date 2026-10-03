@@ -32,6 +32,7 @@ class WireGuardPreferences(
         val KEY_ROUTING_MODE = stringPreferencesKey("routing_mode")
         val KEY_WG_CONFIG_JSON = stringPreferencesKey("wg_config_json")
         val KEY_WG_PROFILES_JSON = stringPreferencesKey("wg_profiles_json")
+        val KEY_WG_PROFILES_QUARANTINE = stringPreferencesKey("wg_profiles_json_quarantine")
         val KEY_WG_ACTIVE_PROFILE_ID = stringPreferencesKey("wg_active_profile_id")
         val KEY_EXCLUDE_LAN = booleanPreferencesKey("exclude_lan")
         val KEY_ALLOW_APP_BYPASS = booleanPreferencesKey("allow_app_bypass")
@@ -125,6 +126,16 @@ class WireGuardPreferences(
         return emptyList()
     }
 
+    /** Reads the list for a rewrite, first moving an unparseable one aside so the write can't destroy it. */
+    private fun readProfilesForWrite(prefs: MutablePreferences): List<WireGuardProfile> {
+        val raw = prefs[KEY_WG_PROFILES_JSON]
+        if (raw != null && WireGuardProfileList.fromJsonOrNull(raw) == null) {
+            prefs[KEY_WG_PROFILES_QUARANTINE] = listOfNotNull(prefs[KEY_WG_PROFILES_QUARANTINE], raw).joinToString("\n")
+            prefs.remove(KEY_WG_PROFILES_JSON)
+        }
+        return readProfilesFromPrefs(prefs)
+    }
+
     private fun readActiveIdFromPrefs(prefs: Preferences): String? {
         prefs[KEY_WG_ACTIVE_PROFILE_ID]?.let { return it }
         if (prefs[KEY_WG_CONFIG_JSON] != null) return LEGACY_PROFILE_ID
@@ -151,13 +162,14 @@ class WireGuardPreferences(
     suspend fun getActiveWgProfileSnapshot(): WireGuardProfile? {
         val profiles = getWgProfilesSnapshot()
         if (profiles.isEmpty()) return null
-        val activeId = wgActiveProfileId.first()
-        return profiles.firstOrNull { it.id == activeId } ?: profiles.firstOrNull { it.configIssue == null }
+        // A set but unknown id means the chosen profile is gone (e.g. quarantined): refuse rather than swap in another.
+        val activeId = wgActiveProfileId.first() ?: return profiles.firstOrNull { it.configIssue == null }
+        return profiles.firstOrNull { it.id == activeId }
     }
 
     suspend fun addOrUpdateWgProfile(profile: WireGuardProfile, makeActive: Boolean = false) {
         editSecrets { prefs ->
-            val current = readProfilesFromPrefs(prefs).toMutableList()
+            val current = readProfilesForWrite(prefs).toMutableList()
             val idx = current.indexOfFirst { it.isSameProfile(profile) }
             val profileToSave = if (idx >= 0) {
                 profile.copy(id = current[idx].id)
@@ -206,7 +218,7 @@ class WireGuardPreferences(
 
     suspend fun removeWgProfile(id: String) {
         editSecrets { prefs ->
-            val current = readProfilesFromPrefs(prefs).filterNot { it.id == id }
+            val current = readProfilesForWrite(prefs).filterNot { it.id == id }
             prefs[KEY_WG_PROFILES_JSON] = WireGuardProfileList(current).toJson()
             if (prefs[KEY_WG_ACTIVE_PROFILE_ID] == id) {
                 val newActive = current.firstOrNull { it.configIssue == null }?.id
@@ -229,7 +241,7 @@ class WireGuardPreferences(
 
     suspend fun renameWgProfile(id: String, name: String) {
         editSecrets { prefs ->
-            val current = readProfilesFromPrefs(prefs).map {
+            val current = readProfilesForWrite(prefs).map {
                 if (it.id == id) it.copy(name = name) else it
             }
             prefs[KEY_WG_PROFILES_JSON] = WireGuardProfileList(current).toJson()

@@ -10,8 +10,9 @@ import app.pwhs.blockads.data.entities.WireGuardPeer
 import app.pwhs.blockads.data.entities.WireGuardProfile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -32,13 +33,13 @@ class WireGuardProfileCorruptionTest {
         name = id,
         config = WireGuardConfig(
             interfaceConfig = WireGuardInterface(privateKey = key, address = listOf("10.0.0.2/32")),
-            peers = listOf(WireGuardPeer(publicKey = "pub-$id", endpoint = "vpn.example:51820")),
+            peers = listOf(
+                WireGuardPeer(publicKey = "pub-$id", endpoint = "vpn.example:51820", allowedIPs = listOf("0.0.0.0/0")),
+            ),
         ),
     )
 
-    @Ignore("known bug: saving over an unparseable profile list overwrites every stored profile")
-    @Test
-    fun `saving a profile never destroys stored profiles that fail to parse`() = runTest {
+    private suspend fun storeWithCorruptList(): Pair<DataStore<Preferences>, String> {
         val store = newStore()
         val prefs = WireGuardPreferences(newStore(), store)
         prefs.addOrUpdateWgProfile(profile("home", "home-private-key"), makeActive = true)
@@ -47,7 +48,14 @@ class WireGuardProfileCorruptionTest {
             p[WireGuardPreferences.KEY_WG_PROFILES_JSON] =
                 p[WireGuardPreferences.KEY_WG_PROFILES_JSON]!!.replace("\"peers\":[", "\"peers\":{\"x\":[") + "}"
         }
+        return store to store.data.first()[WireGuardPreferences.KEY_WG_PROFILES_JSON]!!
+    }
 
+    @Test
+    fun `saving a profile never destroys stored profiles that fail to parse`() = runTest {
+        val (store, _) = storeWithCorruptList()
+
+        val prefs = WireGuardPreferences(newStore(), store)
         runCatching { prefs.addOrUpdateWgProfile(profile("work", "work-private-key")) }
 
         val survivors = store.data.first().asMap().values.map { it.toString() }
@@ -55,5 +63,49 @@ class WireGuardProfileCorruptionTest {
             "home profile key was overwritten; stored values: $survivors",
             survivors.any { "home-private-key" in it },
         )
+    }
+
+    @Test
+    fun `an unparseable list is moved to the quarantine key before the save`() = runTest {
+        val (store, corrupt) = storeWithCorruptList()
+        val prefs = WireGuardPreferences(newStore(), store)
+
+        prefs.addOrUpdateWgProfile(profile("work", "work-private-key"))
+
+        assertEquals(corrupt, store.data.first()[WireGuardPreferences.KEY_WG_PROFILES_QUARANTINE])
+        assertEquals(listOf("work"), prefs.getWgProfilesSnapshot().map { it.id })
+    }
+
+    @Test
+    fun `quarantining keeps whatever was already quarantined`() = runTest {
+        val (store, corrupt) = storeWithCorruptList()
+        store.edit { it[WireGuardPreferences.KEY_WG_PROFILES_QUARANTINE] = "earlier-corrupt-list" }
+
+        WireGuardPreferences(newStore(), store).removeWgProfile("home")
+
+        val quarantine = store.data.first()[WireGuardPreferences.KEY_WG_PROFILES_QUARANTINE]!!
+        assertTrue(quarantine, "earlier-corrupt-list" in quarantine)
+        assertTrue(quarantine, corrupt in quarantine)
+    }
+
+    @Test
+    fun `renaming over an unparseable list quarantines it too`() = runTest {
+        val (store, corrupt) = storeWithCorruptList()
+
+        WireGuardPreferences(newStore(), store).renameWgProfile("home", "Home")
+
+        assertEquals(corrupt, store.data.first()[WireGuardPreferences.KEY_WG_PROFILES_QUARANTINE])
+    }
+
+    @Test
+    fun `an active profile lost to corruption is not replaced by another profile`() = runTest {
+        val (store, _) = storeWithCorruptList()
+        val prefs = WireGuardPreferences(newStore(), store)
+
+        prefs.addOrUpdateWgProfile(profile("work", "work-private-key"))
+
+        assertEquals("home", prefs.wgActiveProfileId.first())
+        assertNull(prefs.getActiveWgProfileSnapshot())
+        assertNull(prefs.getWgConfigJsonSnapshot())
     }
 }

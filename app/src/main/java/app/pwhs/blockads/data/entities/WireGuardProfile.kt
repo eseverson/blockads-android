@@ -49,11 +49,13 @@ data class WireGuardProfileList(
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
-        fun fromJson(jsonStr: String): WireGuardProfileList =
+        fun fromJson(jsonStr: String): WireGuardProfileList = fromJsonOrNull(jsonStr) ?: WireGuardProfileList()
+
+        fun fromJsonOrNull(jsonStr: String): WireGuardProfileList? =
             try {
                 json.decodeFromString<WireGuardProfileList>(jsonStr)
             } catch (_: Exception) {
-                WireGuardProfileList()
+                null
             }
     }
 }
