@@ -88,6 +88,7 @@ class FilterDetailViewModel(
         viewModelScope.launch {
             val f = filter.value ?: return@launch
             filterListDao.setEnabled(f.id, !f.isEnabled)
+            filterRepo.loadAllEnabledFilters()
             ServiceController.requestRestart(application.applicationContext)
         }
     }
@@ -158,7 +159,8 @@ class FilterDetailViewModel(
         viewModelScope.launch {
             val f = filter.value ?: return@launch
             if (!f.isBuiltIn) {
-                filterListDao.delete(f)
+                customFilterManager.deleteCustomFilter(f)
+                filterRepo.loadAllEnabledFilters()
                 ServiceController.requestRestart(application.applicationContext)
             }
         }
