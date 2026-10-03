@@ -36,27 +36,32 @@ func protectedControl(protectFn func(fd int) bool) func(network, address string,
 }
 
 func bidiCopyFlow(a, b net.Conn) {
+	bidiCopyFlowFrom(a, a, b)
+}
+
+// bidiCopyFlowFrom relays aSrc (a's bytes, possibly behind a peek buffer) to
+// b and b to a. A clean EOF half-closes; an error (a reset, or the stack conn
+// aborted by Stop) closes both so the other direction can't stay parked on a
+// peer that never closes.
+func bidiCopyFlowFrom(a net.Conn, aSrc io.Reader, b net.Conn) {
 	var wg sync.WaitGroup
 	wg.Add(2)
 
-	go func() {
+	pipe := func(dst net.Conn, src io.Reader) {
 		defer wg.Done()
-		io.Copy(b, a)
-		if cw, ok := b.(interface{ CloseWrite() error }); ok {
-			cw.CloseWrite()
-		} else {
-			b.Close()
-		}
-	}()
-	go func() {
-		defer wg.Done()
-		io.Copy(a, b)
-		if cw, ok := a.(interface{ CloseWrite() error }); ok {
-			cw.CloseWrite()
-		} else {
+		if _, err := io.Copy(dst, src); err != nil {
 			a.Close()
+			b.Close()
+			return
 		}
-	}()
+		if cw, ok := dst.(interface{ CloseWrite() error }); ok {
+			cw.CloseWrite()
+		} else {
+			dst.Close()
+		}
+	}
+	go pipe(b, aSrc)
+	go pipe(a, b)
 
 	wg.Wait()
 }
