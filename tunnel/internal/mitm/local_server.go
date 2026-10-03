@@ -207,7 +207,7 @@ func servePerHostScriptlets(req *http.Request) *http.Response {
 
 	js := jsBuilder.String()
 	if js == "" {
-		js = "/* BlockAds: no scriptlets for " + host + " */"
+		js = "/* BlockAds: no scriptlets for " + strings.ReplaceAll(host, "*/", "*\\/") + " */"
 	}
 	return buildTextResponse(req, 200, "application/javascript; charset=utf-8", js)
 }
