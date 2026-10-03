@@ -112,6 +112,10 @@ func splitArgs(s string) []string {
 		case c == '\'' || c == '"':
 			inQuote = true
 			quoteCh = c
+		case c == '\\' && i+1 < len(s) && s[i+1] == ',':
+			// uBlock writes a literal comma inside an argument as "\,".
+			cur.WriteByte(',')
+			i++
 		case c == ',':
 			out = append(out, cur.String())
 			cur.Reset()
