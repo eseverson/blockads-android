@@ -18,6 +18,8 @@ class WireGuardValidatorsTest {
         assertEquals(null, WireGuardValidators.key(validKey, "Private key"))
         assertEquals("Private key is required", WireGuardValidators.key("", "Private key"))
         assertEquals(null, WireGuardValidators.key("", "Preshared key", optional = true))
+        assertEquals(null, WireGuardValidators.key(" $validKey\n", "Private key"))
+        assertEquals(null, WireGuardValidators.key("  ", "Preshared key", optional = true))
         val bad = "Public key must be a 44-char base64 key"
         check(
             mapOf(
@@ -25,7 +27,6 @@ class WireGuardValidatorsTest {
                 validKey.dropLast(2) + "==" to bad,
                 validKey + "A" to bad,
                 validKey.replace('+', '-') to bad,
-                " $validKey" to bad,
             )
         ) { WireGuardValidators.key(it, "Public key") }
     }

@@ -25,7 +25,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.koin.core.context.startKoin
@@ -193,7 +192,6 @@ class WireGuardEditViewModelTest {
         verify(exactly = 0) { ServiceController.requestRestart(any()) }
     }
 
-    @Ignore("known bug: key validation does not trim, so a pasted key with a trailing newline or space is rejected although save trims it")
     @Test
     fun `keys pasted with surrounding whitespace are accepted`() = runTest {
         start()
