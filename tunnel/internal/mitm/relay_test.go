@@ -284,6 +284,59 @@ func TestRelayHTTPFlowClosesOnUndrainableBody(t *testing.T) {
 	h.waitDone(t)
 }
 
+// A client that goes away (closed, or its stack conn aborted by Stop) while
+// upstream is silent ends the relay instead of leaving it parked upstream.
+func TestRelayHTTPFlowEndsWhenClientGoesAway(t *testing.T) {
+	hang := make(chan struct{})
+	t.Cleanup(func() { close(hang) })
+	h := newRelayHarness(t, "site.example", nil, nil, func(*http.Request) string { <-hang; return "" })
+	h.send("GET /poll HTTP/1.1\r\nHost: site.example\r\n\r\n")
+	<-h.seen
+	h.client.Close()
+	h.waitDone(t)
+}
+
+// After a 101 upgrade the relay copies the client stream to upstream; the
+// client-gone watcher must be done with the client reader before that starts.
+func TestRelayHTTPFlowUpgradeAfterWatcher(t *testing.T) {
+	cliA, cliB := net.Pipe()
+	srvA, srvB := net.Pipe()
+	done := make(chan struct{})
+	go func() {
+		relayHTTPFlow(cliB, srvA, "site.example", nil, nil)
+		cliB.Close()
+		srvA.Close()
+		close(done)
+	}()
+	go func() {
+		defer srvB.Close()
+		br := bufio.NewReader(srvB)
+		if _, err := http.ReadRequest(br); err != nil {
+			return
+		}
+		io.WriteString(srvB, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
+		io.Copy(srvB, br)
+	}()
+	cliA.SetDeadline(time.Now().Add(5 * time.Second))
+	go io.WriteString(cliA, "GET /ws HTTP/1.1\r\nHost: site.example\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
+	cr := bufio.NewReader(cliA)
+	resp, err := http.ReadResponse(cr, nil)
+	if err != nil || resp.StatusCode != http.StatusSwitchingProtocols {
+		t.Fatalf("upgrade: %v, %v", resp, err)
+	}
+	go io.WriteString(cliA, "ping")
+	buf := make([]byte, 4)
+	if _, err := io.ReadFull(cr, buf); err != nil || string(buf) != "ping" {
+		t.Fatalf("echo %q, %v", buf, err)
+	}
+	cliA.Close()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("relay did not return")
+	}
+}
+
 func TestPeekReplayConnAndIntToStr(t *testing.T) {
 	a, b := net.Pipe()
 	defer a.Close()

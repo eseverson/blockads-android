@@ -176,7 +176,17 @@ func relayHTTPFlow(clientConn, serverConn net.Conn, hostname string, filter *Mit
 	sr := bufio.NewReader(serverConn)
 	pipeline := buildFlowPipeline(hostname, filter, blocker)
 
+	// While upstream answers, nothing reads the client, so a client that went
+	// away (or whose stack conn Stop aborted) would leave the relay parked on
+	// a silent upstream. A watcher peeks the client and cuts upstream loose.
+	var clientGone chan error
 	for {
+		if clientGone != nil {
+			if err := <-clientGone; err != nil {
+				return
+			}
+			clientGone = nil
+		}
 		req, err := http.ReadRequest(cr)
 		if err != nil {
 			return
@@ -205,6 +215,14 @@ func relayHTTPFlow(clientConn, serverConn net.Conn, hostname string, filter *Mit
 		if err := req.Write(serverConn); err != nil {
 			return
 		}
+		clientGone = make(chan error, 1)
+		go func(ch chan<- error) {
+			_, err := cr.Peek(1)
+			if err != nil {
+				serverConn.Close()
+			}
+			ch <- err
+		}(clientGone)
 
 		resp, err := http.ReadResponse(sr, req)
 		if err != nil {
@@ -217,6 +235,11 @@ func relayHTTPFlow(clientConn, serverConn net.Conn, hostname string, filter *Mit
 			}
 			errc := make(chan error, 2)
 			go func() {
+				// The client-gone watcher is still peeking cr; let it finish first.
+				if err := <-clientGone; err != nil {
+					errc <- err
+					return
+				}
 				_, err := io.Copy(serverConn, cr)
 				errc <- err
 			}()
