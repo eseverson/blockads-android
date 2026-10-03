@@ -168,13 +168,30 @@ func TestBuildIpcConfigAcceptedByAmneziaWG(t *testing.T) {
 }
 
 // Users paste AllowedIPs like "10.0.0.2" (no prefix); wireguard-go rejects
-// a bare IP and IpcSet fails wholesale.
+// a bare IP and IpcSet fails wholesale. Normalized as WireGuardRouting.kt does.
 func TestBuildIpcConfigBareAllowedIP(t *testing.T) {
-	t.Skip("known bug: bare AllowedIPs (no /prefix) are passed through and IpcSet fails wholesale")
-	cfg := &WgConfig{Interface: WgInterface{PrivateKey: key(1)}, Peers: []WgPeer{{PublicKey: key(2), AllowedIPs: []string{"10.0.0.2", "fd00::2"}}}}
-	ipc, _ := BuildIpcConfig(cfg)
+	cfg := &WgConfig{Interface: WgInterface{PrivateKey: key(1)}, Peers: []WgPeer{{PublicKey: key(2), AllowedIPs: []string{"10.0.0.2", "fd00::2", "10.13.13.5/24"}}}}
+	ipc, err := BuildIpcConfig(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{"allowed_ip=10.0.0.2/32\n", "allowed_ip=fd00::2/128\n", "allowed_ip=10.13.13.0/24\n"} {
+		if !strings.Contains(ipc, line) {
+			t.Errorf("missing %q in\n%s", line, ipc)
+		}
+	}
 	if err := newTestDevice(t).IpcSet(ipc); err != nil {
 		t.Fatalf("IpcSet: %v", err)
+	}
+}
+
+// Entries wireguard-go would reject or never match fail the build, as Kotlin refuses them.
+func TestBuildIpcConfigRejectsUnusableAllowedIP(t *testing.T) {
+	for _, ip := range []string{"fe80::1%wlan0", "fe80::1%wlan0/64", "::ffff:10.0.0.1/128", "10.0.0.0/33", "nope"} {
+		cfg := &WgConfig{Interface: WgInterface{PrivateKey: key(1)}, Peers: []WgPeer{{PublicKey: key(2), AllowedIPs: []string{ip}}}}
+		if ipc, err := BuildIpcConfig(cfg); err == nil {
+			t.Errorf("%q accepted:\n%s", ip, ipc)
+		}
 	}
 }
 

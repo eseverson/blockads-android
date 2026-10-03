@@ -198,7 +198,7 @@ func BuildIpcConfig(cfg *WgConfig) (string, error) {
 			if allowedIP == "" {
 				continue
 			}
-			prefix, err := netip.ParsePrefix(allowedIP)
+			prefix, err := parseAllowedIP(allowedIP)
 			if err != nil {
 				return "", fmt.Errorf("peer allowed_ip: %w", err)
 			}
@@ -207,6 +207,29 @@ func BuildIpcConfig(cfg *WgConfig) (string, error) {
 	}
 
 	return sb.String(), nil
+}
+
+// parseAllowedIP canonicalizes an entry as WireGuardRouting.kt does: a bare
+// address becomes a host route, host bits are masked, zones and 4-in-6 are refused.
+func parseAllowedIP(s string) (netip.Prefix, error) {
+	if !strings.Contains(s, "/") {
+		addr, err := netip.ParseAddr(s)
+		if err != nil {
+			return netip.Prefix{}, err
+		}
+		if addr.Zone() != "" {
+			return netip.Prefix{}, fmt.Errorf("%q: zone not allowed", s)
+		}
+		s = netip.PrefixFrom(addr, addr.BitLen()).String()
+	}
+	prefix, err := netip.ParsePrefix(s)
+	if err != nil {
+		return netip.Prefix{}, err
+	}
+	if prefix.Addr().Is4In6() {
+		return netip.Prefix{}, fmt.Errorf("%q: IPv4-mapped address", s)
+	}
+	return prefix.Masked(), nil
 }
 
 func base64ToHex(b64 string) (string, error) {
