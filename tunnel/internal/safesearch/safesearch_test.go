@@ -78,14 +78,12 @@ func TestCheck(t *testing.T) {
 	}
 }
 
-// The "google." pattern matches any hostname whose first (or www-prefixed
-// second) label is "google", whatever the suffix. That rewrites private and
-// unrelated names that merely start with "google".
+// The "google." pattern must not rewrite private or unrelated names that
+// merely start with "google".
 func TestCheckGoogleOverMatch(t *testing.T) {
-	t.Skip("known bug: \"google.\" pattern over-matches google.internal, google.evil.example and bare \"google\"")
 	s := NewSafeSearch()
 	s.SetEnabled(true)
-	for _, d := range []string{"google.internal", "google.evil.example", "www.google.lan", "google"} {
+	for _, d := range []string{"google.internal", "google.evil.example", "www.google.lan", "google", "google.co.uk.evil", "www.www.google.com"} {
 		if got := s.Check(d, qA); got.Action != ActionNone {
 			t.Errorf("Check(%q) = %+v, want no redirect", d, got)
 		}
@@ -170,6 +168,10 @@ func TestMatchesDomain(t *testing.T) {
 		{"bing.com.evil", "bing.com", false},
 		{"google.com", "google.", true},
 		{"www.google.de", "google.", true},
+		{"google.com.au", "google.", true},
+		{"google.cat", "google.", true},
+		{"www.google.com.", "google.", true},
+		{"google.lan", "google.", false},
 		{"news.google.com", "google.", false},
 		{"www.news.google.com", "google.", false},
 		{"", "google.", false},
