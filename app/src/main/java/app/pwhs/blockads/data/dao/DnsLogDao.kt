@@ -108,7 +108,8 @@ interface DnsLogDao {
 
     @Query(
         """
-        SELECT (timestamp / 86400000) * 86400000 AS day,
+        SELECT CAST(strftime('%s', timestamp / 1000, 'unixepoch', 'localtime', 'start of day', 'utc') AS INTEGER)
+                   * 1000 AS day,
                COUNT(*) AS total,
                SUM(CASE WHEN isBlocked = 1 THEN 1 ELSE 0 END) AS blocked
         FROM dns_logs

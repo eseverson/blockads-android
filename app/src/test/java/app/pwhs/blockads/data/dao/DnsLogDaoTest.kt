@@ -41,7 +41,6 @@ class DnsLogDaoTest {
     }.timeInMillis
 
     // Only discriminating when the JVM and SQLite run in a zone offset from UTC.
-    @Ignore("known bug: daily stats bucket by UTC day")
     @Test
     fun `daily stats bucket by local day like weekly and monthly stats`() = runTest {
         val midnight = localMidnight(daysAgo = 2)
