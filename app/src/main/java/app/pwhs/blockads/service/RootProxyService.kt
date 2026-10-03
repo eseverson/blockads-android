@@ -42,7 +42,7 @@ import timber.log.Timber
  * - onCreate: Initialize Go engine + Koin dependencies
  * - onStartCommand(ACTION_START): Apply iptables rules + start watchdog
  * - onStartCommand(ACTION_STOP): Teardown iptables + stop engine
- * - onDestroy / onTaskRemoved: Teardown iptables (failsafe)
+ * - onDestroy: Teardown iptables (failsafe)
  */
 class RootProxyService : Service() {
 
@@ -400,12 +400,6 @@ class RootProxyService : Service() {
         IptablesManager.teardownRules()
         serviceScope.cancel()
         super.onDestroy()
-    }
-
-    override fun onTaskRemoved(rootIntent: Intent?) {
-        Timber.d("RootProxyService onTaskRemoved — teardown iptables")
-        IptablesManager.teardownRules()
-        super.onTaskRemoved(rootIntent)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

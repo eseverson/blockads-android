@@ -173,12 +173,12 @@ class RootProxyServiceShellTest {
         assertEquals(VpnState.STOPPED, RootProxyService.state.value)
     }
 
-    @Ignore("known bug: onTaskRemoved removes the iptables rules but the state stays RUNNING")
     @Test
     fun `task removal does not leave a RUNNING state without rules`() {
         startRunning()
+        val batches = shell.batches.size
         controller.get().onTaskRemoved(null)
-        assertEquals(IptablesManager.teardownCommands(), shell.batches.last())
-        assertTrue(RootProxyService.state.value != VpnState.RUNNING)
+        assertEquals("rules touched on task removal", batches, shell.batches.size)
+        assertEquals(VpnState.RUNNING, RootProxyService.state.value)
     }
 }
