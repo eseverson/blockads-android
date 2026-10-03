@@ -331,7 +331,7 @@ fun BrowserScreen(
                 modifier = Modifier.fillMaxSize()
             ) {
                 BrowserWebView(
-                    uiState = uiState,
+                    uiState = { viewModel.uiState.value },
                     initialUrl = initialUrl,
                     onIntent = viewModel::processIntent,
                     onWebViewReady = { webViewInstance = it },
