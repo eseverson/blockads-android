@@ -47,8 +47,8 @@ type CertManager struct {
 	caPEM    []byte // PEM-encoded CA cert for export to Android
 	caKeyPEM []byte
 
-	// Per-host cert cache (host → *cachedCert)
-	certCache sync.Map
+	// Per-host cert cache, LRU-bounded
+	certCache certLRU
 
 	// flightCache deduplicates concurrent cert generation requests (host → *sync.WaitGroup)
 	flightCache sync.Map
@@ -106,8 +106,7 @@ func (cm *CertManager) GetDynamicTLSConfigForHost(defaultHost string) *tls.Confi
 // getCertificateWithDedup provides fast-path caching and Singleflight deduplication
 func (cm *CertManager) getCertificateWithDedup(host string) (*tls.Certificate, error) {
 	// ── FAST PATH: Cache hit (with TTL check) ───────────────────────────
-	if cached, ok := cm.certCache.Load(host); ok {
-		entry := cached.(*cachedCert)
+	if entry, ok := cm.certCache.Load(host); ok {
 		// Evict if cert expires within 5 minutes (renew early to avoid serving stale)
 		if time.Now().Before(entry.expiresAt.Add(-5 * time.Minute)) {
 			return entry.cert, nil
@@ -130,7 +129,7 @@ func (cm *CertManager) getCertificateWithDedup(host string) (*tls.Certificate, e
 		
 		// The cert should now be in the main certCache.
 		if cached, ok := cm.certCache.Load(host); ok {
-			return cached.(*cachedCert).cert, nil
+			return cached.cert, nil
 		}
 		// If it's not in the cache, the other goroutine failed.
 		// We could retry, but for simplicity we fall through and fail here.
@@ -325,8 +324,7 @@ func (cm *CertManager) generateCA() error {
 // for the given hostname, signed by the Root CA.
 func (cm *CertManager) getCertForHost(host string) (*tls.Certificate, error) {
 	// Check cache first (with TTL)
-	if cached, ok := cm.certCache.Load(host); ok {
-		entry := cached.(*cachedCert)
+	if entry, ok := cm.certCache.Load(host); ok {
 		if time.Now().Before(entry.expiresAt.Add(-5 * time.Minute)) {
 			return entry.cert, nil
 		}
