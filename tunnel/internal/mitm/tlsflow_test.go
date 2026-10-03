@@ -438,4 +438,20 @@ func TestServeLocalAssetOverFlow(t *testing.T) {
 		io.Copy(io.Discard, resp.Body)
 		waitClosed(t, done)
 	})
+	t.Run("plaintext drains request bodies", func(t *testing.T) {
+		cli, srv := net.Pipe()
+		done := make(chan struct{})
+		go func() { serveLocalAssetPlaintext(srv, srv); srv.Close(); close(done) }()
+		cli.SetDeadline(time.Now().Add(5 * time.Second))
+		go io.WriteString(cli, "POST /nope HTTP/1.1\r\nHost: local.pwhs.app\r\nContent-Length: 3\r\n\r\nx=1GET /health HTTP/1.1\r\nHost: local.pwhs.app\r\nConnection: close\r\n\r\n")
+		br := bufio.NewReader(cli)
+		for _, want := range []int{404, 200} {
+			resp, err := http.ReadResponse(br, nil)
+			if err != nil || resp.StatusCode != want {
+				t.Fatalf("status %v, err %v; want %d", resp, err, want)
+			}
+			io.Copy(io.Discard, resp.Body)
+		}
+		waitClosed(t, done)
+	})
 }

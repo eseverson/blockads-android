@@ -200,8 +200,9 @@ func (s *ModuleStore) MatchAndHandle(req *http.Request, host string) (*http.Resp
 				resp := &http.Response{
 					StatusCode: status,
 					ProtoMajor: 1, ProtoMinor: 1,
-					Header: make(http.Header),
-					Body:   io.NopCloser(strings.NewReader(mp.Body)),
+					Header:        make(http.Header),
+					ContentLength: int64(len(mp.Body)),
+					Body:          io.NopCloser(strings.NewReader(mp.Body)),
 				}
 				if mp.ContentType != "" {
 					resp.Header.Set("Content-Type", mp.ContentType)

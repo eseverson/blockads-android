@@ -9,6 +9,24 @@ import (
 	"strings"
 )
 
+// maxStubDrain bounds the request body a locally answered request may carry
+// and still keep its connection.
+const maxStubDrain = 1 << 20
+
+// writeLocalResponse answers req without contacting upstream. The request
+// body is drained first so the next request on the connection is read from
+// the right offset; a body too large to drain ends the connection instead.
+// Reports whether the connection can serve another request.
+func writeLocalResponse(w io.Writer, req *http.Request, resp *http.Response) bool {
+	_, err := io.CopyN(io.Discard, req.Body, maxStubDrain+1)
+	keep := err == io.EOF && !req.Close && !resp.Close
+	if !keep {
+		resp.Close = true
+		resp.Header.Set("Connection", "close")
+	}
+	return resp.Write(w) == nil && keep
+}
+
 // ── Local asset server over flow ─────────────────────────────────────────────
 
 // serveLocalAssetTLS answers a TLS connection whose SNI matches the
@@ -29,11 +47,7 @@ func serveLocalAssetTLS(conn net.Conn, clientReader io.Reader, certMgr *CertMana
 		if err != nil {
 			return
 		}
-		resp := ServeLocalAsset(req)
-		if err := resp.Write(clientTLS); err != nil {
-			return
-		}
-		if req.Close {
+		if !writeLocalResponse(clientTLS, req, ServeLocalAsset(req)) {
 			return
 		}
 	}
@@ -49,11 +63,7 @@ func serveLocalAssetPlaintext(conn net.Conn, clientReader io.Reader) {
 		if err != nil {
 			return
 		}
-		resp := ServeLocalAsset(req)
-		if err := resp.Write(conn); err != nil {
-			return
-		}
-		if req.Close {
+		if !writeLocalResponse(conn, req, ServeLocalAsset(req)) {
 			return
 		}
 	}
@@ -178,10 +188,7 @@ func relayHTTPFlow(clientConn, serverConn net.Conn, hostname string, filter *Mit
 		reqHost := normalizeHost(req.Host)
 
 		if handled, resp := pipeline.ExecuteRequest(reqHost, req); handled && resp != nil {
-			if err := resp.Write(clientConn); err != nil {
-				return
-			}
-			if resp.Close || req.Close {
+			if !writeLocalResponse(clientConn, req, resp) {
 				return
 			}
 			continue

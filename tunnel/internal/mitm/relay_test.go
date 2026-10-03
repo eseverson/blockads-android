@@ -195,12 +195,9 @@ func TestRelayHTTPFlowEarlyResponses(t *testing.T) {
 	}
 }
 
-// The ad-JSON stub sets only a Content-Length header, which Response.Write
-// ignores; with ContentLength 0 it probes the body, finds data, and sends
-// "Connection: close" with an unframed body while the relay keeps the
-// connection open. The client waits for EOF that never comes.
+// The ad-JSON stub is framed, so the client reads it without waiting for EOF
+// and the connection stays usable.
 func TestRelayHTTPFlowAdJSONIsFramed(t *testing.T) {
-	t.Skip("known bug: ad-JSON stub is written unframed with Connection: close while the relay keeps the connection open")
 	filter := NewMitmFilter()
 	filter.SetAdPathPatterns([]string{"/ad_break", "/ads/"})
 	h := newRelayHarness(t, "site.example", filter, nil, func(*http.Request) string { return okResp("upstream") })
@@ -250,10 +247,9 @@ func TestRelayHTTPFlowErrors(t *testing.T) {
 	})
 }
 
-// Early-response paths skip the request body, so the next request on
-// the connection is parsed from the middle of the previous body.
+// Early-response paths drain the request body, so the next request on the
+// connection is parsed from the right offset.
 func TestRelayHTTPFlowDrainsBodiesOnEarlyPaths(t *testing.T) {
-	t.Skip("known bug: 403/204/local-asset paths do not drain request bodies, desyncing the stream")
 	filter := NewMitmFilter()
 	filter.SetAdPathPatterns([]string{"/pagead"})
 	blocker := &fakeBlocker{blocked: map[string]bool{"tracker.example": true}}
@@ -261,6 +257,7 @@ func TestRelayHTTPFlowDrainsBodiesOnEarlyPaths(t *testing.T) {
 		"blocked":     "POST / HTTP/1.1\r\nHost: tracker.example\r\nContent-Length: 3\r\n\r\nx=1",
 		"ad path":     "POST /pagead/c HTTP/1.1\r\nHost: site.example\r\nContent-Length: 3\r\n\r\nx=1",
 		"local asset": "POST /health HTTP/1.1\r\nHost: local.pwhs.app\r\nContent-Length: 3\r\n\r\nx=1",
+		"youtube":     "POST /youtubei/v1/log_event HTTP/1.1\r\nHost: www.youtube.com\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nx=1\r\n0\r\n\r\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newRelayHarness(t, "site.example", filter, blocker, func(*http.Request) string { return okResp("next") })
@@ -271,6 +268,20 @@ func TestRelayHTTPFlowDrainsBodiesOnEarlyPaths(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A body too large to drain ends the connection, and the stub says so.
+func TestRelayHTTPFlowClosesOnUndrainableBody(t *testing.T) {
+	filter := NewMitmFilter()
+	filter.SetAdPathPatterns([]string{"/pagead"})
+	h := newRelayHarness(t, "site.example", filter, nil, func(*http.Request) string { return okResp("upstream") })
+	n := maxStubDrain + 1
+	h.send("POST /pagead/c HTTP/1.1\r\nHost: site.example\r\nContent-Length: " + intToStr(n) + "\r\n\r\n" + strings.Repeat("x", n))
+	if resp, _ := h.read(t); resp.StatusCode != 204 || !resp.Close {
+		t.Fatalf("status %d, close %v", resp.StatusCode, resp.Close)
+	}
+	go io.Copy(io.Discard, h.cr)
+	h.waitDone(t)
 }
 
 func TestPeekReplayConnAndIntToStr(t *testing.T) {
