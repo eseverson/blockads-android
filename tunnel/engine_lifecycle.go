@@ -84,9 +84,10 @@ func (e *Engine) Start(fd int, protector SocketProtector, wgConfigJSON string) {
 
 	e.interceptor.Run(tunFile)
 
-	// Run also returns on a TUN read error, not just Stop(); clear the
-	// running state so IsRunning reflects a dead engine.
-	e.endSession(gen)
+	// Run also returns on a TUN read error, not just Stop(); tear the session
+	// down so the adapter and stack don't outlive it and IsRunning reports
+	// the dead engine.
+	e.stopSession(gen)
 	logf("Engine stopped")
 }
 
@@ -172,7 +173,22 @@ func (e *Engine) endSession(gen uint64) {
 // Stop stops the engine and cleans up all running resources.
 func (e *Engine) Stop() {
 	e.mu.Lock()
+	e.stopAndUnlock()
+}
 
+// stopSession stops the engine only if session gen is still current, so a
+// session that dies on its own cannot tear down a newer one.
+func (e *Engine) stopSession(gen uint64) {
+	e.mu.Lock()
+	if e.session != gen {
+		e.mu.Unlock()
+		return
+	}
+	e.stopAndUnlock()
+}
+
+// stopAndUnlock is Stop's teardown; e.mu must be held and is released.
+func (e *Engine) stopAndUnlock() {
 	e.running = false
 	// Ends the current session: a Start/StartFull still setting up sees the
 	// new generation and tears down what it built instead of publishing it.

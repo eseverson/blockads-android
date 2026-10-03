@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"net/netip"
+	"os"
 	"testing"
 	"time"
 
@@ -313,5 +314,65 @@ func TestStartWireGuardConfig(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A TUN read error (not a Stop) ends Start's interceptor loop; the WireGuard
+// adapter and parallel stack must not keep running behind a dead engine.
+func TestStartTunReadErrorTearsDownSession(t *testing.T) {
+	e, _ := newNetEngine(t)
+	e.SetUseTcpStack(true)
+	w, done := startInBackground(t, e, validWgConfig())
+	waitUntil(t, "adapter attached", func() bool { return e.GetRouter().GetAdapter() != nil })
+	waitUntil(t, "stack published", func() bool { return e.tcpStackPipe.Load() != nil })
+	wg := e.GetRouter().GetAdapter().(*WgOutbound)
+
+	w.Close() // EOF on the TUN read ends the interceptor loop
+	waitReturned(t, done)
+
+	if e.IsRunning() {
+		t.Error("engine reports running after its TUN read loop exited")
+	}
+	if a := e.GetRouter().GetAdapter(); a != nil || wg.IsRunning() {
+		t.Errorf("adapter %v still attached (running=%t) after the TUN failed", a, wg.IsRunning())
+	}
+	e.mu.Lock()
+	stack := e.tcpStack
+	e.mu.Unlock()
+	if stack != nil || e.tcpStackPipe.Load() != nil {
+		t.Error("parallel stack outlived the TUN failure")
+	}
+}
+
+// StartFull likewise: when gVisor's TUN read fails, StartFull must return and
+// release its stack instead of reporting a running engine over a dead tunnel.
+func TestStartFullTunReadErrorEndsSession(t *testing.T) {
+	e, _ := newNetEngine(t)
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	done := make(chan struct{})
+	go func() { e.StartFull(int(r.Fd()), nil); close(done) }()
+	waitUntil(t, "stack published", func() bool {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		return e.tcpStack != nil
+	})
+
+	w.Close() // EOF on the TUN read stops gVisor's dispatch loop
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		e.Stop()
+		<-done
+		t.Fatal("StartFull kept running after its TUN read failed")
+	}
+	e.mu.Lock()
+	leaked := e.tcpStack != nil || e.tunFile != nil || e.fullTunnelDone != nil
+	e.mu.Unlock()
+	if e.IsRunning() || leaked {
+		t.Errorf("running=%t, stack/TUN left set=%t after the TUN failed", e.IsRunning(), leaked)
 	}
 }
