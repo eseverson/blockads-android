@@ -482,6 +482,7 @@ fun BrowserScreen(
         onDispose {
             customView = null
             customViewCallback = null
+            if (viewModel.uiState.value.isIncognito) webViewInstance?.clearCache(true)
             webViewInstance?.destroy()
         }
     }

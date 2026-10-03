@@ -291,9 +291,11 @@ class BrowserViewModel(
 
     override fun onCleared() {
         super.onCleared()
-        // Auto-clean incognito cookies on session end
+        // Incognito: nothing a page stored may outlive the session
         if (_uiState.value.isIncognito) {
             CookieManager.getInstance().removeAllCookies(null)
+            CookieManager.getInstance().flush()
+            WebStorage.getInstance().deleteAllData()
         }
     }
 }
