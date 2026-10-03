@@ -132,7 +132,6 @@ class BrowserRuleRepositoryTest {
         assertEquals("window.x=1", saved.captured.scriptletsJs)
     }
 
-    @Ignore("Suspected: an unresolvable remote cosmeticCss URL is saved verbatim and injected as CSS text instead of the bundled CSS")
     @Test
     fun `unresolved remote css URL is not stored as css`() = runTest {
         serve(body = json(BrowserRulePackage(version = 18, cosmeticCss = "https://cdn.test/missing.css")))

@@ -88,28 +88,10 @@ class BrowserRuleRepositoryImpl(
                 return@withContext Result.success(false)
             }
 
-            var finalPackage = remotePackage
-
-            // Support remote URL resolution for CSS and JS if provided as HTTP/HTTPS URLs
-            val remoteCss = remotePackage.cosmeticCss?.trim()
-            if (remoteCss != null && (remoteCss.startsWith("http://") || remoteCss.startsWith("https://"))) {
-                runCatching {
-                    val cssRes = client.get(remoteCss)
-                    if (cssRes.status.value in 200..299) {
-                        finalPackage = finalPackage.copy(cosmeticCss = cssRes.bodyAsText())
-                    }
-                }.onFailure { Timber.w(it, "Failed to resolve remote cosmeticCss URL: %s", remoteCss) }
-            }
-
-            val remoteJs = remotePackage.scriptletsJs?.trim()
-            if (remoteJs != null && (remoteJs.startsWith("http://") || remoteJs.startsWith("https://"))) {
-                runCatching {
-                    val jsRes = client.get(remoteJs)
-                    if (jsRes.status.value in 200..299) {
-                        finalPackage = finalPackage.copy(scriptletsJs = jsRes.bodyAsText())
-                    }
-                }.onFailure { Timber.w(it, "Failed to resolve remote scriptletsJs URL: %s", remoteJs) }
-            }
+            val finalPackage = remotePackage.copy(
+                cosmeticCss = resolveRemote("cosmeticCss", remotePackage.cosmeticCss),
+                scriptletsJs = resolveRemote("scriptletsJs", remotePackage.scriptletsJs),
+            )
 
             // Save and hot-reload in-memory rules
             val saved = storage.savePackage(finalPackage)
@@ -156,6 +138,19 @@ class BrowserRuleRepositoryImpl(
             Timber.e(e, "Error updating modules.json")
             Result.failure(e)
         }
+    }
+
+    /**
+     * Returns inline CSS/JS as-is, or fetches it when given as a URL. A URL that can't be
+     * fetched yields null so the bundled asset is used instead of the URL text.
+     */
+    private suspend fun resolveRemote(field: String, value: String?): String? {
+        val trimmed = value?.trim() ?: return null
+        if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) return value
+        return runCatching {
+            val res = client.get(trimmed)
+            if (res.status.value in 200..299) res.bodyAsText() else null
+        }.onFailure { Timber.w(it, "Failed to resolve remote %s URL: %s", field, trimmed) }.getOrNull()
     }
 
     override suspend fun resetToDefaults(): Unit = withContext(ioDispatcher) {
