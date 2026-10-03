@@ -71,6 +71,7 @@
     <string name="wireguard_issue_malformed_allowed_ips">Invalid Allowed IPs: %1$s</string>
     <string name="wireguard_issue_no_usable_profile">No usable WireGuard profile is selected</string>
     <string name="wireguard_issue_malformed_address">Invalid Address: %1$s</string>
+    <string name="wireguard_issue_engine_rejected">WireGuard could not start (%1$s)</string>
     <string name="wireguard_issue_fix_first">Fix \'%1$s\' first: %2$s</string>
     <string name="wireguard_config_invalid_title">WireGuard profile needs fixing</string>
     <string name="wireguard_config_invalid_text">%1$s. BlockAds stopped rather than run without the tunnel.</string>

@@ -8,8 +8,10 @@ import app.pwhs.blockads.R
 import app.pwhs.blockads.data.dao.DnsLogDao
 import app.pwhs.blockads.data.entities.DnsLogEntry
 import app.pwhs.blockads.data.repository.FilterListRepository
+import app.pwhs.blockads.service.vpn.WireGuardConfigException
 import app.pwhs.blockads.utils.AppNameResolver
 import app.pwhs.blockads.utils.BlocklistInfo
+import app.pwhs.blockads.utils.WgConfigIssue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -357,6 +359,12 @@ class GoTunnelAdapter(
         if (wgConfigJson.isNotEmpty()) {
             Timber.d("Starting Go tunnel engine in WIREGUARD mode (fd=$fd)")
             engine.start(fd.toLong(), protector, wgConfigJson)
+            // start blocks until stop(); it returns early with a reason when WireGuard never came up.
+            val wgError = engine.wireGuardError()
+            if (wgError.isNotEmpty()) {
+                isRunning = false
+                throw WireGuardConfigException(WgConfigIssue.EngineRejected(wgError))
+            }
         } else {
             Timber.d("Starting Go tunnel engine in FULL-TUNNEL mode (fd=$fd, mitm=$mitmMode)")
             engine.startFull(fd.toLong(), protector)

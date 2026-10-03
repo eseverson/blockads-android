@@ -71,6 +71,7 @@
     <string name="wireguard_issue_malformed_allowed_ips">Allowed IPs לא תקינים: %1$s</string>
     <string name="wireguard_issue_no_usable_profile">לא נבחר פרופיל WireGuard שמיש</string>
     <string name="wireguard_issue_malformed_address">Address לא תקין: %1$s</string>
+    <string name="wireguard_issue_engine_rejected">לא ניתן היה להפעיל את WireGuard (%1$s)</string>
     <string name="wireguard_issue_fix_first">יש לתקן קודם את \'%1$s\': %2$s</string>
     <string name="wireguard_config_invalid_title">יש לתקן את פרופיל ה-WireGuard</string>
     <string name="wireguard_config_invalid_text">%1$s. BlockAds נעצר במקום לפעול ללא המנהרה.</string>

@@ -71,6 +71,7 @@
     <string name="wireguard_issue_malformed_allowed_ips">无效的 Allowed IPs：%1$s</string>
     <string name="wireguard_issue_no_usable_profile">未选择可用的 WireGuard 配置文件</string>
     <string name="wireguard_issue_malformed_address">无效的 Address：%1$s</string>
+    <string name="wireguard_issue_engine_rejected">无法启动 WireGuard（%1$s）</string>
     <string name="wireguard_issue_fix_first">请先修复“%1$s”：%2$s</string>
     <string name="wireguard_config_invalid_title">WireGuard 配置文件需要修复</string>
     <string name="wireguard_config_invalid_text">%1$s。BlockAds 已停止，而不是在没有隧道的情况下运行。</string>

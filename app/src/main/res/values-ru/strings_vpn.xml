@@ -71,6 +71,7 @@
     <string name="wireguard_issue_malformed_allowed_ips">Недопустимые Allowed IPs: %1$s</string>
     <string name="wireguard_issue_no_usable_profile">Не выбран пригодный профиль WireGuard</string>
     <string name="wireguard_issue_malformed_address">Недопустимый Address: %1$s</string>
+    <string name="wireguard_issue_engine_rejected">Не удалось запустить WireGuard (%1$s)</string>
     <string name="wireguard_issue_fix_first">Сначала исправьте «%1$s»: %2$s</string>
     <string name="wireguard_config_invalid_title">Профиль WireGuard нужно исправить</string>
     <string name="wireguard_config_invalid_text">%1$s. BlockAds остановлен, чтобы не работать без туннеля.</string>

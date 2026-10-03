@@ -71,6 +71,7 @@
     <string name="wireguard_issue_malformed_allowed_ips">無効な Allowed IPs: %1$s</string>
     <string name="wireguard_issue_no_usable_profile">使用可能な WireGuard プロファイルが選択されていません</string>
     <string name="wireguard_issue_malformed_address">無効な Address: %1$s</string>
+    <string name="wireguard_issue_engine_rejected">WireGuard を起動できませんでした (%1$s)</string>
     <string name="wireguard_issue_fix_first">先に「%1$s」を修正してください: %2$s</string>
     <string name="wireguard_config_invalid_title">WireGuard プロファイルの修正が必要です</string>
     <string name="wireguard_config_invalid_text">%1$s。トンネルなしで動作する代わりに BlockAds を停止しました。</string>

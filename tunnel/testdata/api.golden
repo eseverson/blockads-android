@@ -144,6 +144,7 @@ type Engine struct
 	method Engine.StopTailscale()
 	method Engine.TestProxyDelay(protocol string, configJSON string, timeoutMs int) (int64, error)
 	method Engine.TestWireGuardDelay(configJSON string, timeoutMs int) (int64, error)
+	method Engine.WireGuardError() string
 type FirewallChecker interface
 	method FirewallChecker.ShouldBlock(appName string) bool
 type GeoIPDatabase = internal/geoip.Database

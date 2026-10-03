@@ -1,8 +1,10 @@
 package app.pwhs.blockads.service
 
+import app.pwhs.blockads.service.vpn.WireGuardConfigException
 import app.pwhs.blockads.testutil.ShadowGoSeq
 import app.pwhs.blockads.testutil.awaitTrue
 import app.pwhs.blockads.utils.AppNameResolver
+import app.pwhs.blockads.utils.WgConfigIssue
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
@@ -12,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Ignore
 import org.junit.Test
@@ -77,6 +80,19 @@ class GoTunnelAdapterTest {
         verify { f.engine.stop() }
         f.adapter.start(f.tunFd)
         verify(exactly = 2) { f.engine.startFull(any(), any()) }
+    }
+
+    @Test
+    fun `a wireguard start the engine refuses throws and leaves the adapter restartable`() {
+        every { f.engine.wireGuardError() } returns "config parse: bad key"
+        val e = assertThrows(WireGuardConfigException::class.java) {
+            f.adapter.start(f.tunFd, wgConfigJson = "{\"wg\":1}")
+        }
+        assertEquals(WgConfigIssue.EngineRejected("config parse: bad key"), e.issue)
+
+        every { f.engine.wireGuardError() } returns ""
+        f.adapter.start(f.tunFd, wgConfigJson = "{\"wg\":1}")
+        verify(exactly = 2) { f.engine.start(42L, any(), "{\"wg\":1}") }
     }
 
     @Test

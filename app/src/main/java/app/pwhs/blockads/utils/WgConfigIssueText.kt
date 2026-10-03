@@ -10,4 +10,5 @@ fun WgConfigIssue.describe(res: Resources): String = when (this) {
     WgConfigIssue.NoUsableProfile -> res.getString(R.string.wireguard_issue_no_usable_profile)
     is WgConfigIssue.MalformedAddress ->
         res.getString(R.string.wireguard_issue_malformed_address, entries.joinToString(", "))
+    is WgConfigIssue.EngineRejected -> res.getString(R.string.wireguard_issue_engine_rejected, reason)
 }

@@ -71,6 +71,7 @@
     <string name="wireguard_issue_malformed_allowed_ips">Allowed IPs tidak valid: %1$s</string>
     <string name="wireguard_issue_no_usable_profile">Tidak ada profil WireGuard yang dapat digunakan yang dipilih</string>
     <string name="wireguard_issue_malformed_address">Address tidak valid: %1$s</string>
+    <string name="wireguard_issue_engine_rejected">WireGuard tidak dapat dimulai (%1$s)</string>
     <string name="wireguard_issue_fix_first">Perbaiki \'%1$s\' terlebih dahulu: %2$s</string>
     <string name="wireguard_config_invalid_title">Profil WireGuard perlu diperbaiki</string>
     <string name="wireguard_config_invalid_text">%1$s. BlockAds berhenti alih-alih berjalan tanpa tunnel.</string>

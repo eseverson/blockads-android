@@ -71,6 +71,7 @@
     <string name="wireguard_issue_malformed_allowed_ips">Ungültige Allowed IPs: %1$s</string>
     <string name="wireguard_issue_no_usable_profile">Kein nutzbares WireGuard-Profil ausgewählt</string>
     <string name="wireguard_issue_malformed_address">Ungültige Address: %1$s</string>
+    <string name="wireguard_issue_engine_rejected">WireGuard konnte nicht gestartet werden (%1$s)</string>
     <string name="wireguard_issue_fix_first">Zuerst \'%1$s\' korrigieren: %2$s</string>
     <string name="wireguard_config_invalid_title">WireGuard-Profil muss korrigiert werden</string>
     <string name="wireguard_config_invalid_text">%1$s. BlockAds wurde gestoppt, statt ohne Tunnel zu laufen.</string>
