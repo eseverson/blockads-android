@@ -181,6 +181,7 @@ class FilterDownloadManager(
             return destFile.absolutePath
         }
 
+        val tempFile = File(destFile.parent, "${destFile.name}.tmp")
         return try {
             Timber.d("Downloading from $url to ${destFile.name}")
             val response = client.get(url)
@@ -190,7 +191,6 @@ class FilterDownloadManager(
             }
             val channel = response.bodyAsChannel()
 
-            val tempFile = File(destFile.parent, "${destFile.name}.tmp")
             withContext(Dispatchers.IO) {
                 FileOutputStream(tempFile).use { output ->
                     val buffer = ByteArray(8 * 1024)
@@ -208,12 +208,13 @@ class FilterDownloadManager(
                 destFile.absolutePath
             } else {
                 Timber.e("Failed to rename temp file to ${destFile.name}")
-                tempFile.delete()
                 null
             }
         } catch (e: Exception) {
             Timber.e(e, "Failed to download $url")
             null
+        } finally {
+            tempFile.delete()
         }
     }
 
