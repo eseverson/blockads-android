@@ -181,13 +181,14 @@ func TestParseHTTPHost(t *testing.T) {
 	}
 }
 
-// An IPv6 literal Host header is cut at its first colon, so the handler
+// An IPv6 literal Host must not be cut at its first colon, or the handler
 // treats "[2001" as a hostname and may intercept it.
 func TestParseHTTPHostIPv6Literal(t *testing.T) {
-	t.Skip("known bug: parseHTTPHost truncates an IPv6 literal Host at the first colon")
-	got := parseHTTPHost([]byte("GET / HTTP/1.1\r\nHost: [2001:db8::1]:443\r\n\r\n"))
-	if got != "2001:db8::1" && got != "[2001:db8::1]" {
-		t.Fatalf("host = %q", got)
+	for _, h := range []string{"[2001:db8::1]:443", "[2001:db8::1]"} {
+		got := parseHTTPHost([]byte("GET / HTTP/1.1\r\nHost: " + h + "\r\n\r\n"))
+		if got != "2001:db8::1" {
+			t.Fatalf("host %q = %q", h, got)
+		}
 	}
 }
 
@@ -224,8 +225,8 @@ func FuzzParseHTTPHost(f *testing.F) {
 		if strings.ContainsAny(host, "\r\n") {
 			t.Fatalf("host %q contains a line break", host)
 		}
-		if strings.Contains(host, ":") {
-			t.Fatalf("host %q contains a port or line break", host)
+		if strings.Contains(host, ":") && net.ParseIP(host) == nil {
+			t.Fatalf("host %q contains a port", host)
 		}
 	})
 }

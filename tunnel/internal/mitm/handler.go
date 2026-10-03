@@ -374,11 +374,22 @@ func parseHTTPHost(b []byte) string {
 		if strings.IndexByte(value, '\r') >= 0 {
 			return ""
 		}
-		if i := strings.IndexByte(value, ':'); i >= 0 {
-			value = value[:i]
-		}
-		return value
+		return hostWithoutPort(value)
 	}
+}
+
+// hostWithoutPort drops a Host value's port and IPv6 brackets. A colon left in
+// anything but an IP literal makes the value unusable.
+func hostWithoutPort(v string) string {
+	if h, _, err := net.SplitHostPort(v); err == nil {
+		v = h
+	} else if len(v) > 1 && v[0] == '[' && v[len(v)-1] == ']' {
+		v = v[1 : len(v)-1]
+	}
+	if strings.IndexByte(v, ':') >= 0 && net.ParseIP(v) == nil {
+		return ""
+	}
+	return v
 }
 
 // dialUpstream dials the flow's destination with socket protection.
