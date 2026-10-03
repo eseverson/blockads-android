@@ -181,7 +181,6 @@ func TestBuildIpcConfigBareAllowedIP(t *testing.T) {
 // Endpoint and AllowedIPs are written verbatim, so an embedded newline
 // injects arbitrary UAPI lines (here a second peer).
 func TestBuildIpcConfigNewlineInjection(t *testing.T) {
-	t.Skip("known bug: newlines in Endpoint/AllowedIPs inject extra UAPI lines")
 	inject := "\npublic_key=" + keyHex(9) + "\nallowed_ip=0.0.0.0/0"
 	for name, peer := range map[string]WgPeer{
 		"endpoint":   {PublicKey: key(2), Endpoint: strp("127.0.0.1:1" + inject)},
@@ -207,9 +206,6 @@ func FuzzBuildIpcConfig(f *testing.F) {
 	f.Add(key(2), "[fd00::1]:51820", " ::/0 ", 0, 0)
 	f.Add(key(2), "host\nlisten_port=1", "10.0.0.0/8", -1, -1)
 	f.Fuzz(func(t *testing.T, pub, endpoint, allowed string, keepalive, port int) {
-		if strings.ContainsAny(endpoint, "\n") || strings.ContainsAny(strings.TrimSpace(allowed), "\n") {
-			t.Skip("known bug: newline injection")
-		}
 		raw, err := json.Marshal(map[string]any{
 			"interfaceConfig": map[string]any{"privateKey": key(1), "listenPort": port},
 			"peers": []any{map[string]any{
@@ -225,7 +221,7 @@ func FuzzBuildIpcConfig(f *testing.F) {
 		}
 		ipc, err := BuildIpcConfig(cfg)
 		if err != nil {
-			return // bad key
+			return // bad key, endpoint or allowed IP
 		}
 		peers := 0
 		for _, line := range strings.Split(strings.TrimSuffix(ipc, "\n"), "\n") {

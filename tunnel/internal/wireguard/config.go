@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"strings"
 )
 
@@ -180,7 +181,12 @@ func BuildIpcConfig(cfg *WgConfig) (string, error) {
 		}
 
 		if peer.Endpoint != nil && *peer.Endpoint != "" {
-			sb.WriteString(fmt.Sprintf("endpoint=%s\n", *peer.Endpoint))
+			// Parsed as wireguard-go's bind does, so no raw value reaches the line-based UAPI.
+			ep, err := netip.ParseAddrPort(strings.TrimSpace(*peer.Endpoint))
+			if err != nil {
+				return "", fmt.Errorf("peer endpoint: %w", err)
+			}
+			sb.WriteString(fmt.Sprintf("endpoint=%s\n", ep))
 		}
 
 		if peer.PersistentKeepalive != nil && *peer.PersistentKeepalive > 0 {
@@ -189,9 +195,14 @@ func BuildIpcConfig(cfg *WgConfig) (string, error) {
 
 		for _, allowedIP := range peer.AllowedIPs {
 			allowedIP = strings.TrimSpace(allowedIP)
-			if allowedIP != "" {
-				sb.WriteString(fmt.Sprintf("allowed_ip=%s\n", allowedIP))
+			if allowedIP == "" {
+				continue
 			}
+			prefix, err := netip.ParsePrefix(allowedIP)
+			if err != nil {
+				return "", fmt.Errorf("peer allowed_ip: %w", err)
+			}
+			sb.WriteString(fmt.Sprintf("allowed_ip=%s\n", prefix))
 		}
 	}
 
