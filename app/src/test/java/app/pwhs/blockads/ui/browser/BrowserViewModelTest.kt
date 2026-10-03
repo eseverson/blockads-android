@@ -102,10 +102,11 @@ class BrowserViewModelTest {
         }
     }
 
-    @Ignore("Suspected: host:port input without a dot (localhost:8080) is sent to the search engine")
     @Test
     fun `localhost with a port is loaded, not searched`() = runTest {
         assertEquals("http://localhost:8080", resolve("localhost:8080"))
+        assertEquals("http://localhost/admin", resolve("localhost/admin"))
+        assertEquals("http://nas:5000", resolve("nas:5000"))
     }
 
     @Test

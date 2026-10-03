@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pwhs.blockads.R
 import app.pwhs.blockads.ui.browser.data.SearchEngine
+import app.pwhs.blockads.ui.browser.util.isLocalHostInput
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -291,7 +292,8 @@ fun SearchSuggestionSheet(
                 val trimmedQuery = query.trim()
                 val isUrl = trimmedQuery.startsWith("http://") ||
                     trimmedQuery.startsWith("https://") ||
-                    (trimmedQuery.contains(".") && !trimmedQuery.contains(" "))
+                    (trimmedQuery.contains(".") && !trimmedQuery.contains(" ")) ||
+                    isLocalHostInput(trimmedQuery)
 
                 Surface(
                     shape = RoundedCornerShape(14.dp),
