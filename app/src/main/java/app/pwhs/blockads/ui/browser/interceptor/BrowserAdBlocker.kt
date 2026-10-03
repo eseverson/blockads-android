@@ -341,13 +341,17 @@ object BrowserAdBlocker {
 
     fun injectUserElementRules(view: WebView?, selectors: List<String>) {
         if (view == null) return
-        if (selectors.isEmpty()) {
+        // A brace would close the hiding rule and let the selector inject its own CSS.
+        val valid = selectors.map { it.trim() }.filter { it.isNotEmpty() && '{' !in it && '}' !in it }
+        if (valid.isEmpty()) {
             val clearJs = "(function(){ var el = document.getElementById('__blockads_user_css__'); if(el) el.remove(); })();"
             view.evaluateJavascript(clearJs, null)
             return
         }
-        val combined = selectors.joinToString(",") { it.trim() }
+        val combined = valid.joinToString(",")
         val escaped = combined.replace("\\", "\\\\").replace("'", "\\'")
+            .replace("\n", "\\n").replace("\r", "\\r")
+            .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
         val js = """(function(){
             try {
                 var el = document.getElementById('__blockads_user_css__');
