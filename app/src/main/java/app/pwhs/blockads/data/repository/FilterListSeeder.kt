@@ -108,9 +108,10 @@ class FilterListSeeder(
 
         if (allowDelete) {
             val obsolete = plan.missingUpstream.filter { it.name !in protectedNames }
+            // An enabled list the catalog dropped stays as the user's own filter so blocking doesn't silently shrink.
             for (o in obsolete) {
-                filterListDao.delete(o)
-                Timber.d("Removed obsolete built-in filter: ${o.name}")
+                if (o.isEnabled) filterListDao.update(o.copy(isBuiltIn = false, catalogId = "")) else filterListDao.delete(o)
+                Timber.d("Built-in filter left the catalog: ${o.name} (kept=${o.isEnabled})")
             }
         }
     }

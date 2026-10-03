@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Ignore
@@ -133,15 +134,31 @@ class FilterListRepositoryTest {
         assertTrue(row.isEnabled)
     }
 
-    @Ignore("known bug: catalog sync deletes enabled built-ins missing from the catalog")
     @Test
-    fun `sync keeps an enabled built-in that is missing from the remote catalog`() = runTest {
-        db.filterListDao().insert(FilterList(name = "Retired", url = "https://old.example", isBuiltIn = true))
+    fun `sync keeps an enabled built-in missing from the catalog as a user filter`() = runTest {
+        db.filterListDao().insert(
+            FilterList(name = "Retired", url = "https://old.example", isBuiltIn = true, catalogId = "retired")
+        )
         catalog = "[${remote("EasyList", "https://easylist.to/easylist/easylist.txt")}]"
 
         repository().fetchAndSyncRemoteFilterLists()
 
-        assertNotNull("retired built-in was deleted", db.filterListDao().getByUrl("https://old.example"))
+        val kept = db.filterListDao().getByUrl("https://old.example")
+        assertNotNull("retired built-in was deleted", kept)
+        assertEquals(false to "", kept!!.isBuiltIn to kept.catalogId)
+        assertTrue(kept.isEnabled)
+    }
+
+    @Test
+    fun `sync deletes a disabled built-in missing from the catalog`() = runTest {
+        db.filterListDao().insert(
+            FilterList(name = "Retired", url = "https://old.example", isEnabled = false, isBuiltIn = true)
+        )
+        catalog = "[${remote("EasyList", "https://easylist.to/easylist/easylist.txt")}]"
+
+        repository().fetchAndSyncRemoteFilterLists()
+
+        assertNull(db.filterListDao().getByUrl("https://old.example"))
     }
 
     @Test
