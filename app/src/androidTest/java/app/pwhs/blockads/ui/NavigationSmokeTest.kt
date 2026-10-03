@@ -29,7 +29,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -158,7 +157,6 @@ class NavigationSmokeTest {
         compose.waitUntil(10_000) { scenario!!.state == Lifecycle.State.DESTROYED }
     }
 
-    @Ignore("known bug: koinViewModel() without a nav-entry ViewModelStore is Activity-scoped, so LogViewModel keeps the last visit's filter")
     @Test
     fun logsOpenWithTheFilterOfTheCardThatOpenedThem() {
         launchHome()
