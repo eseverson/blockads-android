@@ -126,11 +126,9 @@ func TestServeDNSPipeline(t *testing.T) {
 			setup:   func(e *Engine) { e.SetSafeSearch(true) },
 			wantIPs: "192.0.2.1", wantLog: true, wantApp: "RootProxy", wantResolved: "192.0.2.1"},
 		{name: "safesearch resolve failure forwards", domain: "www.google.com", qtype: dns.TypeA,
-			setup: func(e *Engine) {
-				e.SetSafeSearch(true)
-				e.primaryDNS = deadUpstream
-			},
-			wantIPs: "192.0.2.1", wantLog: true, wantApp: "RootProxy"},
+			setup:    func(e *Engine) { e.SetSafeSearch(true) },
+			upstream: noAFor("forcesafesearch.google.com"),
+			wantIPs:  "192.0.2.1", wantLog: true, wantApp: "RootProxy"},
 		{name: "youtube cached", domain: "www.youtube.com", qtype: dns.TypeA,
 			setup: func(e *Engine) {
 				e.SetYouTubeRestricted(true)
@@ -138,11 +136,9 @@ func TestServeDNSPipeline(t *testing.T) {
 			},
 			wantIPs: "216.239.38.119", wantLog: true, wantApp: "RootProxy", wantResolved: "216.239.38.119"},
 		{name: "youtube resolve failure forwards", domain: "www.youtube.com", qtype: dns.TypeA,
-			setup: func(e *Engine) {
-				e.SetYouTubeRestricted(true)
-				e.primaryDNS = deadUpstream
-			},
-			wantIPs: "192.0.2.1", wantLog: true, wantApp: "RootProxy"},
+			setup:    func(e *Engine) { e.SetYouTubeRestricted(true) },
+			upstream: noAFor("restrict.youtube.com"),
+			wantIPs:  "192.0.2.1", wantLog: true, wantApp: "RootProxy"},
 		{name: "upstream block", domain: "clean.example", qtype: dns.TypeA, upstream: answerWith("A 0.0.0.0"),
 			wantIPs: "0.0.0.0", wantLog: true, wantBlocked: true, wantBy: "upstream_dns", wantApp: "RootProxy"},
 		{name: "resolver failure SERVFAIL", domain: "clean.example", qtype: dns.TypeA,
@@ -370,6 +366,20 @@ func TestLookupIPNoPublicPlaintextFallback(t *testing.T) {
 	e, _ := newServeEngine(t, deadUpstream)
 	if _, err := e.lookupIP("example.com"); err == nil {
 		t.Error("lookupIP answered via a public plaintext resolver")
+	}
+}
+
+// The standalone SafeSearch redirect lookup must also stay on the encrypted
+// transport.
+func TestStandaloneSafeSearchRedirectStaysEncrypted(t *testing.T) {
+	up := startUpstream(t, defaultUpstream)
+	e, _ := newServeEngine(t, up.addr)
+	e.SetSafeSearch(true)
+	e.resolver.Configure(ProtocolDoH, up.addr, "", "https://"+deadUpstream+"/dns-query")
+
+	e.serveDNS(&fakeWriter{remote: udpClient(1)}, msgFor("www.google.com", dns.TypeA), "")
+	if n := up.count.Load(); n != 0 {
+		t.Errorf("plaintext upstream got %d queries, want 0", n)
 	}
 }
 

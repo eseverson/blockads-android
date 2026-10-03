@@ -88,15 +88,8 @@ func (e *Engine) standaloneForward(w dns.ResponseWriter, r *dns.Msg, appName str
 func (e *Engine) standaloneRedirect(w dns.ResponseWriter, r *dns.Msg, redirectDomain, appName string, startTime time.Time) bool {
 	ip := e.safeSearch.GetCachedIP(redirectDomain)
 	if ip == nil {
-		e.mu.Lock()
-		resolver := e.resolver
-		e.mu.Unlock()
-		if resolver == nil {
-			return false
-		}
-
 		var err error
-		ip, err = resolver.ResolveARecord(redirectDomain, e.primaryDNS)
+		ip, err = e.lookupIP(redirectDomain)
 		if err != nil {
 			return false
 		}

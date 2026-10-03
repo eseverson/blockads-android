@@ -289,39 +289,3 @@ func TestQueryPlainUnprotected(t *testing.T) {
 		t.Error("invalid port succeeded")
 	}
 }
-
-func TestResolveARecord(t *testing.T) {
-	r := NewResolver(nil)
-	defer r.Shutdown()
-
-	srv := startUDP(t, answerA("216.239.38.120"))
-	ip, err := r.ResolveARecord("forcesafesearch.google.com", srv.addr)
-	if err != nil || ip.String() != "216.239.38.120" {
-		t.Fatalf("ResolveARecord = %v, %v", ip, err)
-	}
-
-	aaaaOnly := startUDP(t, func(req *miekgdns.Msg) *miekgdns.Msg {
-		m := new(miekgdns.Msg)
-		m.SetReply(req)
-		rr, _ := miekgdns.NewRR(req.Question[0].Name + " 60 IN AAAA 2001:db8::1")
-		m.Answer = append(m.Answer, rr)
-		return m
-	})
-	if _, err := r.ResolveARecord("v6only.example", aaaaOnly.addr); err == nil || !strings.Contains(err.Error(), "no A record") {
-		t.Errorf("AAAA-only err = %v, want no A record", err)
-	}
-
-	garbage := rawUDPServer(t, func(pc net.PacketConn, from net.Addr, _ []byte) {
-		_, _ = pc.WriteTo([]byte{0xde, 0xad}, from)
-	})
-	if _, err := r.ResolveARecord("example.com", garbage); err == nil || !strings.Contains(err.Error(), "unpack") {
-		t.Errorf("garbage err = %v, want unpack error", err)
-	}
-
-	if _, err := r.ResolveARecord("example.com", "127.0.0.1:99999"); err == nil {
-		t.Error("invalid server succeeded")
-	}
-	if _, err := r.ResolveARecord(strings.Repeat("a", 70)+".example", srv.addr); err == nil {
-		t.Error("over-long label packed")
-	}
-}
