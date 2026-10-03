@@ -103,6 +103,20 @@ class FilterDownloadManagerTest {
     }
 
     @Test
+    fun `a zip without a trie keeps the cached pair`() = runTest {
+        val filesDir = tempFolder.newFolder()
+        val cache = File(filesDir, "remote_filters").apply { mkdirs() }
+        File(cache, "7.trie").writeText("old trie")
+        File(cache, "7.bloom").writeText("old bloom")
+
+        val result = manager(filesDir, zipOf("a.bloom" to "new bloom".toByteArray())).downloadFilterList(filter, forceUpdate = true)
+
+        assertTrue(result.isFailure)
+        assertEquals("old trie", File(cache, "7.trie").readText())
+        assertEquals("old bloom", File(cache, "7.bloom").readText())
+    }
+
+    @Test
     fun `a download that fails while writing leaves no temp file behind`() = runTest {
         val filesDir = tempFolder.newFolder()
         mockkConstructor(FileOutputStream::class)

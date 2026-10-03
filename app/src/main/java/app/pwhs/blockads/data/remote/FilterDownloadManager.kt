@@ -152,6 +152,7 @@ class FilterDownloadManager(
                     }
                 }
             }
+            if (trieFile !in staged || bloomFile !in staged) throw java.io.IOException("Zip lacks a .trie or .bloom")
             for ((out, tmp) in staged) {
                 if (!tmp.renameTo(out)) throw java.io.IOException("Failed to replace ${out.name}")
             }

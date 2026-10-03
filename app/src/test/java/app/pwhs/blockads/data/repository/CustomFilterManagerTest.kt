@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.pwhs.blockads.data.AppDatabase
+import app.pwhs.blockads.data.entities.FilterList
 import app.pwhs.blockads.data.remote.api.BuildResponse
 import app.pwhs.blockads.data.remote.api.CustomFilterApi
 import io.ktor.client.HttpClient
@@ -33,6 +34,7 @@ class CustomFilterManagerTest {
     private lateinit var db: AppDatabase
     private val api = mockk<CustomFilterApi>()
     private val listUrl = "https://lists.example/mine.txt"
+    private var zipEntries = listOf("mine.trie", "mine.bloom")
 
     @Before
     fun setUp() {
@@ -46,7 +48,7 @@ class CustomFilterManagerTest {
     private fun zip(): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { z ->
-            for (name in listOf("mine.trie", "mine.bloom")) {
+            for (name in zipEntries) {
                 z.putNextEntry(ZipEntry(name))
                 z.write("data".toByteArray())
                 z.closeEntry()
@@ -86,5 +88,32 @@ class CustomFilterManagerTest {
         assertTrue("threw ${outcome.exceptionOrNull()}", outcome.isSuccess)
         assertTrue(outcome.getOrThrow().isFailure)
         assertEquals(0, db.filterListDao().getAllSync().size)
+    }
+
+    @Test
+    fun `a server zip without a trie is not saved as a filter`() = runTest {
+        zipEntries = listOf("mine.bloom")
+
+        val result = manager().addCustomFilter(listUrl)
+
+        assertTrue("got $result", result.isFailure)
+        assertEquals(0, db.filterListDao().getAllSync().size)
+    }
+
+    @Test
+    fun `editing from a zip without a trie keeps the installed pair`() = runTest {
+        val dir = File(context.filesDir, "remote_filters").apply { mkdirs() }
+        File(dir, "5.trie").writeText("old trie")
+        File(dir, "5.bloom").writeText("old bloom")
+        val filter = FilterList(id = 5, name = "Mine", url = listUrl, trieUrl = "local://5.trie", bloomUrl = "local://5.bloom")
+        db.filterListDao().insert(filter)
+        zipEntries = listOf("mine.bloom")
+
+        val result = manager().editCustomFilter(filter, "Mine", "https://lists.example/other.txt")
+
+        assertTrue("got $result", result.isFailure)
+        assertEquals("old trie", File(dir, "5.trie").readText())
+        assertEquals("old bloom", File(dir, "5.bloom").readText())
+        assertEquals(listUrl, db.filterListDao().getById(5)!!.url)
     }
 }
