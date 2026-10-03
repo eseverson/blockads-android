@@ -49,17 +49,20 @@ object ServiceController {
     }
 
     /**
-     * Stop whichever service is currently running.
+     * Stop whichever service is running or on its way up.
      */
     fun requestStop(context: Context) =
         requestStop(context, AdBlockVpnService.state.value, RootProxyService.state.value)
 
     internal fun requestStop(context: Context, vpnState: VpnState, rootState: VpnState) {
-        if (rootState == VpnState.RUNNING) {
+        if (rootState in STOPPABLE) {
             RootProxyService.stop(context)
         }
-        if (vpnState == VpnState.RUNNING) {
+        if (vpnState in STOPPABLE) {
             AdBlockVpnService.stop(context)
         }
     }
+
+    // A stop that arrives mid-start or mid-restart must still land, or the service ends up running.
+    private val STOPPABLE = setOf(VpnState.STARTING, VpnState.RUNNING, VpnState.RESTARTING)
 }
