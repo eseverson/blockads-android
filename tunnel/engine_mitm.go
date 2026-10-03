@@ -333,9 +333,9 @@ func (e *Engine) SetScriptletsRuntime(js string) {
 }
 
 // SetAdPathPatterns loads URL path patterns that will be blocked (returning
-// 204 No Content) when intercepted by the HTTPS MITM proxy. Patterns are
-// matched as case-insensitive substrings of the request path so simple
-// prefixes like "/pagead" or filename patterns like "/ads.js" both work.
+// 204 No Content) when intercepted by the HTTPS MITM proxy. "/x" patterns
+// match whole path segments ("/pagead" blocks /pagead/x, not /pageads);
+// other patterns match anywhere in host + path. Page loads are exempt.
 //
 // patternsCsv: newline-separated list, e.g. "/pagead\n/ads.js\n/doubleclick/"
 // Blank lines and lines starting with # are ignored. Pass an empty string

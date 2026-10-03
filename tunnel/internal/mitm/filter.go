@@ -174,7 +174,7 @@ func (f *MitmFilter) HasAllowedUIDs() bool {
 }
 
 // SetAdPathPatterns replaces the list of URL path patterns to block.
-// Patterns are matched as substrings against the request path (case-insensitive).
+// Matching is case-insensitive; see IsAdPathBlocked.
 // Pass nil or an empty slice to clear. Called from Kotlin with patterns
 // parsed from browser_rules.json → adPathPatterns.
 func (f *MitmFilter) SetAdPathPatterns(patterns []string) {
@@ -191,18 +191,46 @@ func (f *MitmFilter) SetAdPathPatterns(patterns []string) {
 	logf("MITM Filter: loaded %d ad path patterns", len(clean))
 }
 
-// IsAdPathBlocked returns true if the given URL path matches any ad path pattern.
-func (f *MitmFilter) IsAdPathBlocked(urlPath string) bool {
+// IsAdPathBlocked returns true if a request matches any ad path pattern.
+// "/x" patterns match whole path segments; the rest match anywhere in host + path.
+func (f *MitmFilter) IsAdPathBlocked(host, urlPath string) bool {
 	urlPath = strings.ToLower(urlPath)
+	hostAndPath := strings.ToLower(host) + urlPath
 	f.mu.RLock()
 	patterns := f.adPathPatterns
 	f.mu.RUnlock()
 	for _, p := range patterns {
-		if strings.Contains(urlPath, p) {
+		if strings.HasPrefix(p, "/") {
+			if containsToken(urlPath, p) {
+				return true
+			}
+		} else if strings.Contains(hostAndPath, p) {
 			return true
 		}
 	}
 	return false
+}
+
+// containsToken reports whether token occurs in text with no letter or digit directly on either side of it.
+func containsToken(text, token string) bool {
+	for i := 0; i <= len(text)-len(token); i++ {
+		j := strings.Index(text[i:], token)
+		if j < 0 {
+			return false
+		}
+		i += j
+		end := i + len(token)
+		startOk := i == 0 || !isAlnum(text[i-1]) || !isAlnum(token[0])
+		endOk := end == len(text) || !isAlnum(text[end]) || !isAlnum(token[len(token)-1])
+		if startOk && endOk {
+			return true
+		}
+	}
+	return false
+}
+
+func isAlnum(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
 }
 
 // SetExtraPassthroughSuffixes replaces the runtime-loaded passthrough
