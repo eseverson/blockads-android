@@ -161,6 +161,14 @@ func findHead(lower []byte) (end, keep int) {
 		if !bytes.HasPrefix(rest, headTagBytes) {
 			continue
 		}
+		if len(rest) == len(headTagBytes) {
+			return -1, i // the tag name may continue ("<header")
+		}
+		switch rest[len(headTagBytes)] {
+		case '>', '/', ' ', '\t', '\n', '\f', '\r':
+		default:
+			continue // "<header", "<headline", ...
+		}
 		if c := bytes.IndexByte(rest, '>'); c >= 0 {
 			return i + c + 1, i
 		}
