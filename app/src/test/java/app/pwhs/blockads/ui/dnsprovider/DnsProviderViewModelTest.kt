@@ -92,6 +92,16 @@ class DnsProviderViewModelTest {
     }
 
     @Test
+    fun `parsed host handles mixed-case tls scheme`() {
+        assertEquals("dns.google", vm.getParsedHost("Tls://dns.google"))
+    }
+
+    @Test
+    fun `parsed host unwraps bracketed IPv6 DoH hosts`() {
+        assertEquals("2606:4700::1111", vm.getParsedHost("https://[2606:4700::1111]/dns-query"))
+    }
+
+    @Test
     fun `selecting a DoH provider stores its url and restarts`() = runTest {
         hot()
         vm.onIntent(DnsProviderUiIntent.SelectProvider(DnsProviders.CLOUDFLARE))

@@ -187,20 +187,17 @@ class DnsProviderViewModel(
 
         return when {
             target.startsWith("https://", ignoreCase = true) -> {
-                try { java.net.URL(target).host } catch (_: Exception) { target }
+                try { java.net.URL(target).host.removeSurrounding("[", "]") } catch (_: Exception) { target }
             }
             target.startsWith("h3://", ignoreCase = true) -> {
-                try { java.net.URL("https://" + target.removePrefix("h3://").removePrefix("H3://")).host } catch (_: Exception) { target }
+                try { java.net.URL("https://" + target.substring("h3://".length)).host.removeSurrounding("[", "]") } catch (_: Exception) { target }
             }
             target.startsWith("quic://", ignoreCase = true) -> {
-                try {
-                    java.net.URI(target).host ?: target.removePrefix("quic://").removePrefix("QUIC://")
-                } catch (_: Exception) {
-                    target.removePrefix("quic://").removePrefix("QUIC://")
-                }
+                val bare = target.substring("quic://".length)
+                try { java.net.URI(target).host?.removeSurrounding("[", "]") ?: bare } catch (_: Exception) { bare }
             }
             target.startsWith("tls://", ignoreCase = true) -> {
-                target.removePrefix("tls://").removePrefix("TLS://")
+                target.substring("tls://".length)
             }
             else -> target
         }
