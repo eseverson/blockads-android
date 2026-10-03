@@ -51,7 +51,16 @@ class VpnSessionController(
 
     val retryManager = VpnRetryManager(maxRetries = 5, maxDelayMs = 60000L)
 
-    private var vpnInterface: ParcelFileDescriptor? = null
+    /**
+     * Guards [sessionId], [vpnInterface] and the state transitions that depend on them. Every start, stop, revoke,
+     * restart teardown and destroy takes a new id, so a start job that lost a race sees it is stale and backs out.
+     */
+    private val lock = Any()
+    private var sessionId = 0L
+    @Volatile private var vpnInterface: ParcelFileDescriptor? = null
+    @Volatile private var startJob: Job? = null
+    @Volatile private var restartJob: Job? = null
+    @Volatile private var stopJob: Job? = null
     @Volatile private var resolvedWgConfigJson: String = ""
     var vpnStartTime: Long = 0L
         private set
@@ -74,6 +83,7 @@ class VpnSessionController(
 
     /** Supervisor-driven start after a network switch or auto-reconnect. */
     fun startFromSupervisor() {
+        if (status.state.value == VpnState.STOPPING) return
         retryManager.reset()
         start()
         isReconnecting = false
@@ -95,22 +105,33 @@ class VpnSessionController(
         Timber.d("Restarting VPN to apply new settings")
         restartJob?.cancel()
         restartJob = scope.launch(ioDispatcher) {
-            tearDownForRestart()
+            val id = tearDownForRestart()
             retryManager.reset()
             delay(RESTART_CLEANUP_DELAY_MS)
-            start()
+            start(startedFromBoot = false, afterTeardown = id)
         }
     }
 
-    fun start(startedFromBoot: Boolean = false) {
-        val s = status.state.value
-        if (s == VpnState.RUNNING || s == VpnState.STARTING) return
-        status.state.value = VpnState.STARTING
+    fun start(startedFromBoot: Boolean = false) = start(startedFromBoot, afterTeardown = null)
+
+    /** [afterTeardown]: only start if nothing has happened since the restart teardown that returned that id. */
+    private fun start(startedFromBoot: Boolean, afterTeardown: Long?) {
+        val id = synchronized(lock) {
+            val s = status.state.value
+            if (s == VpnState.RUNNING || s == VpnState.STARTING) return
+            if (afterTeardown != null && afterTeardown != sessionId) return
+            status.state.value = VpnState.STARTING
+            ++sessionId
+        }
 
         host.enterForeground()
         network.startNetworkMonitoring()
 
+        startJob?.cancel()
+        val pendingStop = stopJob
         startJob = scope.launch {
+            // A stop this start superseded still owns the old tunnel and engine; let it finish with them first.
+            pendingStop?.join()
             try {
                 val startupTime = clock()
 
@@ -136,49 +157,56 @@ class VpnSessionController(
                 connectingPhase = host.getString(R.string.vpn_phase_establishing)
                 host.updateNotification()
 
-                var vpnEstablished = false
-                while (isActive && !vpnEstablished && retryManager.shouldRetry()) {
+                var established: TunnelResult.Success? = null
+                while (isActive && established == null && retryManager.shouldRetry()) {
                     when (val tunnelRes = establishTunnel(config.whitelistedApps)) {
-                        is TunnelResult.Success -> {
-                            vpnInterface = tunnelRes.vpnInterface
-                            resolvedWgConfigJson = tunnelRes.resolvedWgConfigJson
-                            vpnEstablished = true
-                            host.cancelWireGuardConfigIssue()
-                        }
+                        is TunnelResult.Success -> established = tunnelRes
                         is TunnelResult.PermissionRevoked -> {
-                            stop(showStoppedNotification = false)
-                            host.showRevokedNotification()
+                            if (stopIfCurrent(id, showStoppedNotification = false)) host.showRevokedNotification()
                             return@launch
                         }
                         is TunnelResult.InvalidWireGuardConfig -> {
-                            stop(showStoppedNotification = false)
-                            host.showStartFailure(tunnelRes)
+                            if (stopIfCurrent(id, showStoppedNotification = false)) host.showStartFailure(tunnelRes)
                             return@launch
                         }
-                        is TunnelResult.Failure -> {
-                            vpnEstablished = false
-                        }
+                        is TunnelResult.Failure -> Unit
                     }
 
-                    if (!vpnEstablished && retryManager.shouldRetry()) {
+                    if (established == null && retryManager.shouldRetry()) {
                         Timber.w("VPN establishment failed, retrying... (${retryManager.getRetryCount()}/${retryManager.getMaxRetries()})")
                         host.updateNotification()
                         retryManager.waitForRetry()
                     }
                 }
 
-                if (!vpnEstablished) {
+                if (established == null) {
                     Timber.e("Failed to establish VPN after ${retryManager.getMaxRetries()} attempts")
                     connectingPhase = ""
-                    stop()
+                    stopIfCurrent(id)
                     return@launch
                 }
+
+                // establishTunnel blocks and ignores cancellation, so a stop can land while it runs.
+                val claimed = synchronized(lock) {
+                    (id == sessionId && status.state.value == VpnState.STARTING).also {
+                        if (it) {
+                            vpnInterface = established.vpnInterface
+                            status.state.value = VpnState.RUNNING
+                        }
+                    }
+                }
+                if (!claimed) {
+                    Timber.w("Start superseded by ${status.state.value} — closing the tunnel it established")
+                    closeQuietly(established.vpnInterface)
+                    return@launch
+                }
+                resolvedWgConfigJson = established.resolvedWgConfigJson
+                host.cancelWireGuardConfigIssue()
 
                 retryManager.reset()
                 connectingPhase = ""
                 val resumedFromReconnect = isReconnecting && vpnStartTime > 0L
                 isReconnecting = false
-                status.state.value = VpnState.RUNNING
                 appPrefs.setVpnEnabled(true)
 
                 host.refreshPrivateDnsState()
@@ -214,27 +242,38 @@ class VpnSessionController(
             } catch (e: WireGuardConfigException) {
                 Timber.e(e, "VPN startup refused")
                 connectingPhase = ""
-                stop(showStoppedNotification = false)
-                host.showStartFailure(TunnelResult.InvalidWireGuardConfig(e.issue))
+                if (stopIfCurrent(id, showStoppedNotification = false)) {
+                    host.showStartFailure(TunnelResult.InvalidWireGuardConfig(e.issue))
+                }
             } catch (e: Exception) {
                 Timber.e(e, "VPN startup failed")
-                stop()
+                stopIfCurrent(id)
             }
         }
     }
 
-    private var startJob: Job? = null
-    private var restartJob: Job? = null
+    private fun isCurrent(id: Long) = synchronized(lock) { id == sessionId }
+
+    /** Stops the session unless [id] has been superseded; returns whether it stopped. */
+    private fun stopIfCurrent(id: Long, showStoppedNotification: Boolean = true): Boolean {
+        if (!isCurrent(id)) return false
+        stop(showStoppedNotification)
+        return true
+    }
 
     fun stop(
         showStoppedNotification: Boolean = true,
         onStopped: (() -> Unit)? = null,
     ) {
+        val tunnel = synchronized(lock) {
+            sessionId++
+            status.state.value = VpnState.STOPPING
+            vpnInterface.also { vpnInterface = null }
+        }
         startJob?.cancel()
         startJob = null
         restartJob?.cancel()
         restartJob = null
-        status.state.value = VpnState.STOPPING
         isReconnecting = false
         isPhysicalNetworkLost = false
         network.cancelNetworkSwitch()
@@ -244,14 +283,9 @@ class VpnSessionController(
         network.stopNetworkMonitoring()
         network.stopPeriodicMonitoring()
 
-        scope.launch(ioDispatcher) {
+        stopJob = scope.launch(ioDispatcher) {
             appPrefs.setVpnEnabled(false)
-            try {
-                vpnInterface?.close()
-            } catch (e: Exception) {
-                Timber.e("Error closing VPN interface: $e")
-            }
-            vpnInterface = null
+            closeQuietly(tunnel)
 
             val goStop = scope.launch(NonCancellable + ioDispatcher) { engine.stop() }
             if (withTimeoutOrNull(GO_STOP_TIMEOUT_MS) { goStop.join() } == null) {
@@ -268,19 +302,31 @@ class VpnSessionController(
                     host.showStoppedNotification()
                 }
                 onStopped?.invoke()
+                // Before stopSelf: its onDestroy cancels this scope before the coroutine can resume.
+                scheduleStopFinalization()
                 host.stopSelf()
                 Timber.d("VPN service stopSelf called, waiting for OS transport teardown")
             }
+        }
+    }
 
-            host.scheduleStopFinalization {
-                if (status.state.value == VpnState.STOPPING) {
-                    status.state.value = VpnState.STOPPED
-                    status.lastStoppedTimestamp = clock()
-                    status.privateDnsStrict.value = false
-                    Timber.d("VPN fully stopped (OS transport cleared)")
-                    host.onFullyStopped()
-                }
+    /** Moves STOPPING to STOPPED once the OS drops the transport. Idempotent; runs outside the session scope. */
+    private fun scheduleStopFinalization() {
+        host.scheduleStopFinalization {
+            if (status.state.compareAndSet(VpnState.STOPPING, VpnState.STOPPED)) {
+                status.lastStoppedTimestamp = clock()
+                status.privateDnsStrict.value = false
+                Timber.d("VPN fully stopped (OS transport cleared)")
+                host.onFullyStopped()
             }
+        }
+    }
+
+    private fun closeQuietly(pfd: ParcelFileDescriptor?) {
+        try {
+            pfd?.close()
+        } catch (e: Exception) {
+            Timber.e(e, "Error closing VPN interface")
         }
     }
 
@@ -288,7 +334,11 @@ class VpnSessionController(
     fun onRevoke(): Boolean {
         Timber.w("VPN revoked by system or another VPN app")
         host.showRevokedNotification()
-        status.state.value = VpnState.STOPPED
+        val tunnel = synchronized(lock) {
+            sessionId++
+            status.state.value = VpnState.STOPPED
+            vpnInterface.also { vpnInterface = null }
+        }
         status.lastStoppedTimestamp = 0L
         status.privateDnsStrict.value = false
         isReconnecting = false
@@ -304,15 +354,10 @@ class VpnSessionController(
         restartJob?.cancel()
         restartJob = null
 
-        scope.launch(NonCancellable + ioDispatcher) {
+        stopJob = scope.launch(NonCancellable + ioDispatcher) {
             appPrefs.setVpnEnabled(false)
             appPrefs.setVpnRevokedByAnotherApp(true)
-            try {
-                vpnInterface?.close()
-            } catch (e: Exception) {
-                Timber.e("Error closing VPN interface: $e")
-            }
-            vpnInterface = null
+            closeQuietly(tunnel)
 
             val goStop = scope.launch(NonCancellable + ioDispatcher) { engine.stop() }
             if (withTimeoutOrNull(GO_STOP_TIMEOUT_MS) { goStop.join() } == null) {
@@ -320,6 +365,10 @@ class VpnSessionController(
             }
 
             withContext(mainDispatcher) {
+                if (status.state.value != VpnState.STOPPED) {
+                    Timber.w("Revoke teardown superseded by ${status.state.value} — leaving the new session alone")
+                    return@withContext
+                }
                 host.stopForeground(removeNotification = true)
                 host.stopSelf()
                 host.onFullyStopped()
@@ -329,10 +378,16 @@ class VpnSessionController(
     }
 
     fun onDestroy() {
-        if (status.state.value != VpnState.STOPPING) {
-            status.state.value = VpnState.STOPPED
-            status.lastStoppedTimestamp = clock()
+        val tunnel = synchronized(lock) {
+            sessionId++
+            if (status.state.value != VpnState.STOPPING) {
+                status.state.value = VpnState.STOPPED
+                status.lastStoppedTimestamp = clock()
+            }
+            vpnInterface.also { vpnInterface = null }
         }
+        // The stop coroutine may have been cancelled before it scheduled this.
+        if (status.state.value == VpnState.STOPPING) scheduleStopFinalization()
         status.privateDnsStrict.value = false
         isReconnecting = false
         isPhysicalNetworkLost = false
@@ -348,13 +403,17 @@ class VpnSessionController(
 
         scope.cancel()
         try {
-            vpnInterface?.close()
+            tunnel?.close()
         } catch (_: Exception) { }
-        vpnInterface = null
     }
 
-    suspend fun tearDownForRestart() {
-        status.state.value = VpnState.RESTARTING
+    /** Returns the session id a follow-up start must still match. */
+    suspend fun tearDownForRestart(): Long {
+        val (id, tunnel) = synchronized(lock) {
+            status.state.value = VpnState.RESTARTING
+            ++sessionId to vpnInterface.also { vpnInterface = null }
+        }
+        startJob?.cancel()
         isReconnecting = true
         isPhysicalNetworkLost = false
 
@@ -362,10 +421,10 @@ class VpnSessionController(
         network.stopPeriodicMonitoring()
         engine.stop()
         try {
-            vpnInterface?.close()
+            tunnel?.close()
         } catch (e: Exception) {
             Timber.e(e, "Error closing VPN interface during network switch")
         }
-        vpnInterface = null
+        return id
     }
 }

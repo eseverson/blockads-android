@@ -211,6 +211,18 @@ class VpnSessionControllerTest {
     }
 
     @Test
+    fun `stop finalizes to STOPPED even when stopSelf destroys the service at once`() = session { f ->
+        startRunning(f)
+        f.destroyOnStopSelf = true
+        f.controller.stop()
+        advanceUntilIdle()
+        assertTrue("stopSelf" in f.events)
+        f.finalizeStops()
+        assertEquals(VpnState.STOPPED, f.state)
+        assertEquals("fullyStopped", f.events.last())
+    }
+
+    @Test
     fun `restart tears down, waits a second and comes back up keeping the uptime`() = session { f ->
         startRunning(f)
         val startedAt = f.controller.vpnStartTime

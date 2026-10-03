@@ -12,7 +12,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 
 /** Overlapping lifecycle calls: stop racing start, superseded shutdowns, revoke and destroy. */
@@ -41,6 +40,41 @@ class VpnSessionControllerRaceTest {
         advanceUntilIdle()
         f.finalizeStops()
         assertEquals(VpnState.STOPPED, f.state)
+    }
+
+    @Test
+    fun `stop during STARTING ends STOPPED when stopSelf destroys the service`() = session { f ->
+        f.configGate = CompletableDeferred()
+        f.destroyOnStopSelf = true
+        f.controller.start()
+        runCurrent()
+        f.controller.stop()
+        advanceUntilIdle()
+        f.finalizeStops()
+        assertEquals(VpnState.STOPPED, f.state)
+    }
+
+    @Test
+    fun `a stop while establish is in flight closes the tunnel it returns`() = session { f ->
+        f.onEstablish = { f.controller.stop() }
+        f.controller.start()
+        advanceUntilIdle()
+        f.finalizeStops()
+        assertEquals(VpnState.STOPPED, f.state)
+        verify { f.tunnels.single().close() }
+        assertFalse(f.events.any { it.startsWith("startTunnel") })
+        assertEquals(listOf(false), f.vpnEnabledWrites)
+    }
+
+    @Test
+    fun `a superseded stop does not close the new session's tunnel`() = session { f ->
+        startRunning(f)
+        f.controller.stop()
+        f.controller.start()
+        advanceUntilIdle()
+        verify { f.tunnels.first().close() }
+        verify(exactly = 0) { f.tunnels.last().close() }
+        assertEquals(VpnState.RUNNING, f.state)
     }
 
     @Test
@@ -80,7 +114,6 @@ class VpnSessionControllerRaceTest {
         assertEquals(listOf(true, false, true), f.vpnEnabledWrites)
     }
 
-    @Ignore("known bug: a superseded stop still runs engine.stop() after the new session started its tunnel")
     @Test
     fun `a superseded stop does not stop the new session's engine`() = session { f ->
         startRunning(f)
@@ -116,6 +149,27 @@ class VpnSessionControllerRaceTest {
         assertTrue("stopForeground(remove=true)" in f.events)
         assertFalse("stopped-notice" in f.events)
         assertEquals(listOf(true, false), f.vpnEnabledWrites)
+    }
+
+    @Test
+    fun `a revoke while establish is in flight closes the tunnel it returns`() = session { f ->
+        f.onEstablish = { f.controller.onRevoke() }
+        f.controller.start()
+        advanceUntilIdle()
+        assertEquals(VpnState.STOPPED, f.state)
+        verify { f.tunnels.single().close() }
+        assertFalse(f.events.any { it.startsWith("startTunnel") })
+    }
+
+    @Test
+    fun `a start right after a revoke survives the revoke's teardown`() = session { f ->
+        startRunning(f)
+        f.destroyOnStopSelf = true
+        f.controller.onRevoke()
+        f.controller.start()
+        advanceUntilIdle()
+        assertEquals(VpnState.RUNNING, f.state)
+        assertFalse("stopSelf" in f.events)
     }
 
     @Test

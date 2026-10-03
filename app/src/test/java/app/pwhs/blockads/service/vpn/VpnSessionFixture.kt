@@ -38,6 +38,10 @@ class VpnSessionFixture(test: TestScope) {
     var networkAvailable = true
     val networkAvailableFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     var elapsed = 1_000_000L
+    /** Destroys the service from inside stopSelf, as the OS does when onDestroy wins the race to main. */
+    var destroyOnStopSelf = false
+    /** Runs inside establishTunnel, before it returns, for calls that race an in-flight establish. */
+    var onEstablish: (() -> Unit)? = null
     private val finalizers = mutableListOf<() -> Unit>()
 
     val config = StartupConfig(
@@ -59,7 +63,10 @@ class VpnSessionFixture(test: TestScope) {
         override fun cancelWireGuardConfigIssue() {}
         override fun showStoppedNotification() { events += "stopped-notice" }
         override fun stopForeground(removeNotification: Boolean) { events += "stopForeground(remove=$removeNotification)" }
-        override fun stopSelf() { events += "stopSelf" }
+        override fun stopSelf() {
+            events += "stopSelf"
+            if (destroyOnStopSelf) controller.onDestroy()
+        }
         override fun refreshPrivateDnsState() { events += "privateDns" }
         override fun broadcastWidgetUpdate() { events += "widget" }
         override fun logBatteryStatus() { events += "battery" }
@@ -127,6 +134,7 @@ class VpnSessionFixture(test: TestScope) {
 
     private fun establish(): TunnelResult {
         establishCalls++
+        onEstablish?.invoke()
         val next = if (tunnelResults.size > 1) tunnelResults.removeFirst() else tunnelResults.firstOrNull()
         return when (next) {
             null -> success().also { tunnels += it.vpnInterface }
