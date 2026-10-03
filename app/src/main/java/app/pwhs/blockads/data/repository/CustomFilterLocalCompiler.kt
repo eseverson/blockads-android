@@ -7,11 +7,13 @@ import app.pwhs.blockads.data.remote.api.CustomFilterException
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
 
 internal class CustomFilterLocalCompiler(
     private val context: Context,
@@ -118,14 +120,10 @@ internal class CustomFilterLocalCompiler(
         try {
             downloadRawFilterUrls(urls, tempFile)
 
-            val trieFile = File(remoteFilterDir, "${filter.id}.trie")
-            val bloomFile = File(remoteFilterDir, "${filter.id}.bloom")
             val cssFile = File(remoteFilterDir, "${filter.id}.css")
             val scriptletsFile = File(remoteFilterDir, "${filter.id}.scriptlets")
 
-            val ruleCount = tunnel.Tunnel.compileFilterList(
-                tempFile.absolutePath, trieFile.absolutePath, bloomFile.absolutePath
-            ).toInt()
+            val ruleCount = compileInPlace(tempFile, remoteFilterDir, filter.id)
 
             val updated = filter.copy(
                 ruleCount = ruleCount,
@@ -153,6 +151,7 @@ internal class CustomFilterLocalCompiler(
             for (u in urls) {
                 Timber.d("Downloading raw filter: $u")
                 val response = client.get(u)
+                if (!response.status.isSuccess()) throw IOException("HTTP ${response.status.value} for $u")
                 val channel = response.bodyAsChannel()
                 val buffer = ByteArray(8 * 1024)
                 while (!channel.isClosedForRead) {
@@ -161,6 +160,26 @@ internal class CustomFilterLocalCompiler(
                 }
                 output.write("\n".toByteArray())
             }
+        }
+    }
+
+    /**
+     * Compiles beside the live files and renames over them only on success, so a failed compile keeps the old
+     * filter and the engine's mapping of the old trie is never truncated.
+     */
+    private fun compileInPlace(source: File, dir: File, id: Long): Int {
+        val staged = listOf("trie", "bloom", "css", "scriptlets", "modules.json")
+            .associateWith { File(dir, "$id.compiling.$it") }
+        try {
+            val ruleCount = tunnel.Tunnel.compileFilterList(
+                source.absolutePath, staged.getValue("trie").absolutePath, staged.getValue("bloom").absolutePath
+            ).toInt()
+            for ((ext, file) in staged) {
+                if (file.exists() && !file.renameTo(File(dir, "$id.$ext"))) throw IOException("Failed to replace $id.$ext")
+            }
+            return ruleCount
+        } finally {
+            staged.values.forEach { it.delete() }
         }
     }
 

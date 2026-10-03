@@ -17,11 +17,13 @@ import app.pwhs.blockads.service.ServiceController
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
 
 /**
  * WorkManager worker for local .trie/.bloom compilation.
@@ -89,6 +91,7 @@ class FilterCompileWorker(
                 for (u in urls) {
                     Timber.d("FilterCompileWorker: downloading $u")
                     val response = client.get(u)
+                    if (!response.status.isSuccess()) throw IOException("HTTP ${response.status.value} for $u")
                     val channel = response.bodyAsChannel()
                     val buffer = ByteArray(8 * 1024)
                     while (!channel.isClosedForRead) {

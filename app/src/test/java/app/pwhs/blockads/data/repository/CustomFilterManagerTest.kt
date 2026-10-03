@@ -81,7 +81,6 @@ class CustomFilterManagerTest {
         assertEquals("threw ${outcome.exceptionOrNull()}", true, outcome.getOrNull()?.isFailure)
     }
 
-    @Ignore("known bug: local compile compiles HTTP error pages")
     @Test
     fun `local compile refuses an HTTP error page`() = runTest {
         val outcome = runCatching { manager().addCustomFilterLocally(listUrl, null) }
