@@ -38,6 +38,8 @@ class VpnSessionFixture(test: TestScope) {
     var configError: Exception? = null
     var startTunnelError: Exception? = null
     var networkAvailable = true
+    /** isNetworkAvailable answers, consumed in order before falling back to [networkAvailable]. */
+    val networkAnswers = ArrayDeque<Boolean>()
     val networkAvailableFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     var elapsed = 1_000_000L
     /** Destroys the service from inside stopSelf, as the OS does when onDestroy wins the race to main. */
@@ -117,7 +119,7 @@ class VpnSessionFixture(test: TestScope) {
         override val networkAvailableFlow = this@VpnSessionFixture.networkAvailableFlow
         override fun startNetworkMonitoring() { events += "netWatch+" }
         override fun stopNetworkMonitoring() { events += "netWatch-" }
-        override fun isNetworkAvailable() = networkAvailable
+        override fun isNetworkAvailable() = networkAnswers.removeFirstOrNull() ?: networkAvailable
         override fun cancelNetworkSwitch() { events += "cancelSwitch" }
         override fun startPeriodicMonitoring() { events += "periodic+" }
         override fun stopPeriodicMonitoring() { events += "periodic-" }

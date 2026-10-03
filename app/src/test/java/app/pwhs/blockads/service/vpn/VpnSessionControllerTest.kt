@@ -158,7 +158,7 @@ class VpnSessionControllerTest {
     fun `boot start waits for a network before establishing`() = session { f ->
         f.networkAvailable = false
         f.controller.start(startedFromBoot = true)
-        advanceUntilIdle()
+        advanceTimeBy(30_000L)
         assertEquals(0, f.establishCalls)
         assertEquals("phase#${R.string.vpn_phase_waiting_network}", f.controller.connectingPhase)
 
@@ -175,13 +175,20 @@ class VpnSessionControllerTest {
         assertEquals(VpnState.RUNNING, f.state)
     }
 
-    @Ignore("known bug: a boot start with no network waits forever in STARTING; there is no timeout")
     @Test
     fun `boot start gives up waiting for a network eventually`() = session { f ->
         f.networkAvailable = false
         f.controller.start(startedFromBoot = true)
         advanceTimeBy(10 * 60_000L)
-        assertTrue(f.state != VpnState.STARTING)
+        assertEquals(VpnState.RUNNING, f.state)
+    }
+
+    @Test
+    fun `boot start sees a network that came up before it began listening`() = session { f ->
+        f.networkAnswers += false
+        f.controller.start(startedFromBoot = true)
+        advanceUntilIdle()
+        assertEquals(VpnState.RUNNING, f.state)
     }
 
     @Test

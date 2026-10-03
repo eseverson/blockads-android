@@ -18,6 +18,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -52,6 +53,7 @@ class VpnSessionController(
         private const val GO_STOP_TIMEOUT_MS = 300L
         private const val LATE_ENGINE_STOP_POLL_MS = 100L
         private const val LATE_ENGINE_STOP_RETRIES = 30
+        private const val BOOT_NETWORK_WAIT_MS = 60_000L
     }
 
     val retryManager = VpnRetryManager(maxRetries = 5, maxDelayMs = 60000L)
@@ -158,13 +160,7 @@ class VpnSessionController(
 
                 val httpsFilteringEnabled = appPrefs.getHttpsFilteringEnabledSnapshot()
 
-                if (startedFromBoot && !network.isNetworkAvailable()) {
-                    connectingPhase = host.getString(R.string.vpn_phase_waiting_network)
-                    host.updateNotification()
-                    Timber.d("Waiting for network before establishing VPN tunnel...")
-                    network.networkAvailableFlow.first()
-                    Timber.d("Network is now available, proceeding with VPN establishment")
-                }
+                if (startedFromBoot && !network.isNetworkAvailable()) awaitBootNetwork()
 
                 connectingPhase = host.getString(R.string.vpn_phase_establishing)
                 host.updateNotification()
@@ -268,6 +264,20 @@ class VpnSessionController(
                 stopIfCurrent(id)
             }
         }
+    }
+
+    /** Waits a bounded time, then establishes anyway: a TUN without a network still filters once one arrives. */
+    private suspend fun awaitBootNetwork() {
+        connectingPhase = host.getString(R.string.vpn_phase_waiting_network)
+        host.updateNotification()
+        Timber.d("Waiting for network before establishing VPN tunnel...")
+        val available = withTimeoutOrNull(BOOT_NETWORK_WAIT_MS) {
+            // Re-check once subscribed: the signal is not replayed, so one sent before this collector would be lost.
+            network.networkAvailableFlow
+                .onSubscription { if (network.isNetworkAvailable()) emit(Unit) }
+                .first()
+        }
+        if (available == null) Timber.w("No network ${BOOT_NETWORK_WAIT_MS}ms after boot, establishing anyway")
     }
 
     private fun isCurrent(id: Long) = synchronized(lock) { id == sessionId }
