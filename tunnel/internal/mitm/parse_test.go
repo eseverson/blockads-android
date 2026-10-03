@@ -171,6 +171,8 @@ func TestParseHTTPHost(t *testing.T) {
 		"GET / HTTP/1.1\r\nAccept: */*\r\n\r\nHost: body.example\r\n":    "",
 		"GET / HTTP/1.1\r\nHost: no-crlf-yet":                            "",
 		"GET / HTTP/1.1\r\n:bad\r\nX-Host: nope\r\nHost: ok.example\r\n": "ok.example",
+		"GET / HTTP/1.1\nHost: lf.example\n\n":                           "lf.example",
+		"GET / HTTP/1.1\r\nHost: a\rb.example\r\n\r\n":                   "",
 		"": "",
 	} {
 		if got := parseHTTPHost([]byte(in)); got != want {
@@ -220,7 +222,7 @@ func FuzzParseHTTPHost(f *testing.F) {
 	f.Fuzz(func(t *testing.T, b []byte) {
 		host := parseHTTPHost(b)
 		if strings.ContainsAny(host, "\r\n") {
-			t.Skip("known bug: a bare CR/LF inside the Host line is kept in the value")
+			t.Fatalf("host %q contains a line break", host)
 		}
 		if strings.Contains(host, ":") {
 			t.Fatalf("host %q contains a port or line break", host)

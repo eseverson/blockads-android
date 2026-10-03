@@ -250,7 +250,7 @@ func peekComplete(b []byte) bool {
 	case b[0] == 0x16:
 		return len(b) >= 5 && len(b) >= 5+int(binary.BigEndian.Uint16(b[3:5]))
 	case looksLikeHTTPRequest(b):
-		return parseHTTPHost(b) != "" || bytes.Contains(b, []byte("\r\n\r\n"))
+		return parseHTTPHost(b) != "" || bytes.Contains(b, []byte("\n\r\n")) || bytes.Contains(b, []byte("\n\n"))
 	}
 	return true
 }
@@ -352,46 +352,33 @@ func looksLikeHTTPRequest(b []byte) bool {
 }
 
 // parseHTTPHost extracts the Host header value from a raw HTTP request.
+// Lines end in LF with an optional CR, as net/http accepts.
 func parseHTTPHost(b []byte) string {
-	idx := 0
-	for idx < len(b) {
-		nl := -1
-		for j := idx; j < len(b)-1; j++ {
-			if b[j] == '\r' && b[j+1] == '\n' {
-				nl = j
-				break
-			}
-		}
+	for {
+		nl := bytes.IndexByte(b, '\n')
 		if nl < 0 {
 			return ""
 		}
-		line := b[idx:nl]
-		idx = nl + 2
+		line := bytes.TrimSuffix(b[:nl], []byte("\r"))
+		b = b[nl+1:]
 
 		if len(line) == 0 {
 			return ""
 		}
 
-		colon := -1
-		for j := 0; j < len(line); j++ {
-			if line[j] == ':' {
-				colon = j
-				break
-			}
-		}
-		if colon <= 0 {
+		colon := bytes.IndexByte(line, ':')
+		if colon <= 0 || !strings.EqualFold(string(line[:colon]), "Host") {
 			continue
 		}
-		name := line[:colon]
-		if strings.EqualFold(string(name), "Host") {
-			value := strings.TrimSpace(string(line[colon+1:]))
-			if i := strings.IndexByte(value, ':'); i >= 0 {
-				value = value[:i]
-			}
-			return value
+		value := strings.TrimSpace(string(line[colon+1:]))
+		if strings.IndexByte(value, '\r') >= 0 {
+			return ""
 		}
+		if i := strings.IndexByte(value, ':'); i >= 0 {
+			value = value[:i]
+		}
+		return value
 	}
-	return ""
 }
 
 // dialUpstream dials the flow's destination with socket protection.
