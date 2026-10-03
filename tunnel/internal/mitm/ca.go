@@ -10,6 +10,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"math/big"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -357,10 +358,16 @@ func (cm *CertManager) getCertForHost(host string) (*tls.Certificate, error) {
 	// Build SANs: exact host + wildcard for subdomains.
 	// e.g., host="www.example.com" → DNSNames=["www.example.com", "*.example.com"]
 	// This prevents Chrome NET::ERR_CERT_COMMON_NAME_INVALID for sub-resources.
-	dnsNames := []string{host}
-	if parts := strings.SplitN(host, ".", 2); len(parts) == 2 && strings.Contains(parts[1], ".") {
-		wildcard := "*." + parts[1]
-		dnsNames = append(dnsNames, wildcard)
+	var dnsNames []string
+	var ipAddrs []net.IP
+	if ip := net.ParseIP(host); ip != nil {
+		ipAddrs = []net.IP{ip}
+	} else {
+		dnsNames = []string{host}
+		if parts := strings.SplitN(host, ".", 2); len(parts) == 2 && strings.Contains(parts[1], ".") {
+			wildcard := "*." + parts[1]
+			dnsNames = append(dnsNames, wildcard)
+		}
 	}
 
 	leafTemplate := &x509.Certificate{
@@ -370,6 +377,7 @@ func (cm *CertManager) getCertForHost(host string) (*tls.Certificate, error) {
 			CommonName:   host,
 		},
 		DNSNames:              dnsNames,
+		IPAddresses:           ipAddrs,
 		NotBefore:             time.Now().Add(-1 * time.Hour),
 		NotAfter:              time.Now().Add(24 * time.Hour), // Short-lived (24h)
 		KeyUsage:              x509.KeyUsageDigitalSignature,
