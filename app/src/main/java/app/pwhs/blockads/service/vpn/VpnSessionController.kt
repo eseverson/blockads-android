@@ -97,8 +97,8 @@ class VpnSessionController(
     fun startFromSupervisor() {
         if (status.state.value == VpnState.STOPPING) return
         retryManager.reset()
+        // isReconnecting stays set: the start job reads it to keep the uptime, then clears it.
         start()
-        isReconnecting = false
     }
 
     fun onPhysicalNetworkLostChanged(lost: Boolean) {
