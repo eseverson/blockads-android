@@ -28,6 +28,7 @@ class FilterListRepositoryTest {
     private lateinit var db: AppDatabase
     private val downloadManager = mockk<FilterDownloadManager>(relaxed = true)
     private var catalog = "[]"
+    private var catalogStatus = HttpStatusCode.OK
 
     @Before
     fun setUp() {
@@ -43,7 +44,7 @@ class FilterListRepositoryTest {
         filterListDao = db.filterListDao(),
         whitelistDomainDao = db.whitelistDomainDao(),
         customDnsRuleDao = db.customDnsRuleDao(),
-        client = HttpClient(MockEngine { respond(catalog, HttpStatusCode.OK) }),
+        client = HttpClient(MockEngine { respond(catalog, catalogStatus) }),
         downloadManager = downloadManager,
     )
 
@@ -86,6 +87,16 @@ class FilterListRepositoryTest {
         assertTrue(row.isBuiltIn)
         assertEquals(false, row.isEnabled)
         assertEquals("https://cdn.example/EasyList.trie", row.trieUrl)
+    }
+
+    @Test
+    fun `sync ignores a catalog served with an error status`() = runTest {
+        catalog = "[${remote("EasyList", "https://easylist.to/easylist/easylist.txt")}]"
+        catalogStatus = HttpStatusCode.ServiceUnavailable
+
+        repository().fetchAndSyncRemoteFilterLists()
+
+        assertEquals(0, db.filterListDao().getAllSync().size)
     }
 
     @Test

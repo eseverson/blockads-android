@@ -6,6 +6,7 @@ import app.pwhs.blockads.data.entities.FilterList
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -70,7 +71,12 @@ class FilterListSeeder(
             return@withContext
         }
         try {
-            val channel = client.get(FILTER_LIST_JSON_URL).bodyAsChannel()
+            val response = client.get(FILTER_LIST_JSON_URL)
+            if (!response.status.isSuccess()) {
+                Timber.e("HTTP ${response.status.value} fetching remote filter list JSON")
+                return@withContext
+            }
+            val channel = response.bodyAsChannel()
             val buffer = ByteArray(256 * 1024)
             val output = ByteArrayOutputStream()
             while (!channel.isClosedForRead) {
