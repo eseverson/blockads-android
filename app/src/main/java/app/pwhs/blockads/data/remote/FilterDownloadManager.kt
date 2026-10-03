@@ -111,6 +111,8 @@ class FilterDownloadManager(
         modulesFile: File
     ): Boolean = withContext(Dispatchers.IO) {
         val tempZip = File(filterDir, "temp_${System.currentTimeMillis()}.zip")
+        // Extract beside the cache and swap in only after every entry succeeds.
+        val staged = mutableMapOf<File, File>()
         try {
             Timber.d("Downloading filter zip from $url")
             val response = client.get(url)
@@ -141,13 +143,17 @@ class FilterDownloadManager(
                         else -> null
                     }
                     targetFile?.let { out ->
+                        val tmp = staged.getOrPut(out) { File(out.parent, "${out.name}.ziptmp") }
                         zip.getInputStream(entry).use { input ->
-                            FileOutputStream(out).use { output ->
+                            FileOutputStream(tmp).use { output ->
                                 input.copyTo(output)
                             }
                         }
                     }
                 }
+            }
+            for ((out, tmp) in staged) {
+                if (!tmp.renameTo(out)) throw java.io.IOException("Failed to replace ${out.name}")
             }
             Timber.d("Successfully extracted zip for filter")
             true
@@ -156,6 +162,7 @@ class FilterDownloadManager(
             false
         } finally {
             tempZip.delete()
+            staged.values.forEach { it.delete() }
         }
     }
 
