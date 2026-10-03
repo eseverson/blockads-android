@@ -130,10 +130,20 @@ class WireGuardPreferences(
     private fun readProfilesForWrite(prefs: MutablePreferences): List<WireGuardProfile> {
         val raw = prefs[KEY_WG_PROFILES_JSON]
         if (raw != null && WireGuardProfileList.fromJsonOrNull(raw) == null) {
-            prefs[KEY_WG_PROFILES_QUARANTINE] = listOfNotNull(prefs[KEY_WG_PROFILES_QUARANTINE], raw).joinToString("\n")
-            prefs.remove(KEY_WG_PROFILES_JSON)
+            quarantine(prefs, KEY_WG_PROFILES_JSON)
+        } else if (raw == null) {
+            prefs[KEY_WG_CONFIG_JSON]?.let { legacy ->
+                if (runCatching { WireGuardConfig.fromJson(legacy) }.isFailure) quarantine(prefs, KEY_WG_CONFIG_JSON)
+            }
         }
         return readProfilesFromPrefs(prefs)
+    }
+
+    /** Moves [key]'s raw value to [KEY_WG_PROFILES_QUARANTINE], after anything quarantined earlier. */
+    private fun quarantine(prefs: MutablePreferences, key: Preferences.Key<String>) {
+        val raw = prefs[key] ?: return
+        prefs[KEY_WG_PROFILES_QUARANTINE] = listOfNotNull(prefs[KEY_WG_PROFILES_QUARANTINE], raw).joinToString("\n")
+        prefs.remove(key)
     }
 
     private fun readActiveIdFromPrefs(prefs: Preferences): String? {
@@ -267,7 +277,7 @@ class WireGuardPreferences(
             val cfg = try {
                 WireGuardConfig.fromJson(legacyJson)
             } catch (_: Exception) {
-                prefs.remove(KEY_WG_CONFIG_JSON)
+                quarantine(prefs, KEY_WG_CONFIG_JSON)
                 return@editSecrets
             }
             val profile = WireGuardProfile(LEGACY_PROFILE_ID, "Default", cfg)

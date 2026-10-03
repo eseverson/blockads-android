@@ -108,4 +108,26 @@ class WireGuardProfileCorruptionTest {
         assertNull(prefs.getActiveWgProfileSnapshot())
         assertNull(prefs.getWgConfigJsonSnapshot())
     }
+
+    @Test
+    fun `saving over an unparseable legacy config quarantines it`() = runTest {
+        val store = newStore()
+        store.edit { it[WireGuardPreferences.KEY_WG_CONFIG_JSON] = "{\"privateKey\":\"legacy-private-key\"" }
+
+        WireGuardPreferences(newStore(), store).addOrUpdateWgProfile(profile("work", "work-private-key"))
+
+        val quarantine = store.data.first()[WireGuardPreferences.KEY_WG_PROFILES_QUARANTINE].orEmpty()
+        assertTrue(quarantine, "legacy-private-key" in quarantine)
+    }
+
+    @Test
+    fun `migration quarantines an unparseable legacy config instead of dropping it`() = runTest {
+        val store = newStore()
+        store.edit { it[WireGuardPreferences.KEY_WG_CONFIG_JSON] = "{\"privateKey\":\"legacy-private-key\"" }
+
+        WireGuardPreferences(newStore(), store).migrateLegacyWgConfigIfNeeded()
+
+        val quarantine = store.data.first()[WireGuardPreferences.KEY_WG_PROFILES_QUARANTINE].orEmpty()
+        assertTrue(quarantine, "legacy-private-key" in quarantine)
+    }
 }
