@@ -5,7 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 
 class WireGuardConfigParserTest {
@@ -186,7 +185,6 @@ class WireGuardConfigParserTest {
         assertEquals("k", cfg.interfaceConfig.privateKey)
     }
 
-    @Ignore("known bug: inline # comments are kept in values and break section headers; wg(8) strips them")
     @Test
     fun `inline comments are stripped like wg-quick does`() {
         val cfg = WireGuardConfigParser.parse(
@@ -203,7 +201,6 @@ class WireGuardConfigParserTest {
         assertEquals("vpn.example.com:51820", cfg.peers.single().endpoint)
     }
 
-    @Ignore("known bug: a leading UTF-8 BOM hides the [Interface] header, so the import fails with missing PrivateKey")
     @Test
     fun `leading byte order mark is tolerated`() {
         val cfg = WireGuardConfigParser.parse("﻿[Interface]\nPrivateKey = k\nAddress = 10.0.0.2/32")
