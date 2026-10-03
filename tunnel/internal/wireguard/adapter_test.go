@@ -151,13 +151,10 @@ func TestWgOutboundDefaultBindAndForeignTUN(t *testing.T) {
 // wrappedTUN hides the concrete ChannelTUN type from NewWgOutbound.
 type wrappedTUN struct{ *ChannelTUN }
 
-// Start spawns a goroutine that calls dev.Wait() expecting it to block, but
-// Wait only returns the closed channel. running flips back to false right
-// after Start, so a second Start succeeds, Stop is a no-op, and the device
-// (with its UDP sockets) leaks. Stop also nils dev, so Start after Stop
-// dereferences nil.
+// running holds until the device closes (dev.Wait only returns the channel),
+// so a second Start fails, and Start after Stop fails instead of
+// dereferencing the nil'd device.
 func TestWgOutboundLifecycle(t *testing.T) {
-	t.Skip("known bug: WgOutbound.Start's watcher ignores dev.Wait()'s channel, so running resets immediately and Stop leaks the device")
 	w, err := NewWgOutbound(NewChannelTUN(nil), testIpc(), nil)
 	if err != nil {
 		t.Fatal(err)
