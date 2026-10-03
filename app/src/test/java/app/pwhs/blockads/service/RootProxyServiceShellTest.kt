@@ -5,6 +5,9 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.testing.WorkManagerTestInitHelper
 import app.pwhs.blockads.data.dao.DnsLogDao
 import app.pwhs.blockads.data.dao.FirewallRuleDao
 import app.pwhs.blockads.data.datastore.AppPreferences
@@ -16,6 +19,7 @@ import app.pwhs.blockads.testutil.ServiceStateHack
 import app.pwhs.blockads.testutil.ShadowGoSeq
 import app.pwhs.blockads.testutil.awaitTrue
 import app.pwhs.blockads.utils.LibsuRootShell
+import app.pwhs.blockads.worker.RootProxyResumeWorker
 import com.topjohnwu.superuser.Shell
 import io.mockk.coEvery
 import io.mockk.every
@@ -89,6 +93,7 @@ class RootProxyServiceShellTest {
         mockkStatic(Shell::class)
         every { Shell.cmd(*anyVararg()) } returns mockk { every { exec() } returns mockk(relaxed = true) }
         IptablesManager.shell = shell
+        WorkManagerTestInitHelper.initializeTestWorkManager(app)
         controller = Robolectric.buildService(RootProxyService::class.java).create()
     }
 
@@ -160,6 +165,17 @@ class RootProxyServiceShellTest {
         awaitTrue(message = "stopSelf") { shadowOf(controller.get()).isStoppedBySelf }
         assertEquals(IptablesManager.teardownCommands(), shell.batches.last())
     }
+
+    @Test
+    fun `a manual start after a pause cancels the pending resume`() {
+        startRunning()
+        command(RootProxyService.ACTION_PAUSE_1H)
+        assertEquals(1, resumeWork().size)
+        startRunning()
+        awaitTrue(message = "resume cancelled") { resumeWork().all { it.state == WorkInfo.State.CANCELLED } }
+    }
+
+    private fun resumeWork() = WorkManager.getInstance(app).getWorkInfosForUniqueWork(RootProxyResumeWorker.WORK_NAME).get()
 
     @Ignore("known bug: stop during STARTING does not cancel the start job, which then ends RUNNING")
     @Test

@@ -155,6 +155,7 @@ class RootProxyService : Service() {
 
         when (intent?.action) {
             ACTION_STOP -> {
+                cancelPendingResume()
                 stopProxy()
                 return START_NOT_STICKY
             }
@@ -167,6 +168,7 @@ class RootProxyService : Service() {
                 return START_STICKY
             }
             else -> {
+                cancelPendingResume()
                 startProxy(startedFromBoot)
                 return START_STICKY
             }

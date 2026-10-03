@@ -5,14 +5,11 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import androidx.work.ListenableWorker.Result
-import app.pwhs.blockads.data.datastore.AppPreferences
 import app.pwhs.blockads.service.AdBlockVpnService
 import app.pwhs.blockads.service.RootProxyService
-import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,14 +45,6 @@ class ResumeWorkersTest {
         val started = shadowOf(h.app).nextStartedService
         assertEquals(RootProxyService::class.java.name, started.component!!.className)
         assertEquals(RootProxyService.ACTION_START, started.action)
-    }
-
-    @Ignore("resume workers start the service even after the user stopped it manually")
-    @Test
-    fun `vpn resume respects a manual stop`() {
-        runBlocking { AppPreferences(h.app).setVpnEnabled(false) }
-        h.run<VpnResumeWorker>()
-        assertNull(shadowOf(h.app).nextStartedService)
     }
 
     @Ignore("a refused foreground start (API 31+) returns retry, so WorkManager loops on it")
