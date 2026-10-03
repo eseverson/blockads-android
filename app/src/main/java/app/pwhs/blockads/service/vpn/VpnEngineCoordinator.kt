@@ -79,6 +79,8 @@ class VpnEngineCoordinator(
         tailscaleMonitorJob = null
     }
 
+    private var filterWatcher: Job? = null
+
     suspend fun prepareStartupConfig(): StartupConfig {
         filterRepo.loadWhitelist()
         filterRepo.loadCustomRules()
@@ -316,15 +318,17 @@ class VpnEngineCoordinator(
         }
     }
 
+    /** Replaces any earlier watcher, so a restart doesn't add another collector. */
     fun startFilterUpdateWatcher(scope: CoroutineScope, goTunnelAdapter: GoTunnelAdapter) {
-        scope.launch {
-            filterRepo.domainCountFlow.drop(1).collectLatest { count ->
-                Timber.d("Filter count changed to $count. Dynamically updating Native Go Tries & Cosmetic rules.")
-                goTunnelAdapter.updateTries()
-                goTunnelAdapter.updateCosmeticRules()
+        filterWatcher?.cancel()
+        filterWatcher = scope.launch {
+            launch {
+                filterRepo.domainCountFlow.drop(1).collectLatest { count ->
+                    Timber.d("Filter count changed to $count. Dynamically updating Native Go Tries & Cosmetic rules.")
+                    goTunnelAdapter.updateTries()
+                    goTunnelAdapter.updateCosmeticRules()
+                }
             }
-        }
-        scope.launch {
             appPrefs.appLanguage.collectLatest { lang ->
                 app.pwhs.blockads.utils.LocaleHelper.syncLocalAssetLanguage(context, lang)
             }
