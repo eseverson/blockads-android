@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 class FirewallViewModel(
     private val appPrefs: AppPreferences,
@@ -120,32 +121,38 @@ class FirewallViewModel(
     private fun loadApps() {
         viewModelScope.launch {
             _isLoading.value = true
-            val apps = withContext(Dispatchers.IO) {
-                val pm = application.applicationContext.packageManager
-                val existingBlockedPackages = runCatching {
-                    firewallRuleDao.getAll().first().map { it.packageName }.toSet()
-                }.getOrDefault(emptySet())
+            try {
+                val apps = withContext(Dispatchers.IO) {
+                    val pm = application.applicationContext.packageManager
+                    val existingBlockedPackages = runCatching {
+                        firewallRuleDao.getAll().first().map { it.packageName }.toSet()
+                    }.getOrDefault(emptySet())
 
-                pm.getInstalledApplications(PackageManager.GET_META_DATA)
-                    .filter { appInfo ->
-                        val isSelf = appInfo.packageName == application.applicationContext.packageName
-                        if (isSelf) return@filter false
-                        val hasInternet = hasInternetPermission(pm, appInfo.packageName)
-                        (appInfo.enabled && hasInternet) || existingBlockedPackages.contains(appInfo.packageName)
-                    }
-                    .map { appInfo ->
-                        val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-                        AppInfoData(
-                            packageName = appInfo.packageName,
-                            label = appInfo.loadLabel(pm).toString(),
-                            icon = appInfo.loadIcon(pm),
-                            isSystemApp = isSystem
-                        )
-                    }
-                    .sortedBy { it.label.lowercase() }
+                    pm.getInstalledApplications(PackageManager.GET_META_DATA)
+                        .filter { appInfo ->
+                            val isSelf = appInfo.packageName == application.applicationContext.packageName
+                            if (isSelf) return@filter false
+                            val hasInternet = hasInternetPermission(pm, appInfo.packageName)
+                            (appInfo.enabled && hasInternet) || existingBlockedPackages.contains(appInfo.packageName)
+                        }
+                        .map { appInfo ->
+                            val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                            AppInfoData(
+                                packageName = appInfo.packageName,
+                                label = appInfo.loadLabel(pm).toString(),
+                                icon = appInfo.loadIcon(pm),
+                                isSystemApp = isSystem
+                            )
+                        }
+                        .sortedBy { it.label.lowercase() }
+                }
+                _installedApps.value = apps
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to load apps")
+                _installedApps.value = emptyList()
+            } finally {
+                _isLoading.value = false
             }
-            _installedApps.value = apps
-            _isLoading.value = false
         }
     }
 
