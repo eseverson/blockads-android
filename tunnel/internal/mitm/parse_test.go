@@ -33,7 +33,7 @@ func captureClientHello(t testing.TB, cfg *tls.Config) []byte {
 	return append(hdr, body...)
 }
 
-// bigHelloConfig inflates the ClientHello past peekSize with ALPN entries.
+// bigHelloConfig inflates the ClientHello past 4 KiB with ALPN entries.
 func bigHelloConfig(sni string) *tls.Config {
 	protos := make([]string, 0, 64)
 	for i := 0; len(protos) < 64; i++ {
@@ -52,7 +52,7 @@ func TestParseClientHelloSNI(t *testing.T) {
 	}
 
 	big := captureClientHello(t, bigHelloConfig("big.example.com"))
-	if len(big) <= peekSize {
+	if len(big) <= 4*1024 {
 		t.Fatalf("big hello is only %d bytes", len(big))
 	}
 	if got := parseClientHelloSNI(big); got != "big.example.com" {
@@ -81,26 +81,35 @@ func TestParseClientHelloSNI(t *testing.T) {
 	}
 }
 
-// The handler reads the ClientHello with a single Read. When the hello
-// arrives in more than one TCP segment the SNI is lost, so the domain block
-// check fails open.
+// A ClientHello split over several TCP segments must still yield its SNI,
+// and the peek must stop at the record end rather than wait for the timeout.
 func TestPeekFlowMultiSegmentClientHello(t *testing.T) {
-	t.Skip("known bug: peekFlow does a single Read, so a multi-segment ClientHello loses its SNI")
-	hello := captureClientHello(t, &tls.Config{ServerName: "split.example.com"})
-	c, s := net.Pipe()
-	defer c.Close()
-	defer s.Close()
-	go func() {
-		c.Write(hello[:40])
-		time.Sleep(10 * time.Millisecond)
-		c.Write(hello[40:])
-	}()
-	peeked, _, err := peekFlow(s, peekSize, time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := parseClientHelloSNI(peeked); got != "split.example.com" {
-		t.Fatalf("SNI from peeked bytes = %q", got)
+	for name, cfg := range map[string]*tls.Config{
+		"small": {ServerName: "split.example.com"},
+		"big":   bigHelloConfig("split.example.com"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			hello := captureClientHello(t, cfg)
+			c, s := net.Pipe()
+			defer c.Close()
+			defer s.Close()
+			go func() {
+				c.Write(hello[:40])
+				time.Sleep(10 * time.Millisecond)
+				c.Write(hello[40:])
+			}()
+			start := time.Now()
+			peeked, _, err := peekFlow(s, peekSize, 5*time.Second)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if time.Since(start) > 2*time.Second {
+				t.Fatalf("peek waited past the record end")
+			}
+			if got := parseClientHelloSNI(peeked); got != "split.example.com" {
+				t.Fatalf("SNI from peeked bytes = %q", got)
+			}
+		})
 	}
 }
 
@@ -116,7 +125,7 @@ func TestPeekFlowReplaysBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(peeked) != "GET / HTTP/1.1\r\n" {
+	if parseHTTPHost(peeked) != "a" {
 		t.Fatalf("peeked %q", peeked)
 	}
 	all, _ := io.ReadAll(r)

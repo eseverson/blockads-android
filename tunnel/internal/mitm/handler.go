@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"io"
 	"net"
+	"slices"
 	"strings"
 	"time"
 
@@ -34,9 +35,9 @@ import (
 // ─────────────────────────────────────────────────────────────────────────────
 
 const (
-	// peekSize must be large enough to contain a full TLS ClientHello
-	// including any SNI extension. 4 KB is the modern ceiling.
-	peekSize = 4 * 1024
+	// peekSize bounds the peek to one full TLS record (5-byte header +
+	// 16 KiB payload), the most a single-record ClientHello can take.
+	peekSize = 5 + 16*1024
 
 	// peekTimeout bounds how long we wait for the client's first bytes
 	// before giving up and closing the flow. Browsers typically send
@@ -216,20 +217,42 @@ const (
 	classHTTP
 )
 
-// peekFlow reads the first batch of client data (up to maxBytes) and
-// returns both those bytes for classification and a Reader that
-// replays them followed by anything the client sends next.
+// peekFlow reads the client's opening bytes until peekComplete (bounded by
+// maxBytes and timeout) and returns them plus a Reader that replays them
+// followed by anything the client sends next.
 func peekFlow(conn net.Conn, maxBytes int, timeout time.Duration) ([]byte, io.Reader, error) {
 	conn.SetReadDeadline(time.Now().Add(timeout))
 	defer conn.SetReadDeadline(time.Time{})
 
-	buf := make([]byte, maxBytes)
-	n, err := conn.Read(buf)
-	if n == 0 {
-		return nil, nil, err
+	buf := make([]byte, 0, min(maxBytes, 4096))
+	for len(buf) < maxBytes && !peekComplete(buf) {
+		if len(buf) == cap(buf) {
+			buf = slices.Grow(buf, min(cap(buf), maxBytes-len(buf)))
+		}
+		n, err := conn.Read(buf[len(buf):min(cap(buf), maxBytes)])
+		buf = buf[:len(buf)+n]
+		if err != nil {
+			if len(buf) == 0 {
+				return nil, nil, err
+			}
+			break
+		}
 	}
-	peeked := buf[:n]
-	return peeked, io.MultiReader(bytes.NewReader(peeked), conn), nil
+	return buf, io.MultiReader(bytes.NewReader(buf), conn), nil
+}
+
+// peekComplete reports whether b holds enough to classify the flow. A
+// ClientHello or HTTP header block can span several TCP segments.
+func peekComplete(b []byte) bool {
+	switch {
+	case len(b) == 0:
+		return false
+	case b[0] == 0x16:
+		return len(b) >= 5 && len(b) >= 5+int(binary.BigEndian.Uint16(b[3:5]))
+	case looksLikeHTTPRequest(b):
+		return parseHTTPHost(b) != "" || bytes.Contains(b, []byte("\r\n\r\n"))
+	}
+	return true
 }
 
 // parseClientHelloSNI extracts the server_name extension from a TLS
