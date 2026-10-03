@@ -189,10 +189,9 @@ func TestParseHTTPHostIPv6Literal(t *testing.T) {
 	}
 }
 
-// A request line with an empty method is classified as HTTP, so the flow is
-// MITM'd and then dropped by http.ReadRequest instead of passed through.
+// A request line with an empty method is not HTTP; classifying it as such
+// would MITM a flow that http.ReadRequest then drops instead of passing through.
 func TestLooksLikeHTTPRequestEmptyMethod(t *testing.T) {
-	t.Skip("known bug: looksLikeHTTPRequest accepts a request line with an empty method")
 	if looksLikeHTTPRequest([]byte(" /index.html HTTP/1.1")) {
 		t.Fatal("empty method accepted")
 	}
@@ -236,9 +235,6 @@ func FuzzLooksLikeHTTPRequest(f *testing.F) {
 	f.Fuzz(func(t *testing.T, b []byte) {
 		if !looksLikeHTTPRequest(b) {
 			return
-		}
-		if b[0] == ' ' {
-			t.Skip("known bug: an empty method (leading space) is accepted")
 		}
 		sp := bytes.IndexByte(b, ' ')
 		if len(b) < 7 || sp <= 0 || sp >= 16 || sp+1 >= len(b) || b[sp+1] != '/' {

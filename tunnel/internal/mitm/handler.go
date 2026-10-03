@@ -338,7 +338,7 @@ func looksLikeHTTPRequest(b []byte) bool {
 	}
 	for i := 0; i < len(b) && i < 16; i++ {
 		if b[i] == ' ' {
-			if i+2 < len(b) && b[i+1] == '/' {
+			if i > 0 && i+2 < len(b) && b[i+1] == '/' {
 				return true
 			}
 			return false
