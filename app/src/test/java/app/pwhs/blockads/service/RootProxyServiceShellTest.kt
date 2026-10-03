@@ -30,7 +30,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.startKoin
@@ -43,6 +42,8 @@ import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import tunnel.Engine
 import tunnel.Tunnel
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** RootProxyService end to end over [FakeRootShell] and a mocked Go engine. */
 @RunWith(RobolectricTestRunner::class)
@@ -161,7 +162,6 @@ class RootProxyServiceShellTest {
         assertEquals(IptablesManager.teardownCommands(), shell.batches.last())
     }
 
-    @Ignore("known bug: stop during STARTING does not cancel the start job, which then ends RUNNING")
     @Test
     fun `stop during STARTING ends STOPPED`() {
         val gate = CompletableDeferred<Unit>()
@@ -169,6 +169,36 @@ class RootProxyServiceShellTest {
         command(RootProxyService.ACTION_START)
         command(RootProxyService.ACTION_STOP)
         gate.complete(Unit)
+        runCatching { awaitTrue(timeoutMs = 3_000) { RootProxyService.isRunning } }
+        assertEquals(VpnState.STOPPED, RootProxyService.state.value)
+    }
+
+    @Test
+    fun `a stop while the rules go in removes them once they land`() {
+        val inSetup = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val respond = shell.respond
+        shell.respond = { cmd ->
+            if (cmd == "settings put global private_dns_mode off") {
+                inSetup.countDown()
+                release.await(5, TimeUnit.SECONDS)
+            }
+            respond(cmd)
+        }
+        command(RootProxyService.ACTION_START)
+        assertTrue(inSetup.await(5, TimeUnit.SECONDS))
+        command(RootProxyService.ACTION_STOP)
+        release.countDown()
+        awaitTrue(message = "engine stopped again") { runCatching { verify(atLeast = 2) { engine.stop() } }.isSuccess }
+        assertEquals(IptablesManager.teardownCommands(), shell.batches.last())
+        assertEquals(VpnState.STOPPED, RootProxyService.state.value)
+    }
+
+    @Test
+    fun `stop during a restart's cleanup delay ends STOPPED`() {
+        startRunning()
+        command(RootProxyService.ACTION_RESTART)
+        command(RootProxyService.ACTION_STOP)
         runCatching { awaitTrue(timeoutMs = 3_000) { RootProxyService.isRunning } }
         assertEquals(VpnState.STOPPED, RootProxyService.state.value)
     }

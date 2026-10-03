@@ -30,6 +30,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 import org.koin.java.KoinJavaComponent.getKoin
 import timber.log.Timber
 
@@ -100,6 +101,11 @@ class RootProxyService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var watchdogJob: Job? = null
+    @Volatile private var startJob: Job? = null
+    @Volatile private var restartJob: Job? = null
+    /** Bumped by every start, stop and restart; a start job only goes RUNNING while its id is still current. */
+    private val sessionLock = Any()
+    private var sessionId = 0L
     private var notificationUpdateJob: Job? = null
     private var retryManager = VpnRetryManager(maxRetries = 10, maxDelayMs = 60000L)
 
@@ -177,20 +183,24 @@ class RootProxyService : Service() {
         }
     }
 
-    private fun startProxy(startedFromBoot: Boolean = false) {
-        if (_state.value == VpnState.RUNNING || _state.value == VpnState.STARTING) {
-            Timber.d("RootProxyService already running/starting")
-            return
+    /** [afterRestart]: only start if nothing has superseded the restart that returned that id. */
+    private fun startProxy(startedFromBoot: Boolean = false, afterRestart: Long? = null) {
+        val id = synchronized(sessionLock) {
+            if (_state.value == VpnState.RUNNING || _state.value == VpnState.STARTING) {
+                Timber.d("RootProxyService already running/starting")
+                return
+            }
+            if (afterRestart != null && afterRestart != sessionId) return
+            _state.value = VpnState.STARTING
+            ++sessionId
         }
-        
-        _state.value = VpnState.STARTING
 
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
 
         retryManager = RootProxyStartup.retryManagerFor(startedFromBoot)
 
-        serviceScope.launch {
+        startJob = serviceScope.launch {
             try {
                 // 1. Load filters (same as VPN mode)
                 filterRepo.loadWhitelist()
@@ -249,9 +259,25 @@ class RootProxyService : Service() {
                 )
 
                 if (!proxyStarted) {
+                    if (!isCurrent(id)) return@launch
                     Timber.e("Failed to start Root Proxy after ${retryManager.getMaxRetries()} attempts")
                     stopProxy()
                     showStartFailedNotification()
+                    return@launch
+                }
+
+                // setupRules blocks and ignores cancellation, so a stop's teardown can run before it finishes.
+                val claimed = synchronized(sessionLock) {
+                    (id == sessionId && _state.value == VpnState.STARTING).also {
+                        if (it) _state.value = VpnState.RUNNING
+                    }
+                }
+                if (!claimed) {
+                    Timber.w("Root Proxy start superseded by ${_state.value} — removing the rules it installed")
+                    if (_state.value != VpnState.STARTING && _state.value != VpnState.RUNNING) {
+                        IptablesManager.teardownRules()
+                        goTunnelAdapter.stop()
+                    }
                     return@launch
                 }
 
@@ -265,7 +291,6 @@ class RootProxyService : Service() {
                 // /proc/net read could see them.
                 appNameResolver.startSnapshotter(serviceScope)
 
-                _state.value = VpnState.RUNNING
                 appPrefs.setVpnEnabled(true)
                 if (!preserveUptimeOnRestart || startTimestamp == 0L) {
                     startTimestamp = System.currentTimeMillis()
@@ -278,17 +303,33 @@ class RootProxyService : Service() {
 
                 // 4. Start watchdog
                 startWatchdog()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e, "Failed to start Root Proxy mode")
+                if (!isCurrent(id)) return@launch
                 IptablesManager.teardownRules()
                 stopSelf()
             }
         }
     }
 
+    private fun isCurrent(id: Long) = synchronized(sessionLock) { id == sessionId }
+
+    /** Supersedes any start or restart in flight, so it cannot bring the proxy back after [state]. */
+    private fun supersedeSession(state: VpnState): Long {
+        val id = synchronized(sessionLock) {
+            _state.value = state
+            ++sessionId
+        }
+        startJob?.cancel()
+        restartJob?.cancel()
+        return id
+    }
+
     private fun stopProxy(showPausedNotification: Boolean = false) {
         Timber.d("Stopping Root Proxy mode")
-        _state.value = VpnState.STOPPING
+        supersedeSession(VpnState.STOPPING)
         watchdogJob?.cancel()
         stopNotificationUpdates()
         appNameResolver.stopSnapshotter()
@@ -339,14 +380,14 @@ class RootProxyService : Service() {
         val s = _state.value
         if (s != VpnState.RUNNING && s != VpnState.STARTING) return
 
-        _state.value = VpnState.RESTARTING
+        val id = supersedeSession(VpnState.RESTARTING)
         Timber.d("Restarting Root Proxy to apply new settings")
 
         watchdogJob?.cancel()
         stopNotificationUpdates()
         appNameResolver.stopSnapshotter()
 
-        serviceScope.launch(Dispatchers.IO) {
+        restartJob = serviceScope.launch(Dispatchers.IO) {
             // Stop Go engine
             goTunnelAdapter.stop()
 
@@ -358,8 +399,7 @@ class RootProxyService : Service() {
 
             // Restart
             preserveUptimeOnRestart = true
-            _state.value = VpnState.STOPPED
-            startProxy()
+            startProxy(afterRestart = id)
         }
     }
 
