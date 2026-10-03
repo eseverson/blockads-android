@@ -47,12 +47,12 @@ class FilterListRepositoryTest {
         downloadManager = downloadManager,
     )
 
-    private fun remote(name: String, originalUrl: String) =
-        """{"id":"${name.lowercase()}","name":"$name","isEnabled":false,"isBuiltIn":true,"category":"ads",""" +
+    private fun remote(name: String, originalUrl: String, id: String? = name.lowercase()) =
+        """{${id?.let { "\"id\":\"$it\"," }.orEmpty()}"name":"$name","isEnabled":false,"isBuiltIn":true,""" +
+            """"category":"ads",""" +
             """"ruleCount":10,"originalUrl":"$originalUrl","bloomUrl":"https://cdn.example/$name.bloom",""" +
             """"trieUrl":"https://cdn.example/$name.trie"}"""
 
-    @Ignore("known bug: catalog sync matches rows by name and converts a same-named user filter")
     @Test
     fun `sync leaves a user's filter alone when a built-in shares its name`() = runTest {
         db.filterListDao().insert(FilterList(name = "EasyList", url = "https://mine.example/list.txt"))
@@ -62,6 +62,75 @@ class FilterListRepositoryTest {
 
         val mine = db.filterListDao().getAllNonBuiltIn()
         assertEquals(listOf("https://mine.example/list.txt"), mine.map { it.url })
+    }
+
+    @Test
+    fun `sync never turns a user's filter into a built-in even when the url matches`() = runTest {
+        val url = "https://easylist.to/easylist/easylist.txt"
+        db.filterListDao().insert(FilterList(name = "Mine", url = url, originalUrl = url, trieUrl = "local://1.trie"))
+        catalog = "[${remote("EasyList", url)}]"
+
+        repository().fetchAndSyncRemoteFilterLists()
+
+        val mine = db.filterListDao().getAllNonBuiltIn().single()
+        assertEquals("Mine" to "local://1.trie", mine.name to mine.trieUrl)
+    }
+
+    @Test
+    fun `sync stamps a legacy built-in with the catalog id and keeps it enabled`() = runTest {
+        val url = "https://easylist.to/easylist/easylist.txt"
+        db.filterListDao().insert(FilterList(name = "Old name", url = url, isEnabled = true, isBuiltIn = true))
+        catalog = "[${remote("EasyList", url, id = "easylist")}]"
+
+        repository().fetchAndSyncRemoteFilterLists()
+
+        val row = db.filterListDao().getAllSync().single()
+        assertEquals("easylist", row.catalogId)
+        assertTrue(row.isEnabled)
+        assertEquals("https://cdn.example/EasyList.trie", row.trieUrl)
+    }
+
+    @Test
+    fun `sync follows a built-in by catalog id when its source url moves`() = runTest {
+        val id = db.filterListDao().insert(
+            FilterList(name = "Old name", url = "https://old.example/list.txt", isEnabled = true, isBuiltIn = true,
+                originalUrl = "https://old.example/list.txt", catalogId = "easylist")
+        )
+        catalog = "[${remote("EasyList", "https://new.example/list.txt", id = "easylist")}]"
+
+        repository().fetchAndSyncRemoteFilterLists()
+
+        val row = db.filterListDao().getAllSync().single()
+        assertEquals(id, row.id)
+        assertTrue(row.isEnabled)
+        assertEquals("https://new.example/list.txt", row.originalUrl)
+    }
+
+    @Test
+    fun `an entry without an id matches a legacy built-in by source url only`() = runTest {
+        val url = "https://easylist.to/easylist/easylist.txt"
+        db.filterListDao().insert(FilterList(name = "EasyList", url = url, isEnabled = true, isBuiltIn = true))
+        catalog = "[${remote("EasyList", url, id = null)}]"
+
+        repository().fetchAndSyncRemoteFilterLists()
+
+        val row = db.filterListDao().getAllSync().single()
+        assertTrue(row.isEnabled)
+        assertEquals("", row.catalogId)
+    }
+
+    @Test
+    fun `sync matches a legacy built-in by name when its source url moved`() = runTest {
+        val id = db.filterListDao().insert(
+            FilterList(name = "EasyList", url = "https://old.example/list.txt", isEnabled = true, isBuiltIn = true)
+        )
+        catalog = "[${remote("EasyList", "https://new.example/list.txt", id = "easylist")}]"
+
+        repository().fetchAndSyncRemoteFilterLists()
+
+        val row = db.filterListDao().getAllSync().single()
+        assertEquals(id to "easylist", row.id to row.catalogId)
+        assertTrue(row.isEnabled)
     }
 
     @Ignore("known bug: catalog sync deletes enabled built-ins missing from the catalog")

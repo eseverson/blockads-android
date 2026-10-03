@@ -2,7 +2,6 @@ package app.pwhs.blockads.data.repository
 
 import android.content.Context
 import app.pwhs.blockads.data.dao.FilterListDao
-import app.pwhs.blockads.data.entities.FilterList
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsChannel
@@ -103,66 +102,12 @@ class FilterListSeeder(
         allowDelete: Boolean,
         protectedNames: Set<String> = emptySet()
     ) {
-        val existingLists = filterListDao.getAllSync()
-        val existingByName = existingLists.associateBy { it.name }
-
-        for (item in incoming) {
-            val existing = existingByName[item.name]
-            val cat = item.category ?: FilterList.CATEGORY_AD
-            val originalUrl = item.originalUrl ?: existing?.originalUrl ?: ""
-            val zipUrl = item.downloadUrl ?: existing?.url ?: ""
-
-            if (existing != null) {
-                val needsUpdate = existing.category != cat ||
-                    (originalUrl.isNotEmpty() && existing.originalUrl != originalUrl) ||
-                    (item.bloomUrl.isNotEmpty() && existing.bloomUrl != item.bloomUrl) ||
-                    (item.trieUrl.isNotEmpty() && existing.trieUrl != item.trieUrl) ||
-                    (item.ruleCount > 0 && existing.ruleCount != item.ruleCount) ||
-                    (!item.description.isNullOrEmpty() && existing.description != item.description)
-
-                if (needsUpdate) {
-                    filterListDao.update(
-                        existing.copy(
-                            url = if (zipUrl.isNotEmpty()) zipUrl else existing.url,
-                            description = item.description ?: existing.description,
-                            category = cat,
-                            bloomUrl = if (item.bloomUrl.isNotEmpty()) item.bloomUrl else existing.bloomUrl,
-                            trieUrl = if (item.trieUrl.isNotEmpty()) item.trieUrl else existing.trieUrl,
-                            domainCount = if (item.ruleCount > 0) item.ruleCount else existing.domainCount,
-                            cssUrl = item.cssUrl ?: existing.cssUrl,
-                            scriptletsUrl = item.scriptletsUrl ?: existing.scriptletsUrl,
-                            ruleCount = if (item.ruleCount > 0) item.ruleCount else existing.ruleCount,
-                            originalUrl = if (originalUrl.isNotEmpty()) originalUrl else existing.originalUrl,
-                            isBuiltIn = true
-                        )
-                    )
-                }
-            } else {
-                filterListDao.insert(
-                    FilterList(
-                        name = item.name,
-                        url = if (zipUrl.isNotEmpty()) zipUrl else originalUrl,
-                        description = item.description ?: "",
-                        isEnabled = item.isEnabled,
-                        isBuiltIn = true,
-                        category = cat,
-                        ruleCount = item.ruleCount,
-                        domainCount = item.ruleCount,
-                        bloomUrl = item.bloomUrl,
-                        trieUrl = item.trieUrl,
-                        cssUrl = item.cssUrl ?: "",
-                        scriptletsUrl = item.scriptletsUrl ?: "",
-                        originalUrl = originalUrl
-                    )
-                )
-            }
-        }
+        val plan = planCatalogSync(filterListDao.getAllSync(), incoming)
+        plan.updates.forEach { filterListDao.update(it) }
+        plan.inserts.forEach { filterListDao.insert(it) }
 
         if (allowDelete) {
-            val incomingNames = incoming.map { it.name }.toSet()
-            val obsolete = existingLists.filter {
-                it.isBuiltIn && it.name !in incomingNames && it.name !in protectedNames
-            }
+            val obsolete = plan.missingUpstream.filter { it.name !in protectedNames }
             for (o in obsolete) {
                 filterListDao.delete(o)
                 Timber.d("Removed obsolete built-in filter: ${o.name}")
@@ -211,7 +156,7 @@ class FilterListSeeder(
             results.add(
                 app.pwhs.blockads.data.remote.models.FilterList(
                     name = name,
-                    id = extractString("id") ?: name.lowercase().replace(" ", "_"),
+                    id = extractString("id").orEmpty(),
                     description = extractString("description"),
                     isEnabled = extractBoolean("isEnabled"),
                     isBuiltIn = extractBoolean("isBuiltIn"),
