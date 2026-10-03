@@ -46,9 +46,8 @@ func TestMatches(t *testing.T) {
 }
 
 // A rule whose only domains are exclusions ("~a.com##+js(x)") lands in
-// Store.All, and Matches returns All without consulting the exclusions.
+// Store.All, and its exclusions must still apply.
 func TestMatchesGlobalRuleExclusion(t *testing.T) {
-	t.Skip("known bug: ~domain exclusions are ignored for rules stored in Store.All")
 	s := BuildStore(ParseRules("~example.com##+js(noeval)"))
 	if got := s.Matches("www.example.com"); len(got) != 0 {
 		t.Fatalf("excluded host got %v, want none", names(got))

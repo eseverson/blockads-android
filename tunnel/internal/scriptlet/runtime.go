@@ -92,7 +92,11 @@ type Store struct {
 func (s *Store) Matches(host string) []Rule {
 	host = strings.ToLower(host)
 	var out []Rule
-	out = append(out, s.All...)
+	for _, r := range s.All {
+		if !ruleNegatedFor(r, host) {
+			out = append(out, r)
+		}
+	}
 	for d, rules := range s.ByHost {
 		if host == d || strings.HasSuffix(host, "."+d) {
 			for _, r := range rules {
