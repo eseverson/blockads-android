@@ -203,7 +203,7 @@ class LogViewModel(
                     filterListRepository.loadCustomRules()
                     _events.toast(R.string.rule_added)
                 } else {
-                    _events.toast(R.string.rule_added) // Or a different string for "already exists" if desired
+                    _events.toast(R.string.blocklist_domain_already_exists)
                 }
             }
         }
@@ -245,7 +245,7 @@ class LogViewModel(
                 filterListRepository.loadCustomRules()
                 _events.toast(R.string.log_wildcard_whitelisted, listOf(cleanDomain))
             } else {
-                _events.toast(R.string.log_wildcard_whitelisted, listOf(cleanDomain))
+                _events.toast(R.string.log_already_whitelisted)
             }
         }
     }

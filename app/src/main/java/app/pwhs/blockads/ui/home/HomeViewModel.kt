@@ -363,8 +363,10 @@ class HomeViewModel(
             }
             if (addedAny) {
                 filterRepo.loadCustomRules()
+                _events.toast(R.string.log_wildcard_whitelisted, listOf(cleanDomain))
+            } else {
+                _events.toast(R.string.log_already_whitelisted)
             }
-            _events.toast(R.string.log_wildcard_whitelisted, listOf(cleanDomain))
         }
     }
 
@@ -377,8 +379,10 @@ class HomeViewModel(
                 if (customDnsRuleDao.exists(rule.rule) == 0) {
                     customDnsRuleDao.insert(rule)
                     filterRepo.loadCustomRules()
+                    _events.toast(R.string.rule_added)
+                } else {
+                    _events.toast(R.string.blocklist_domain_already_exists)
                 }
-                _events.toast(R.string.rule_added)
             }
         }
     }

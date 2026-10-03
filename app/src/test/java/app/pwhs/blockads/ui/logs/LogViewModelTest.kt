@@ -223,7 +223,6 @@ class LogViewModelTest {
         coVerify(exactly = 1) { repo.loadCustomRules() }
     }
 
-    @Ignore("known bug: blocking a domain that is already blocked still toasts 'rule added'")
     @Test
     fun `blocking an already blocked domain does not claim it was added`() = runTest {
         vm.addToCustomBlockRules("ads.example")
@@ -239,7 +238,7 @@ class LogViewModelTest {
             vm.addWildcardWhitelist("Example.com")
             assertEquals(UiEvent.ToastRes(R.string.log_wildcard_whitelisted, listOf("example.com")), awaitItem())
             vm.addWildcardWhitelist("example.com")
-            awaitItem()
+            assertEquals(UiEvent.ToastRes(R.string.log_already_whitelisted), awaitItem())
         }
         assertEquals(
             listOf("@@||example.com^", "@@||*.example.com^"),
