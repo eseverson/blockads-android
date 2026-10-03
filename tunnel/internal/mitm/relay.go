@@ -122,7 +122,7 @@ func mitmTLSFlow(
 	tlsCfg := certMgr.GetDynamicTLSConfigForHost(hostname)
 	clientTLS := tls.Server(&peekReplayConn{Conn: clientConn, r: clientReader}, tlsCfg)
 	if err := clientTLS.Handshake(); err != nil {
-		if clientRejectedCert(err) {
+		if clientRejectedCert(err) || isALPNMismatch(err) {
 			filter.BlacklistDomain(hostname)
 		}
 		return
@@ -182,6 +182,12 @@ func clientRejectedCert(err error) bool {
 		return true
 	}
 	return false
+}
+
+// isALPNMismatch reports a client offering no protocol we serve (an h2-only
+// gRPC client); our http/1.1-only MITM can never serve it, so it needs passthrough.
+func isALPNMismatch(err error) bool {
+	return strings.Contains(err.Error(), "tls: client requested unsupported application protocols")
 }
 
 // mitmHTTPFlow handles plaintext HTTP (port 80) flows. Same gates

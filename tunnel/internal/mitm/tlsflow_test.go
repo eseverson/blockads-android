@@ -241,6 +241,27 @@ func TestMitmTLSFlowClientRejectsCertBlacklists(t *testing.T) {
 	}
 }
 
+// An h2-only client (gRPC) can never use our http/1.1-only MITM, so the host
+// must fall back to passthrough.
+func TestMitmTLSFlowH2OnlyClientBlacklists(t *testing.T) {
+	pki := newTestPKI(t)
+	upstreamRootPool().AddCert(pki.cert)
+	cm, _ := newTestCertManager(t)
+	flow := startUpstream(t, pki.leaf(t, "grpc.test"), tls.NoClientCert, htmlHandler)
+	filter := NewMitmFilter()
+	cli, done := runTLSFlow(t, cm, filter, "grpc.test", flow)
+
+	c := tls.Client(cli, &tls.Config{ServerName: "grpc.test", RootCAs: poolOf(cm.caCert), NextProtos: []string{"h2"}})
+	if err := c.Handshake(); err == nil {
+		t.Fatal("h2-only client negotiated with the http/1.1 MITM")
+	}
+	cli.Close()
+	waitClosed(t, done)
+	if filter.IsInterceptionAllowed("grpc.test") {
+		t.Fatal("h2-only host not blacklisted")
+	}
+}
+
 // Handshake failures that are not the client rejecting our certificate
 // (a non-TLS client, a protocol mismatch) must not blacklist the host.
 func TestMitmTLSFlowNonPinningErrorDoesNotBlacklist(t *testing.T) {
