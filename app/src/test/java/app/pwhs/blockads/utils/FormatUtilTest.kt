@@ -4,7 +4,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 import java.util.Calendar
 import java.util.Locale
@@ -46,7 +45,6 @@ class FormatUtilTest {
         assertEquals("1,5K", formatCount(1_500))
     }
 
-    @Ignore("known bug: values just under a unit boundary round up to 1000.0K / 1024.0 MB instead of the next unit")
     @Test
     fun `values just under a unit boundary move to the next unit`() {
         assertEquals("1.0M", formatCount(999_999))
