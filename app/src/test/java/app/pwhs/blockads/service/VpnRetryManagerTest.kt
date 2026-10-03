@@ -9,7 +9,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 
 class VpnRetryManagerTest {
@@ -27,7 +26,6 @@ class VpnRetryManagerTest {
         assertFalse(manager.waitForRetry())
     }
 
-    @Ignore("known bug: waitForRetry swallows CancellationException")
     @Test
     fun `cancellation during the backoff propagates instead of resuming the caller`() = runTest {
         val manager = VpnRetryManager()
