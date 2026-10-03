@@ -379,8 +379,9 @@ func (e *Engine) IsDomainBlocked(host string) bool {
 	}
 
 	// ── Custom rule allow/block override ──
-	if e.domainChecker != nil {
-		override := e.domainChecker.HasCustomRule(host)
+	domainChecker := e.domainChecker.Load()
+	if domainChecker != nil {
+		override := domainChecker.HasCustomRule(host)
 		if override == 0 {
 			return false // explicitly allowed
 		}
@@ -411,8 +412,8 @@ func (e *Engine) IsDomainBlocked(host string) bool {
 	}
 
 	// ── Kotlin DomainChecker fallback ──
-	if e.domainChecker != nil {
-		if e.domainChecker.IsBlocked(host) {
+	if domainChecker != nil {
+		if domainChecker.IsBlocked(host) {
 			return true
 		}
 	}

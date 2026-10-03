@@ -82,12 +82,13 @@ func (e *Engine) serveDNS(w dns.ResponseWriter, r *dns.Msg, appOverride string) 
 	}
 
 	appName := "RootProxy"
+	appResolver := e.appResolver.Load()
 	// Try to resolve the real app name from the source port of the incoming connection.
 	// iptables REDIRECT preserves the original source port, so we can look up the UID
 	// in /proc/net/udp by matching that port.
 	if appOverride != "" {
 		appName = appOverride
-	} else if e.appResolver != nil {
+	} else if appResolver != nil {
 		if addr := w.RemoteAddr(); addr != nil {
 			srcPort := 0
 			srcIP := net.IPv4(127, 0, 0, 1)
@@ -124,7 +125,7 @@ func (e *Engine) serveDNS(w dns.ResponseWriter, r *dns.Msg, appOverride string) 
 					ipBytes = []byte{127, 0, 0, 1}
 				}
 
-				resolved := e.appResolver.ResolveApp(
+				resolved := appResolver.ResolveApp(
 					srcPort,
 					ipBytes,
 					[]byte{127, 0, 0, 1},
@@ -144,21 +145,22 @@ func (e *Engine) serveDNS(w dns.ResponseWriter, r *dns.Msg, appOverride string) 
 	}
 
 	// 0. Firewall (App Blocker) Check
-	if e.firewallChecker != nil && appName != "" && appName != "RootProxy" {
-		if e.firewallChecker.ShouldBlock(appName) {
+	if fw := e.firewallChecker.Load(); fw != nil && appName != "" && appName != "RootProxy" {
+		if fw.ShouldBlock(appName) {
 			e.standaloneBlock(w, r, "firewall", appName, startTime)
 			return
 		}
 	}
 
 	// 1. Custom Rules Override
-	if e.domainChecker != nil {
-		override := e.domainChecker.HasCustomRule(domain)
+	domainChecker := e.domainChecker.Load()
+	if domainChecker != nil {
+		override := domainChecker.HasCustomRule(domain)
 		if override == 0 {
 			e.standaloneForward(w, r, appName, startTime)
 			return
 		} else if override == 1 {
-			reason := e.domainChecker.GetBlockReason(domain)
+			reason := domainChecker.GetBlockReason(domain)
 			if reason == "" {
 				reason = "custom"
 			}
@@ -217,8 +219,8 @@ func (e *Engine) serveDNS(w dns.ResponseWriter, r *dns.Msg, appOverride string) 
 	}
 
 	// 4. Fallback Kotlin DomainChecker
-	if e.domainChecker != nil && e.domainChecker.IsBlocked(domain) {
-		reason := e.domainChecker.GetBlockReason(domain)
+	if domainChecker != nil && domainChecker.IsBlocked(domain) {
+		reason := domainChecker.GetBlockReason(domain)
 		if reason == "" {
 			reason = "filter_list"
 		}

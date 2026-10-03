@@ -82,14 +82,14 @@ type Engine struct {
 	fallbackDNS     string
 	dohURL          string
 	odohRelayURL    string
-	responseType    ResponseType
-	logCallback     LogCallback
+	responseType    hook[ResponseType]
+	logCallback     hook[LogCallback]
 	resolver        *Resolver
 	safeSearch      *SafeSearch
-	domainChecker   DomainChecker
-	firewallChecker FirewallChecker
-	appResolver     AppResolver
-	appUidResolver  AppUidResolver
+	domainChecker   hook[DomainChecker]
+	firewallChecker hook[FirewallChecker]
+	appResolver     hook[AppResolver]
+	appUidResolver  hook[AppUidResolver]
 
 	// filters is read lock-free on the lookup hot path; see filterSet.
 	filters atomic.Pointer[filterSet]
@@ -202,9 +202,8 @@ type Stats struct {
 func NewEngine() *Engine {
 	router := NewRouter()
 	e := &Engine{
-		safeSearch:   NewSafeSearch(),
-		responseType: ResponseCustomIP,
-		router:       router,
+		safeSearch: NewSafeSearch(),
+		router:     router,
 	}
 	e.interceptor = NewDnsInterceptor(e, router)
 	return e
@@ -213,6 +212,19 @@ func NewEngine() *Engine {
 // GetRouter returns the engine's Router for setting outbound adapters.
 func (e *Engine) GetRouter() *Router {
 	return e.router
+}
+
+// hook holds a value that a setter may replace while lookups on other
+// goroutines read it.
+type hook[T any] struct{ p atomic.Pointer[T] }
+
+func (h *hook[T]) Store(v T) { h.p.Store(&v) }
+
+func (h *hook[T]) Load() (v T) {
+	if p := h.p.Load(); p != nil {
+		v = *p
+	}
+	return v
 }
 
 // SetOutboundAdapter sets the active outbound adapter on the router.
@@ -224,7 +236,7 @@ func (e *Engine) SetOutboundAdapter(adapter OutboundAdapter) {
 // SetDomainChecker sets the Kotlin-side domain checker.
 // This is called before Start() to provide the blocking logic for rules not in the trie (like Custom Rules).
 func (e *Engine) SetDomainChecker(checker DomainChecker) {
-	e.domainChecker = checker
+	e.domainChecker.Store(checker)
 }
 
 // SetTries loads the native memory-mapped domain tries and bloom filters for blazing-fast lookups in Go.
@@ -236,23 +248,23 @@ func (e *Engine) SetTries(adTriePathsCsv, secTriePathsCsv, adBloomPathsCsv, secB
 // SetFirewallChecker sets the Kotlin-side firewall checker.
 // This is called before Start() to enable per-app DNS blocking.
 func (e *Engine) SetFirewallChecker(checker FirewallChecker) {
-	e.firewallChecker = checker
+	e.firewallChecker.Store(checker)
 }
 
 // SetAppResolver sets the Kotlin-side app name resolver for logging who made the request.
 func (e *Engine) SetAppResolver(resolver AppResolver) {
-	e.appResolver = resolver
+	e.appResolver.Store(resolver)
 }
 
 // SetAppUidResolver sets the Kotlin-side UID→package resolver used for
 // full-tunnel per-app DNS attribution and connection logging.
 func (e *Engine) SetAppUidResolver(resolver AppUidResolver) {
-	e.appUidResolver = resolver
+	e.appUidResolver.Store(resolver)
 }
 
 // SetLogCallback sets the callback for DNS query events.
 func (e *Engine) SetLogCallback(cb LogCallback) {
-	e.logCallback = cb
+	e.logCallback.Store(cb)
 }
 
 // SetConnLogEnabled mirrors the app's "record logs" preference into the

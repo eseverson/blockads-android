@@ -34,7 +34,7 @@ func (e *Engine) SetODoHRelay(relayURL string) {
 // SetBlockResponseType sets how blocked domains are responded to.
 // responseType: "CUSTOM_IP" (0.0.0.0), "NXDOMAIN", "REFUSED"
 func (e *Engine) SetBlockResponseType(responseType string) {
-	e.responseType = ParseResponseType(responseType)
+	e.responseType.Store(ParseResponseType(responseType))
 }
 
 // SetSafeSearch enables or disables SafeSearch enforcement.
@@ -52,13 +52,13 @@ func (e *Engine) SetYouTubeRestricted(enabled bool) {
 // suffixes (e.g., "internal,local,lan,corp"). The WireGuard DNS server is
 // automatically extracted from the WireGuard config during Start().
 func (e *Engine) SetSplitDNSZones(zones string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
 	e.splitZones = zones
-	if e.resolver != nil {
-		e.applySplitDNS("")
-	}
+	e.applySplitDNS("")
 }
 
-// applySplitDNS configures split-DNS on the resolver.
+// applySplitDNS configures split-DNS on the resolver. Callers hold e.mu.
 // If dnsServer is empty, only zones are updated (server kept from previous config).
 func (e *Engine) applySplitDNS(dnsServer string) {
 	if e.resolver == nil {

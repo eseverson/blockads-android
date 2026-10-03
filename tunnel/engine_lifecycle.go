@@ -111,10 +111,10 @@ func (e *Engine) startWireGuard(tunFile *os.File, wgConfigJSON string) error {
 	logf("WireGuard adapter fully initialized and active")
 
 	if len(wgCfg.Interface.DNS) > 0 {
+		e.mu.Lock()
 		if e.splitZones != "" {
 			e.applySplitDNS(wgCfg.Interface.DNS[0])
 		}
-		e.mu.Lock()
 		if e.resolver != nil {
 			primary := wgCfg.Interface.DNS[0]
 			fallback := ""

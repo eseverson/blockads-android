@@ -12,7 +12,7 @@ func (e *Engine) standaloneBlock(w dns.ResponseWriter, r *dns.Msg, blockedBy, ap
 	m := new(dns.Msg)
 	m.SetReply(r)
 
-	switch e.responseType {
+	switch e.responseType.Load() {
 	case ResponseNXDomain:
 		m.Rcode = dns.RcodeNameError
 	case ResponseRefused:

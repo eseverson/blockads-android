@@ -77,10 +77,8 @@ func TestResolveHostForProtectionLiteral(t *testing.T) {
 	e.SetOutboundAdapter(nil)
 }
 
-// The setters write engine fields with no lock while queries run on other
-// goroutines. -race reports it.
+// Setters run while queries read the same fields on other goroutines.
 func TestDNSConfigRace(t *testing.T) {
-	t.Skip("known bug: setters are unlocked; -race fails")
 	adTrie, adBloom := compileTrie(t, "ads", "ads.example.com")
 	up := startUpstream(t, defaultUpstream)
 	e, _ := newServeEngine(t, up.addr)
