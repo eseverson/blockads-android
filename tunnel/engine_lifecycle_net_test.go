@@ -231,14 +231,47 @@ func TestStartTcpStackWithMitm(t *testing.T) {
 	}
 }
 
+// validWgConfig is a WireGuard config that brings the adapter up (its peer
+// endpoint is a local discard port, so no handshake ever completes).
+func validWgConfig() string {
+	key := func(b byte) string { return base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{b}, 32)) }
+	return `{"interfaceConfig":{"privateKey":"` + key(1) + `","address":["10.0.0.2/32"],"listenPort":0,"dns":["10.64.0.1"]},` +
+		`"peers":[{"publicKey":"` + key(2) + `","endpoint":"127.0.0.1:9","allowedIPs":["10.64.0.0/16"]}]}`
+}
+
+// A Stop while Start is bringing up WireGuard must not leave the adapter (its
+// device and protected UDP socket) attached to the stopped router.
+func TestStopDuringWireGuardStartDetachesAdapter(t *testing.T) {
+	for i := 0; i < 20; i++ {
+		e, _ := newNetEngine(t)
+		fd, cf, err := testnet.Socketpair()
+		if err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan struct{})
+		go func() { e.Start(fd, nil, validWgConfig()); close(done) }()
+		spinUntilRunning(e)
+		e.Stop()
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+			t.Errorf("iteration %d: Start ignored a Stop issued while it was starting", i)
+		}
+		if a := e.GetRouter().GetAdapter(); a != nil {
+			t.Errorf("iteration %d: adapter %q still attached after Stop", i, a.Name())
+		}
+		e.Stop()
+		<-done
+		cf.Close()
+		closeFd(fd)
+	}
+}
+
 // A WireGuard config makes Start bring up the WireGuard adapter (and apply
 // split DNS); an unparsable one falls back to DNS-only.
 func TestStartWireGuardConfig(t *testing.T) {
-	key := func(b byte) string { return base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{b}, 32)) }
-	valid := `{"interfaceConfig":{"privateKey":"` + key(1) + `","address":["10.0.0.2/32"],"listenPort":0,"dns":["10.64.0.1"]},` +
-		`"peers":[{"publicKey":"` + key(2) + `","endpoint":"127.0.0.1:9","allowedIPs":["10.64.0.0/16"]}]}`
 	for name, cfg := range map[string]string{
-		"valid":    valid,
+		"valid":    validWgConfig(),
 		"bad json": "{",
 		"bad key":  `{"interfaceConfig":{"privateKey":"!!"},"peers":[]}`,
 	} {

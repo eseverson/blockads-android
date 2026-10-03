@@ -69,13 +69,10 @@ func TestIdleUDPFlowsReleased(t *testing.T) {
 	}
 }
 
-// Lifecycle: Start sets running under e.mu but assigns tunFile,
-// and the interceptor marks itself running, outside it. A Stop that lands in
-// that window closes nothing and is then undone by DnsInterceptor.Run, so
-// Start keeps serving the TUN while IsRunning() reports false; -race flags
-// the tunFile/running accesses.
+// Lifecycle: a Stop that lands between Start's running=true and the
+// interceptor loop must still end Start; otherwise Start keeps serving the
+// dup'd TUN while IsRunning() reports false.
 func TestStopDuringStartIsNotLost(t *testing.T) {
-	t.Skip("known bug: a Stop between Start's running=true and the interceptor loop is lost; Start keeps reading the TUN")
 	for i := 0; i < 20; i++ {
 		e, _ := newNetEngine(t)
 		fd, cf, err := testnet.Socketpair()
@@ -100,10 +97,8 @@ func TestStopDuringStartIsNotLost(t *testing.T) {
 
 // Same window in StartFull: fullTunnelDone is set under the lock, but the
 // stack and tunFile are published afterwards. An early Stop closes done, so
-// StartFull returns, yet the stack it then publishes keeps running with the
-// dup'd TUN fd open until another Stop.
+// StartFull returns; the stack it built must not outlive that Stop.
 func TestStopDuringStartFullReleasesStack(t *testing.T) {
-	t.Skip("known bug: a Stop during StartFull's setup lets StartFull return but leaves the gVisor stack and TUN fd running")
 	for i := 0; i < 20; i++ {
 		e, _ := newNetEngine(t)
 		fd, cf, err := testnet.Socketpair()

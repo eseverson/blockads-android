@@ -90,6 +90,8 @@ func (e *Engine) StartFull(fd int, protector SocketProtector) {
 		return
 	}
 	e.running = true
+	e.session++
+	gen := e.session
 	e.totalQueries.Store(0)
 	e.blockedQueries.Store(0)
 	// Fresh connection-log dedup set for this session.
@@ -129,8 +131,10 @@ func (e *Engine) StartFull(fd int, protector SocketProtector) {
 	fail := func(format string, args ...interface{}) {
 		logf(format, args...)
 		e.mu.Lock()
-		e.running = false
-		e.fullTunnelDone = nil
+		if e.session == gen {
+			e.running = false
+			e.fullTunnelDone = nil
+		}
 		e.mu.Unlock()
 	}
 
@@ -181,19 +185,27 @@ func (e *Engine) StartFull(fd int, protector SocketProtector) {
 	// through an async drain so a slow TUN can't block the dispatch path.
 	btun := newBufferedTun(tunFile)
 
-	e.mu.Lock()
-	e.tunFile = tunFile
-	e.tcpStack = stack
-	e.mu.Unlock()
-
 	if err := stack.Start(btun, uint32(defaultTunMTU)); err != nil {
 		btun.halt()
 		tunFile.Close()
-		e.mu.Lock()
-		e.tcpStack = nil
-		e.tunFile = nil
-		e.mu.Unlock()
 		fail("StartFull: stack start failed: %v", err)
+		return
+	}
+
+	// Publish only after Start (Stop is a no-op on an unstarted stack), and
+	// only if no Stop ended this session meanwhile; else tear it down here.
+	e.mu.Lock()
+	current := e.session == gen
+	if current {
+		e.tunFile = tunFile
+		e.tcpStack = stack
+	}
+	e.mu.Unlock()
+	if !current {
+		stack.Stop()
+		btun.halt()
+		tunFile.Close()
+		logf("StartFull: stopped during setup")
 		return
 	}
 

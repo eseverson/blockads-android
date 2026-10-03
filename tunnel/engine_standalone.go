@@ -142,6 +142,7 @@ func (e *Engine) StartStandalone(port int) error {
 	}
 
 	e.running = true
+	e.session++
 	e.totalQueries.Store(0)
 	e.blockedQueries.Store(0)
 

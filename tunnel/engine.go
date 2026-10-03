@@ -103,6 +103,7 @@ type Engine struct {
 
 	mu         sync.Mutex
 	running    bool
+	session    uint64 // bumped by each Start/StartFull/StartStandalone and Stop
 	tunFile    *os.File
 	dohDomains map[string]struct{}
 
