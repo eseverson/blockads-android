@@ -60,17 +60,22 @@ func SanitizeRequest(req *http.Request, targetHost string) {
 	}
 }
 
+// cleanQuery drops tracking params from the raw query, leaving the order and
+// encoding of the rest untouched so signed URLs still verify.
 func cleanQuery(req *http.Request) {
-	values := req.URL.Query()
-	modified := false
-	for param := range trackingParams {
-		if _, exists := values[param]; exists {
-			values.Del(param)
-			modified = true
+	segments := strings.Split(req.URL.RawQuery, "&")
+	kept := segments[:0]
+	for _, seg := range segments {
+		key, _, _ := strings.Cut(seg, "=")
+		if k, err := url.QueryUnescape(key); err == nil {
+			key = k
+		}
+		if !trackingParams[key] {
+			kept = append(kept, seg)
 		}
 	}
-	if modified {
-		req.URL.RawQuery = values.Encode()
+	if len(kept) != len(segments) {
+		req.URL.RawQuery = strings.Join(kept, "&")
 		// Important for net/http: req.Write uses req.RequestURI if not empty.
 		// Resetting req.RequestURI makes req.Write call req.URL.RequestURI(),
 		// propagating the stripped parameters upstream.

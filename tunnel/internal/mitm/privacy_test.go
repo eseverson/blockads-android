@@ -103,13 +103,18 @@ func TestSanitizeRequestEdgeCases(t *testing.T) {
 	}
 }
 
-// Plan Phase 2.1: cleanQuery re-encodes with url.Values.Encode, which sorts
-// keys, so untouched params are reordered (and re-escaped).
+// Stripping a tracking param must not reorder or re-escape the others.
 func TestCleanQueryPreservesOrder(t *testing.T) {
-	t.Skip("known bug: cleanQuery sorts the remaining params (url.Values.Encode)")
-	req := httptest.NewRequest("GET", "https://example.com/p?z=1&utm_source=x&a=2&m=%7E", nil)
-	cleanQuery(req)
-	if req.URL.RawQuery != "z=1&a=2&m=%7E" {
-		t.Fatalf("RawQuery = %q, want z=1&a=2&m=%%7E", req.URL.RawQuery)
+	for raw, want := range map[string]string{
+		"z=1&utm_source=x&a=2&m=%7E": "z=1&a=2&m=%7E",
+		"sig=a%2Bb&fbclid&x=1":       "sig=a%2Bb&x=1",
+		"utm%5Fsource=x&k=v":         "k=v",
+		"gclid=1&fbclid=2":           "",
+	} {
+		req := httptest.NewRequest("GET", "https://example.com/p?"+raw, nil)
+		cleanQuery(req)
+		if req.URL.RawQuery != want {
+			t.Errorf("cleanQuery(%q) = %q, want %q", raw, req.URL.RawQuery, want)
+		}
 	}
 }
