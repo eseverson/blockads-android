@@ -83,14 +83,20 @@ func (l *pkgLookup) resolve(r AppUidResolver, uid int) {
 // connLogSeen dedups connection-log entries by app+dest tuple so a page
 // opening many flows to the same server doesn't flood the log. The app stays
 // in the key: two apps talking to the same CDN IP are two things the user
-// wants to see. Cleared on engine stop (a fresh Engine per VPN session).
+// wants to see. Cleared on engine start and stop.
 var connLogSeen sync.Map // key string -> struct{}
 
 // uidPackageCache memoizes uid→package so a burst of flows from the same app
 // (a page load opens dozens) costs one getPackagesForUid binder call instead
 // of one per flow. UIDs are stable for an app's install lifetime, and the
-// cache dies with the engine, so staleness isn't a concern.
+// cache is cleared with each session, so staleness isn't a concern.
 var uidPackageCache sync.Map // int -> *pkgLookup
+
+// resetConnLogCaches gives a new session a fresh dedup set and uid→package map.
+func resetConnLogCaches() {
+	connLogSeen.Clear()
+	uidPackageCache.Clear()
+}
 
 // logConnection reports a connection to the DNS-log callback so it shows in
 // the app's log screen (marked blockedBy="connection"). Deduped per

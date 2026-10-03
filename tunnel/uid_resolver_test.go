@@ -208,11 +208,9 @@ func TestConcurrentPackageLookupsShareOneCall(t *testing.T) {
 	}
 }
 
-// conn_log.go documents both caches as "cleared on engine stop"; only
-// StartFull clears them, so a Start (non-full) session with stack MITM keeps
-// the previous session's dedup set and uid→package map.
+// Both caches are cleared on Stop, so a Start (non-full) session with stack
+// MITM doesn't inherit the previous session's dedup set and uid→package map.
 func TestConnLogCachesClearedOnStop(t *testing.T) {
-	t.Skip("known bug: Stop never clears connLogSeen or uidPackageCache")
 	resetConnLogState()
 	e := NewEngine()
 	e.SetUIDResolver(&countingUIDResolver{uid: 10400})
