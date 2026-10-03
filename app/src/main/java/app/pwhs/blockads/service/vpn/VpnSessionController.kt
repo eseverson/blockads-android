@@ -249,7 +249,7 @@ class VpnSessionController(
                     engineStart = coroutineContext.job
                     vpnInterface
                 } ?: return@launch
-                engine.startTunnel(pfd, resolvedWgConfigJson, httpsFilteringEnabled)
+                engine.startTunnel(pfd, resolvedWgConfigJson, httpsFilteringEnabled) { isCurrent(id) }
 
             } catch (e: CancellationException) {
                 Timber.d("VPN startup cancelled")

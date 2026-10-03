@@ -55,6 +55,8 @@ class VpnSessionFixture(test: TestScope) {
     var startTunnelGate: CompletableDeferred<Unit>? = null
     var engineRunning = false
         private set
+    /** The session check the last startTunnel was handed. */
+    var startTunnelIsCurrent: (() -> Boolean)? = null
     private var engineSession: CompletableDeferred<Unit>? = null
     private val finalizers = mutableListOf<() -> Unit>()
 
@@ -97,8 +99,14 @@ class VpnSessionFixture(test: TestScope) {
         }
         override suspend fun configure(config: StartupConfig) { events += "configure" }
         override fun startFilterUpdateWatcher(scope: CoroutineScope) { events += "watcher" }
-        override suspend fun startTunnel(vpnInterface: ParcelFileDescriptor, resolvedWgConfigJson: String, httpsFilteringEnabled: Boolean) {
+        override suspend fun startTunnel(
+            vpnInterface: ParcelFileDescriptor,
+            resolvedWgConfigJson: String,
+            httpsFilteringEnabled: Boolean,
+            isCurrent: () -> Boolean,
+        ) {
             events += "startTunnel(${tunnels.indexOf(vpnInterface)},$resolvedWgConfigJson)"
+            startTunnelIsCurrent = isCurrent
             startTunnelError?.let { throw it }
             val gate = startTunnelGate ?: return
             withContext(NonCancellable) {

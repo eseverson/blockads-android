@@ -37,7 +37,13 @@ interface VpnSessionEngine {
     suspend fun prepareStartupConfig(): StartupConfig
     suspend fun configure(config: StartupConfig)
     fun startFilterUpdateWatcher(scope: CoroutineScope)
-    suspend fun startTunnel(vpnInterface: ParcelFileDescriptor, resolvedWgConfigJson: String, httpsFilteringEnabled: Boolean)
+    /** [isCurrent] turns false once a stop supersedes the session, so the engine never takes its closed tunnel. */
+    suspend fun startTunnel(
+        vpnInterface: ParcelFileDescriptor,
+        resolvedWgConfigJson: String,
+        httpsFilteringEnabled: Boolean,
+        isCurrent: () -> Boolean,
+    )
     fun stop()
 }
 

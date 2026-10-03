@@ -9,6 +9,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -22,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [ShadowGoSeq::class], instrumentedPackages = ["go", "tunnel"])
@@ -80,6 +82,44 @@ class GoTunnelAdapterTest {
         verify { f.engine.stop() }
         f.adapter.start(f.tunFd)
         verify(exactly = 2) { f.engine.startFull(any(), any()) }
+    }
+
+    @Test
+    fun `go gets its own dup of the tunnel, closed once the engine returns`() {
+        f.adapter.start(f.tunFd)
+        verifyOrder {
+            f.engine.startFull(42L, any())
+            f.goFd.close()
+        }
+        verify(exactly = 0) { f.tunFd.close() }
+    }
+
+    @Test
+    fun `a stop during setup never hands the tunnel to go`() {
+        every { f.filterRepo.getAdTriePath() } answers { f.adapter.stop(); "" }
+        f.adapter.start(f.tunFd)
+        verify(exactly = 0) { f.engine.startFull(any(), any()) }
+
+        every { f.filterRepo.getAdTriePath() } returns ""
+        f.adapter.start(f.tunFd)
+        verify(exactly = 1) { f.engine.startFull(42L, any()) }
+    }
+
+    @Test
+    fun `a session that ended during setup never hands the tunnel to go`() {
+        f.adapter.start(f.tunFd, isCurrent = { false })
+        verify(exactly = 0) { f.tunFd.dup() }
+        verify(exactly = 0) { f.engine.startFull(any(), any()) }
+
+        f.adapter.start(f.tunFd)
+        verify(exactly = 1) { f.engine.startFull(42L, any()) }
+    }
+
+    @Test
+    fun `a tunnel closed during setup never reaches go`() {
+        every { f.tunFd.dup() } throws IOException("closed")
+        f.adapter.start(f.tunFd)
+        verify(exactly = 0) { f.engine.startFull(any(), any()) }
     }
 
     @Test

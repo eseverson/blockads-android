@@ -384,12 +384,14 @@ class AdBlockVpnService : VpnService() {
             vpnInterface: ParcelFileDescriptor,
             resolvedWgConfigJson: String,
             httpsFilteringEnabled: Boolean,
+            isCurrent: () -> Boolean,
         ) = engineCoordinator.startTunnel(
             goTunnelAdapter = goTunnelAdapter,
             vpnInterface = vpnInterface,
             resolvedWgConfigJson = resolvedWgConfigJson,
             httpsFilteringEnabled = httpsFilteringEnabled,
             certDir = filesDir.absolutePath,
+            isCurrent = isCurrent,
             socketProtector = { fd ->
                 try {
                     protect(fd)

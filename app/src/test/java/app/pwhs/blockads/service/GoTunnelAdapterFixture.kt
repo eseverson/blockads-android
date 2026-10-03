@@ -40,7 +40,12 @@ class GoTunnelAdapterFixture {
     var firewall: FirewallManager? = null
     var recordLogs = true
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    val tunFd: ParcelFileDescriptor = mockk { every { fd } returns 42 }
+    /** The dup the adapter hands Go; the session's own [tunFd] stays with the session. */
+    val goFd: ParcelFileDescriptor = mockk(relaxed = true) { every { fd } returns 42 }
+    val tunFd: ParcelFileDescriptor = mockk(relaxed = true) {
+        every { fd } returns 41
+        every { dup() } returns goFd
+    }
 
     val domainChecker = slot<DomainChecker>()
     val firewallChecker = slot<FirewallChecker>()

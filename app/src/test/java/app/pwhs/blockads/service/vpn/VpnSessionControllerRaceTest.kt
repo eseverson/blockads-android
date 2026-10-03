@@ -139,6 +139,18 @@ class VpnSessionControllerRaceTest {
     }
 
     @Test
+    fun `the engine start learns that a stop superseded its session`() = session { f ->
+        f.startTunnelGate = CompletableDeferred()
+        f.controller.start()
+        advanceUntilIdle()
+        assertTrue(f.startTunnelIsCurrent!!())
+        f.controller.stop()
+        assertFalse(f.startTunnelIsCurrent!!())
+        f.startTunnelGate!!.complete(Unit)
+        advanceUntilIdle()
+    }
+
+    @Test
     fun `a stop during the start's vpnEnabled write still leaves it false`() = session { f ->
         f.vpnEnabledGate = CompletableDeferred()
         f.controller.start()

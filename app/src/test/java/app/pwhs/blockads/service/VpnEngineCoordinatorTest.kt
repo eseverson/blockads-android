@@ -155,11 +155,12 @@ class VpnEngineCoordinatorTest {
     fun `wireguard mode passes the resolved config, falling back to the saved one`() = runTest {
         routingMode = AppPreferences.ROUTING_MODE_WIREGUARD
         savedWgJson = "{\"saved\":1}"
-        coordinator.startTunnel(adapter, tun, "{\"resolved\":1}", httpsFilteringEnabled = false, certDir = "/c") { true }
-        verify { adapter.start(tun, "{\"resolved\":1}", false, setOf("com.android.chrome"), "/c", false, true, any(), any()) }
+        val isCurrent = { true }
+        coordinator.startTunnel(adapter, tun, "{\"resolved\":1}", httpsFilteringEnabled = false, certDir = "/c", isCurrent = isCurrent) { true }
+        verify { adapter.start(tun, "{\"resolved\":1}", false, setOf("com.android.chrome"), "/c", false, true, any(), any(), "", "", "", isCurrent) }
 
         coordinator.startTunnel(adapter, tun, "", httpsFilteringEnabled = false, certDir = "/c") { true }
-        verify { adapter.start(tun, "{\"saved\":1}", false, any(), any(), any(), any(), any(), any()) }
+        verify { adapter.start(tun, "{\"saved\":1}", false, any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -167,7 +168,7 @@ class VpnEngineCoordinatorTest {
         savedWgJson = "{\"saved\":1}"
         filterHttp3 = true
         coordinator.startTunnel(adapter, tun, "{\"resolved\":1}", httpsFilteringEnabled = true, certDir = "/c") { true }
-        verify { adapter.start(tun, "", true, any(), "/c", true, true, any(), any()) }
+        verify { adapter.start(tun, "", true, any(), "/c", true, true, any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -176,7 +177,7 @@ class VpnEngineCoordinatorTest {
         savedWgJson = null
         val result = runCatching { coordinator.startTunnel(adapter, tun, "", httpsFilteringEnabled = false, certDir = "") { true } }
         assertEquals(WgConfigIssue.NoUsableProfile, (result.exceptionOrNull() as WireGuardConfigException).issue)
-        verify(exactly = 0) { adapter.start(any(), "", any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { adapter.start(any(), "", any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
