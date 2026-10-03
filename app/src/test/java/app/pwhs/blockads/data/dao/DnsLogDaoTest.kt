@@ -10,7 +10,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -62,7 +61,6 @@ class DnsLogDaoTest {
         assertEquals(2, dao.getBlockedCountByReason("11").first())
     }
 
-    @Ignore("known bug: category reason misses entries blocked by several filters")
     @Test
     fun `category reason counts entries attributed to several filters`() = runTest {
         val sec = db.filterListDao().insert(FilterList(name = "Phish", url = "s", category = FilterList.CATEGORY_SECURITY))

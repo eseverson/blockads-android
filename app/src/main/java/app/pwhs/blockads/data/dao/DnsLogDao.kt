@@ -203,7 +203,8 @@ interface DnsLogDao {
         """
         SELECT COUNT(*) FROM dns_logs WHERE isBlocked = 1
         AND (INSTR(',' || blockedBy || ',', ',' || :reason || ',') > 0
-             OR blockedBy IN (SELECT CAST(id AS TEXT) FROM filter_lists WHERE category = :reason))
+             OR EXISTS (SELECT 1 FROM filter_lists WHERE category = :reason
+                        AND INSTR(',' || blockedBy || ',', ',' || id || ',') > 0))
         """
     )
     fun getBlockedCountByReason(reason: String): Flow<Int>
@@ -212,7 +213,8 @@ interface DnsLogDao {
         """
         SELECT COUNT(*) FROM dns_logs WHERE isBlocked = 1 AND timestamp > :since
         AND (INSTR(',' || blockedBy || ',', ',' || :reason || ',') > 0
-             OR blockedBy IN (SELECT CAST(id AS TEXT) FROM filter_lists WHERE category = :reason))
+             OR EXISTS (SELECT 1 FROM filter_lists WHERE category = :reason
+                        AND INSTR(',' || blockedBy || ',', ',' || id || ',') > 0))
         """
     )
     fun getBlockedCountByReasonSince(reason: String, since: Long): Flow<Int>
@@ -221,7 +223,8 @@ interface DnsLogDao {
         """
         SELECT * FROM dns_logs WHERE isBlocked = 1
         AND (INSTR(',' || blockedBy || ',', ',' || :reason || ',') > 0
-             OR blockedBy IN (SELECT CAST(id AS TEXT) FROM filter_lists WHERE category = :reason))
+             OR EXISTS (SELECT 1 FROM filter_lists WHERE category = :reason
+                        AND INSTR(',' || blockedBy || ',', ',' || id || ',') > 0))
         ORDER BY timestamp DESC
         """
     )
@@ -231,7 +234,8 @@ interface DnsLogDao {
         """
         SELECT * FROM dns_logs WHERE isBlocked = 1 AND timestamp > :since
         AND (INSTR(',' || blockedBy || ',', ',' || :reason || ',') > 0
-             OR blockedBy IN (SELECT CAST(id AS TEXT) FROM filter_lists WHERE category = :reason))
+             OR EXISTS (SELECT 1 FROM filter_lists WHERE category = :reason
+                        AND INSTR(',' || blockedBy || ',', ',' || id || ',') > 0))
         ORDER BY timestamp DESC
         """
     )
