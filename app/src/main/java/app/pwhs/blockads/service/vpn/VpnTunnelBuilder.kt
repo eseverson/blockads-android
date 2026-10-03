@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import timber.log.Timber
 import java.net.Inet4Address
+import java.net.Inet6Address
 import java.net.InetAddress
 
 sealed interface TunnelResult {
@@ -281,17 +282,12 @@ class VpnTunnelBuilder(
     private fun resolveWireGuardEndpoints(config: WireGuardConfig): WireGuardConfig {
         val resolvedPeers = config.peers.map { peer ->
             val endpoint = peer.endpoint ?: return@map peer
-            val parts = endpoint.split(":")
-            if (parts.size != 2) return@map peer
-
-            val host = parts[0]
-            val port = parts[1]
-
-            try {
-                InetAddress.getByName(host).also {
-                    if (it.hostAddress == host) return@map peer
-                }
-            } catch (_: Exception) { }
+            // Split on the last colon like wg(8), so an unbracketed IPv6 literal is still normalized below.
+            val sep = endpoint.lastIndexOf(':')
+            if (sep <= 0) return@map peer
+            val host = endpoint.substring(0, sep).removePrefix("[").removeSuffix("]")
+            val port = endpoint.substring(sep + 1)
+            if (host.isEmpty()) return@map peer
 
             try {
                 val addresses = InetAddress.getAllByName(host)
@@ -299,7 +295,9 @@ class VpnTunnelBuilder(
                     ?: addresses.firstOrNull()
 
                 if (resolved != null) {
-                    val resolvedEndpoint = "${resolved.hostAddress}:$port"
+                    // wireguard-go parses endpoints with netip.ParseAddrPort, which requires IPv6 in brackets.
+                    val ip = resolved.hostAddress
+                    val resolvedEndpoint = if (resolved is Inet6Address) "[$ip]:$port" else "$ip:$port"
                     Timber.d("WireGuard: resolved endpoint $endpoint -> $resolvedEndpoint")
                     peer.copy(endpoint = resolvedEndpoint)
                 } else {

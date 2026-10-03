@@ -26,6 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.net.InetAddress
 
 /** Checks that VpnTunnelBuilder applies a TunnelPlan to a real (recording) VpnService.Builder; plan logic is in TunnelPlannerTest. */
 @RunWith(RobolectricTestRunner::class)
@@ -136,6 +137,27 @@ class VpnTunnelBuilderTest {
         assertTrue(routes.containsAll(listOf("0.0.0.0/0", "::/0")))
         assertEquals(false, bypass)
         assertEquals("203.0.113.5:51820", WireGuardConfig.fromJson(result.resolvedWgConfigJson).peers.single().endpoint)
+    }
+
+    @Test
+    fun `an AAAA-only endpoint hostname resolves to a bracketed IPv6 endpoint`() {
+        routingMode = AppPreferences.ROUTING_MODE_WIREGUARD
+        wgJson = wgConfig.copy(peers = listOf(wgConfig.peers.single().copy(endpoint = "vpn.example.com:51820"))).toJson()
+        val v6 = InetAddress.getByAddress("vpn.example.com", InetAddress.getByName("fd00::1").address)
+        mockkStatic(InetAddress::class)
+        every { InetAddress.getAllByName("vpn.example.com") } returns arrayOf(v6)
+
+        val result = establish() as TunnelResult.Success
+        assertEquals("[${v6.hostAddress}]:51820", WireGuardConfig.fromJson(result.resolvedWgConfigJson).peers.single().endpoint)
+    }
+
+    @Test
+    fun `an unbracketed IPv6 literal endpoint is passed on bracketed`() {
+        routingMode = AppPreferences.ROUTING_MODE_WIREGUARD
+        wgJson = wgConfig.copy(peers = listOf(wgConfig.peers.single().copy(endpoint = "fd00::1:51820"))).toJson()
+        val result = establish() as TunnelResult.Success
+        val ip = InetAddress.getByName("fd00::1").hostAddress
+        assertEquals("[$ip]:51820", WireGuardConfig.fromJson(result.resolvedWgConfigJson).peers.single().endpoint)
     }
 
     @Test
