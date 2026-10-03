@@ -35,7 +35,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -262,11 +261,13 @@ class HomeViewModelTest {
         assertFalse(vm.isLoading.value)
     }
 
-    @Ignore("known bug: loadAllEnabledFilters reports failure as Result.failure, which preloadFilter ignores")
     @Test
     fun `a failed load result flags failure`() {
         coEvery { repo.loadAllEnabledFilters() } returns Result.failure(RuntimeException("corrupt trie"))
         vm.preloadFilter()
+        assertTrue(vm.filterLoadFailed.value)
+
+        vm.retryLoadFilter()
         assertTrue(vm.filterLoadFailed.value)
     }
 
