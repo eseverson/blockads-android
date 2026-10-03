@@ -199,6 +199,7 @@ func (r *Resolver) getOrCreateQUICConn(host, port string) (*quic.Conn, error) {
 	if r.quicConn != nil && r.quicServer == addr {
 		return r.quicConn, nil
 	}
+	r.closeQUICLocked()
 
 	targetIP := host
 	if net.ParseIP(host) == nil {
@@ -245,11 +246,14 @@ func (r *Resolver) getOrCreateQUICConn(host, port string) (*quic.Conn, error) {
 		MaxIdleTimeout: 30 * time.Second,
 	})
 	if err != nil {
+		transport.Close()
 		udpConn.Close()
 		return nil, fmt.Errorf("DoQ dial: %w", err)
 	}
 
 	r.quicConn = conn
+	r.quicTransport = transport
+	r.quicUDPConn = udpConn
 	r.quicServer = addr
 	return conn, nil
 }
@@ -257,11 +261,26 @@ func (r *Resolver) getOrCreateQUICConn(host, port string) (*quic.Conn, error) {
 func (r *Resolver) resetQUICConn() {
 	r.quicMu.Lock()
 	defer r.quicMu.Unlock()
+	r.closeQUICLocked()
+}
 
+// closeQUICLocked closes the cached connection, its transport and the UDP
+// socket under it; quic.Transport.Close does not close a caller-supplied
+// socket. Caller holds quicMu.
+func (r *Resolver) closeQUICLocked() {
 	if r.quicConn != nil {
 		r.quicConn.CloseWithError(quic.ApplicationErrorCode(0), "reset")
 		r.quicConn = nil
 	}
+	if r.quicTransport != nil {
+		r.quicTransport.Close()
+		r.quicTransport = nil
+	}
+	if r.quicUDPConn != nil {
+		r.quicUDPConn.Close()
+		r.quicUDPConn = nil
+	}
+	r.quicServer = ""
 }
 
 func parseDoQURL(url string) (host, port string) {

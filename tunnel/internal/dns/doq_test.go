@@ -178,7 +178,6 @@ func TestDoQConfigureResetsConnection(t *testing.T) {
 // the UDP socket handed to it, so every reconnect leaks a socket and the
 // transport's read goroutine.
 func TestDoQResetDoesNotLeakSockets(t *testing.T) {
-	t.Skip("known bug: resetQUICConn leaks the quic.Transport and its UDP socket")
 	srv := startDoQ(t, "192.0.2.80")
 	r := NewResolver(nil)
 	defer r.Shutdown()
@@ -197,6 +196,30 @@ func TestDoQResetDoesNotLeakSockets(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	if after := openFDs(t); after > before+2 {
 		t.Errorf("open fds grew from %d to %d over 10 reconnects", before, after)
+	}
+}
+
+// Moving to another DoQ server replaces the cached connection; the old one's
+// transport and socket must be closed, not just dropped.
+func TestDoQServerSwitchDoesNotLeakSockets(t *testing.T) {
+	a, b := startDoQ(t, "192.0.2.82"), startDoQ(t, "192.0.2.83")
+	r := NewResolver(nil)
+	defer r.Shutdown()
+	raw := query(t, "example.com", miekgdns.TypeA)
+	if _, err := r.queryDoQ(raw, a.addr); err != nil {
+		t.Fatal(err)
+	}
+	before := openFDs(t)
+	for i := 0; i < 5; i++ {
+		for _, srv := range []string{b.addr, a.addr} {
+			if _, err := r.queryDoQ(raw, srv); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	time.Sleep(100 * time.Millisecond)
+	if after := openFDs(t); after > before+2 {
+		t.Errorf("open fds grew from %d to %d over 10 server switches", before, after)
 	}
 }
 
