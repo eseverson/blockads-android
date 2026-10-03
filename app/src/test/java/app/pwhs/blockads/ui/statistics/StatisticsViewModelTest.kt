@@ -13,11 +13,11 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import java.util.TimeZone
@@ -41,8 +41,9 @@ class StatisticsViewModelTest {
     fun tearDown() = TimeZone.setDefault(originalZone)
 
     @Test
-    fun `today counters query from local midnight`() {
-        StatisticsViewModel(dao, filterListDao) { now }
+    fun `today counters query from local midnight`() = runTest {
+        val vm = StatisticsViewModel(dao, filterListDao) { now }
+        keepHot(vm.todayTotal, vm.todayBlocked)
         verify { dao.getTotalCountSince(midnight) }
         verify { dao.getBlockedCountSince(midnight) }
     }
@@ -121,13 +122,12 @@ class StatisticsViewModelTest {
         assertEquals(10, firewallReason.count)
     }
 
-    @Ignore("known bug: todayStart is computed once, so 'today' counters keep counting from yesterday after midnight")
     @Test
     fun `today counters roll over at midnight`() = runTest {
         val vm = StatisticsViewModel(dao, filterListDao) { now }
         keepHot(vm.todayTotal)
         now += 120_000
-        keepHot(vm.todayTotal)
+        advanceTimeBy(120_000)
         verify { dao.getTotalCountSince(midnight + day) }
     }
 }
