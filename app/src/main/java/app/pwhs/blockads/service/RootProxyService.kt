@@ -22,6 +22,7 @@ import app.pwhs.blockads.utils.AppNameResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import java.util.Locale
 import app.pwhs.blockads.utils.startOfDayMillis
@@ -30,6 +31,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.cancellation.CancellationException
 import org.koin.java.KoinJavaComponent.getKoin
 import timber.log.Timber
@@ -106,6 +109,8 @@ class RootProxyService : Service() {
     /** Bumped by every start, stop and restart; a start job only goes RUNNING while its id is still current. */
     private val sessionLock = Any()
     private var sessionId = 0L
+    /** Orders the start's vpnEnabled=true against a stop's false, so a stop always writes last. */
+    private val vpnEnabledMutex = Mutex()
     private var notificationUpdateJob: Job? = null
     private var retryManager = VpnRetryManager(maxRetries = 10, maxDelayMs = 60000L)
 
@@ -291,7 +296,10 @@ class RootProxyService : Service() {
                 // /proc/net read could see them.
                 appNameResolver.startSnapshotter(serviceScope)
 
-                appPrefs.setVpnEnabled(true)
+                val current = vpnEnabledMutex.withLock {
+                    isCurrent(id).also { if (it) appPrefs.setVpnEnabled(true) }
+                }
+                if (!current) return@launch
                 if (!preserveUptimeOnRestart || startTimestamp == 0L) {
                     startTimestamp = System.currentTimeMillis()
                 }
@@ -341,8 +349,9 @@ class RootProxyService : Service() {
         goTunnelAdapter.stop()
 
         _state.value = VpnState.STOPPED
-        serviceScope.launch {
-            appPrefs.setVpnEnabled(false)
+        // May wait for the start's write; onDestroy's scope cancel must not drop it.
+        serviceScope.launch(NonCancellable) {
+            vpnEnabledMutex.withLock { appPrefs.setVpnEnabled(false) }
         }
         startTimestamp = 0L
         if (showPausedNotification) {

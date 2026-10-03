@@ -204,6 +204,30 @@ class RootProxyServiceShellTest {
     }
 
     @Test
+    fun `a stop during the start's vpnEnabled write still leaves it false`() {
+        val writes = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        val inWrite = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        coEvery { prefs.setVpnEnabled(any()) } answers {
+            // A DataStore write in flight lands even if its caller is cancelled.
+            if (firstArg()) {
+                inWrite.countDown()
+                release.await(5, TimeUnit.SECONDS)
+            }
+            writes += firstArg<Boolean>()
+        }
+        command(RootProxyService.ACTION_START)
+        assertTrue(inWrite.await(5, TimeUnit.SECONDS))
+        command(RootProxyService.ACTION_STOP)
+        // stopSelf leads to onDestroy, which cancels the service scope.
+        controller.get().onDestroy()
+        Thread.sleep(200)
+        release.countDown()
+        awaitTrue(message = "both writes") { writes.size == 2 }
+        assertEquals(listOf(true, false), writes)
+    }
+
+    @Test
     fun `task removal does not leave a RUNNING state without rules`() {
         startRunning()
         val batches = shell.batches.size
