@@ -113,6 +113,76 @@ func TestPeekFlowMultiSegmentClientHello(t *testing.T) {
 	}
 }
 
+// fragmentHello re-frames a single-record ClientHello as records of at most
+// size payload bytes, as a client may legally send it.
+func fragmentHello(hello []byte, size int) []byte {
+	var out []byte
+	for body := hello[5:]; len(body) > 0; {
+		n := min(size, len(body))
+		out = append(out, hello[0], hello[1], hello[2], byte(n>>8), byte(n))
+		out = append(out, body[:n]...)
+		body = body[n:]
+	}
+	return out
+}
+
+// A ClientHello split across several TLS records must still yield its SNI,
+// and the peek must stop once the handshake message is complete.
+func TestPeekFlowMultiRecordClientHello(t *testing.T) {
+	for name, cfg := range map[string]*tls.Config{
+		"small": {ServerName: "split.example.com"},
+		"big":   bigHelloConfig("split.example.com"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			hello := fragmentHello(captureClientHello(t, cfg), 64)
+			if got := parseClientHelloSNI(hello); got != "split.example.com" {
+				t.Fatalf("SNI from fragmented hello = %q", got)
+			}
+			c, s := net.Pipe()
+			defer c.Close()
+			defer s.Close()
+			go func() {
+				c.Write(hello[:100])
+				time.Sleep(10 * time.Millisecond)
+				c.Write(hello[100:])
+			}()
+			start := time.Now()
+			peeked, _, err := peekFlow(s, peekSize, 5*time.Second)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if time.Since(start) > 2*time.Second {
+				t.Fatalf("peek waited past the handshake end")
+			}
+			if !bytes.Equal(peeked, hello) {
+				t.Fatalf("peeked %d of %d bytes", len(peeked), len(hello))
+			}
+			if got := parseClientHelloSNI(peeked); got != "split.example.com" {
+				t.Fatalf("SNI from peeked bytes = %q", got)
+			}
+		})
+	}
+}
+
+// A handshake record followed by a non-handshake record ends the peek early
+// instead of waiting for a ClientHello that will never complete.
+func TestPeekFlowStopsAtNonHandshakeRecord(t *testing.T) {
+	hello := captureClientHello(t, &tls.Config{ServerName: "a.example"})
+	in := append(fragmentHello(hello, 64)[:5+64], 0x17, 0x03, 0x03, 0x00, 0x01, 0x00)
+	c, s := net.Pipe()
+	defer c.Close()
+	defer s.Close()
+	go c.Write(in)
+	start := time.Now()
+	peeked, _, err := peekFlow(s, peekSize, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if time.Since(start) > 2*time.Second || !bytes.Equal(peeked, in) {
+		t.Fatalf("peeked %d of %d bytes after %v", len(peeked), len(in), time.Since(start))
+	}
+}
+
 func TestPeekFlowReplaysBytes(t *testing.T) {
 	c, s := net.Pipe()
 	defer c.Close()

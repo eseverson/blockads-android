@@ -35,9 +35,9 @@ import (
 // ─────────────────────────────────────────────────────────────────────────────
 
 const (
-	// peekSize bounds the peek to one full TLS record (5-byte header +
-	// 16 KiB payload), the most a single-record ClientHello can take.
-	peekSize = 5 + 16*1024
+	// peekSize bounds the peek. A ClientHello may span several TLS
+	// records; 64 KiB covers any real one.
+	peekSize = 64 * 1024
 
 	// peekTimeout bounds how long we wait for the client's first bytes
 	// before giving up and closing the flow. Browsers typically send
@@ -248,25 +248,34 @@ func peekComplete(b []byte) bool {
 	case len(b) == 0:
 		return false
 	case b[0] == 0x16:
-		return len(b) >= 5 && len(b) >= 5+int(binary.BigEndian.Uint16(b[3:5]))
+		hs, done := tlsHandshakePrefix(b)
+		return done || len(hs) >= 4 && len(hs) >= 4+(int(hs[1])<<16|int(hs[2])<<8|int(hs[3]))
 	case looksLikeHTTPRequest(b):
 		return parseHTTPHost(b) != "" || bytes.Contains(b, []byte("\n\r\n")) || bytes.Contains(b, []byte("\n\n"))
 	}
 	return true
 }
 
+// tlsHandshakePrefix joins the payloads of the leading handshake records in
+// b, the last one possibly partial. done reports that a non-handshake record
+// follows them, so no more of the handshake message will arrive.
+func tlsHandshakePrefix(b []byte) (hs []byte, done bool) {
+	for len(b) >= 5 && b[0] == 0x16 {
+		n := min(int(binary.BigEndian.Uint16(b[3:5])), len(b)-5)
+		hs = append(hs, b[5:5+n]...)
+		b = b[5+n:]
+	}
+	return hs, len(b) > 0 && b[0] != 0x16
+}
+
 // parseClientHelloSNI extracts the server_name extension from a TLS
-// ClientHello record. Returns "" if the bytes aren't a ClientHello or
-// the SNI extension is absent.
+// ClientHello, which may span several records. Returns "" if the bytes
+// aren't a ClientHello or the SNI extension is absent.
 func parseClientHelloSNI(record []byte) string {
 	if len(record) < 5 || record[0] != 0x16 {
 		return ""
 	}
-	recLen := int(binary.BigEndian.Uint16(record[3:5]))
-	if recLen > len(record)-5 {
-		recLen = len(record) - 5
-	}
-	body := record[5 : 5+recLen]
+	body, _ := tlsHandshakePrefix(record)
 
 	if len(body) < 4 || body[0] != 0x01 {
 		return ""
