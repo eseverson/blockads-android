@@ -11,7 +11,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 
 class CustomFilterApiTest {
@@ -52,7 +51,6 @@ class CustomFilterApiTest {
         assertEquals(urls, sentUrls)
     }
 
-    @Ignore("known bug: regex parser does not decode JSON escapes")
     @Test
     fun `response fields are JSON-decoded`() = runTest {
         val response = """{"status":"success","downloadUrl":"https:\/\/cdn.example\/x.zip?a=1&b=2","ruleCount":42}"""
