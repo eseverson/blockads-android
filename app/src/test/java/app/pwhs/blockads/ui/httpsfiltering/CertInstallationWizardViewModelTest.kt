@@ -85,6 +85,12 @@ class CertInstallationWizardViewModelTest {
     }
 
     @Test
+    fun `opening the wizard does not generate a CA`() {
+        val (f, _, _) = newWizard()
+        verify(exactly = 0) { f.engine.startStackMitm(any()) }
+    }
+
+    @Test
     fun `export writes the cert file and notifies the user`() {
         val media = FakeMediaStoreProvider.install()
         val (f, vm, effects) = newWizard(existingCa = TEST_PEM)

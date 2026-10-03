@@ -16,7 +16,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.stopKoin
@@ -99,7 +98,6 @@ class HttpsFilteringCertActionsTest {
         awaitTrue { vm.certStatus.value == CertStatus.NOT_INSTALLED }
     }
 
-    @Ignore("verifyCert generates a CA via startStackMitm when none exists; the screen calls it on open")
     @Test
     fun `verify does not generate a CA as a side effect`() {
         val f = HttpsTestFixtures()

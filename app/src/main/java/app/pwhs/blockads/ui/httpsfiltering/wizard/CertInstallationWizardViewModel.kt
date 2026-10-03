@@ -85,14 +85,14 @@ class CertInstallationWizardViewModel(
         }
     }
 
-    private suspend fun ensureCaPem(): String = withContext(Dispatchers.IO) {
+    private suspend fun ensureCaPem(generate: Boolean = true): String = withContext(Dispatchers.IO) {
         val certDir = getApplication<Application>().filesDir.absolutePath
         val caFile = File(certDir, "ca.crt")
         var caPem = if (caFile.exists()) caFile.readText().takeIf { it.isNotBlank() } else null
         if (caPem.isNullOrEmpty()) {
             caPem = engine.getMitmCACert(certDir).takeIf { it.isNotBlank() }
         }
-        if (caPem.isNullOrEmpty()) {
+        if (caPem.isNullOrEmpty() && generate) {
             caPem = engine.startStackMitm(certDir)
         }
         caPem ?: ""
@@ -100,7 +100,8 @@ class CertInstallationWizardViewModel(
 
     private fun initCertAndCheckStatus() {
         viewModelScope.launch(Dispatchers.IO) {
-            val caPem = ensureCaPem()
+            // Only check: the CA is generated when the user exports or installs it.
+            val caPem = ensureCaPem(generate = false)
             val installed = CaCertHelper.checkCertInTrustStore(caPem)
             _uiState.update {
                 it.copy(
@@ -168,7 +169,7 @@ class CertInstallationWizardViewModel(
     fun verifyCert() {
         viewModelScope.launch {
             _uiState.update { it.copy(certStatus = CertStatus.CHECKING) }
-            val caPem = ensureCaPem()
+            val caPem = ensureCaPem(generate = false)
             val installed = withContext(Dispatchers.IO) { CaCertHelper.checkCertInTrustStore(caPem) }
             _uiState.update {
                 it.copy(certStatus = if (installed) CertStatus.INSTALLED else CertStatus.NOT_INSTALLED)

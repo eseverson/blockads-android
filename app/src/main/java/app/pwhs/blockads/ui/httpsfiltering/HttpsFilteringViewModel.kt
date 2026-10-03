@@ -178,16 +178,17 @@ class HttpsFilteringViewModel(
      * Checks if our Root CA is installed in the Android trust store (user or system).
      */
     fun checkCertInTrustStore(): Boolean {
-        val caPem = ensureCaCertPem()
+        // Only check: the CA is generated when the user exports it or enables filtering.
+        val caPem = ensureCaCertPem(generate = false)
         return CaCertHelper.checkCertInTrustStore(caPem)
     }
 
-    private fun ensureCaCertPem(): String? {
+    private fun ensureCaCertPem(generate: Boolean = true): String? {
         var pem = _caCertPem.value
         if (pem.isNullOrEmpty()) {
             val certDir = getApplication<Application>().filesDir.absolutePath
             pem = engine.getMitmCACert(certDir)
-            if (pem.isNullOrEmpty()) {
+            if (pem.isNullOrEmpty() && generate) {
                 pem = engine.startStackMitm(certDir)
             }
             if (!pem.isNullOrEmpty()) _caCertPem.value = pem
