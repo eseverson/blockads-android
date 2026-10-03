@@ -41,7 +41,7 @@ data class CidrBlock(
         fun parse(cidr: String): CidrBlock {
             val parts = cidr.trim().split("/")
             val ipParts = parts[0].split(".").map { it.toInt() }
-            require(ipParts.size == 4) { "Invalid IPv4 address: ${parts[0]}" }
+            require(ipParts.size == 4 && ipParts.all { it in 0..255 }) { "Invalid IPv4 address: ${parts[0]}" }
             val ipLong = ((ipParts[0].toLong() and 0xFF) shl 24) or
                     ((ipParts[1].toLong() and 0xFF) shl 16) or
                     ((ipParts[2].toLong() and 0xFF) shl 8) or
@@ -51,6 +51,7 @@ data class CidrBlock(
         }
 
         fun fromIpParts(a: Int, b: Int, c: Int, d: Int, prefix: Int): CidrBlock {
+            require(listOf(a, b, c, d).all { it in 0..255 }) { "Invalid IPv4 address: $a.$b.$c.$d" }
             val ipLong = ((a.toLong() and 0xFF) shl 24) or
                     ((b.toLong() and 0xFF) shl 16) or
                     ((c.toLong() and 0xFF) shl 8) or
