@@ -69,6 +69,8 @@
     <string name="wireguard_no_peer">(피어 없음)</string>
     <string name="wireguard_issue_no_allowed_ips">Allowed IPs가 있는 피어가 없어 아무것도 터널링되지 않습니다</string>
     <string name="wireguard_issue_malformed_allowed_ips">잘못된 Allowed IPs: %1$s</string>
+    <string name="wireguard_issue_no_usable_profile">사용 가능한 WireGuard 프로필이 선택되지 않았습니다</string>
+    <string name="wireguard_issue_malformed_address">잘못된 Address: %1$s</string>
     <string name="wireguard_issue_fix_first">먼저 \'%1$s\'을(를) 수정하세요: %2$s</string>
     <string name="wireguard_config_invalid_title">WireGuard 프로필을 수정해야 합니다</string>
     <string name="wireguard_config_invalid_text">%1$s. BlockAds가 터널 없이 실행되는 대신 중지되었습니다.</string>

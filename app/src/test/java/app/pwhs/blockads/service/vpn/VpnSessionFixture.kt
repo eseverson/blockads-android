@@ -34,6 +34,7 @@ class VpnSessionFixture(test: TestScope) {
     val tunnels = mutableListOf<ParcelFileDescriptor>()
     var configGate: CompletableDeferred<Unit>? = null
     var configError: Exception? = null
+    var startTunnelError: Exception? = null
     var networkAvailable = true
     val networkAvailableFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     var elapsed = 1_000_000L
@@ -77,6 +78,7 @@ class VpnSessionFixture(test: TestScope) {
         override fun startFilterUpdateWatcher(scope: CoroutineScope) { events += "watcher" }
         override suspend fun startTunnel(vpnInterface: ParcelFileDescriptor, resolvedWgConfigJson: String, httpsFilteringEnabled: Boolean) {
             events += "startTunnel(${tunnels.indexOf(vpnInterface)},$resolvedWgConfigJson)"
+            startTunnelError?.let { throw it }
         }
         override fun stop() { events += "engineStop" }
     }

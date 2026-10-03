@@ -15,6 +15,7 @@ import app.pwhs.blockads.service.TrustedNetworkManager
 import app.pwhs.blockads.service.TunnelRuleLoader
 import app.pwhs.blockads.service.tailscale.TailscalePeerNotifier
 import app.pwhs.blockads.service.tailscale.TailscaleTaildropManager
+import app.pwhs.blockads.utils.WgConfigIssue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -232,7 +233,9 @@ class VpnEngineCoordinator(
         }
 
         val wgConfigJson = if (isWg) {
-            resolvedWgConfigJson.ifEmpty { appPrefs.getWgConfigJsonSnapshot() ?: "" }
+            // An empty config would start the direct engine, i.e. connect untunneled.
+            resolvedWgConfigJson.ifEmpty { appPrefs.getWgConfigJsonSnapshot() }
+                ?: throw WireGuardConfigException(WgConfigIssue.NoUsableProfile)
         } else {
             ""
         }

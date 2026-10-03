@@ -1,16 +1,14 @@
 package app.pwhs.blockads.service.vpn
 
+import app.pwhs.blockads.utils.WgConfigIssue
+
 /** An address or route prefix as passed to `VpnService.Builder`. */
 data class Cidr(val address: String, val prefix: Int)
 
 /** A route entry; [excluded] entries go through `excludeRoute` (API 33+). */
 data class TunnelRoute(val cidr: Cidr, val excluded: Boolean = false)
 
-/**
- * Everything [VpnTunnelBuilder] feeds into `VpnService.Builder`, in call order.
- * [fellBackToDirect] marks WireGuard mode that built a direct tunnel because the config was
- * missing or unusable (fails open today).
- */
+/** Everything [VpnTunnelBuilder] feeds into `VpnService.Builder`, in call order. */
 data class TunnelPlan(
     val session: String,
     val mtu: Int,
@@ -21,8 +19,10 @@ data class TunnelPlan(
     val allowBypass: Boolean,
     val resolvedWgConfigJson: String,
     val isWireGuard: Boolean,
-    val fellBackToDirect: Boolean,
 )
+
+/** WireGuard mode cannot connect as configured; connecting anyway would send traffic outside the tunnel. */
+class WireGuardConfigException(val issue: WgConfigIssue) : IllegalStateException("unusable WireGuard config: $issue")
 
 /** Inputs to [TunnelPlanner.plan]: a prefs snapshot plus the platform facts it depends on. */
 data class TunnelPlanInput(

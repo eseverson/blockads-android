@@ -211,6 +211,11 @@ class VpnSessionController(
 
             } catch (e: CancellationException) {
                 Timber.d("VPN startup cancelled")
+            } catch (e: WireGuardConfigException) {
+                Timber.e(e, "VPN startup refused")
+                connectingPhase = ""
+                stop(showStoppedNotification = false)
+                host.showStartFailure(TunnelResult.InvalidWireGuardConfig(e.issue))
             } catch (e: Exception) {
                 Timber.e(e, "VPN startup failed")
                 stop()

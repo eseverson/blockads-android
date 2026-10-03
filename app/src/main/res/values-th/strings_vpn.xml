@@ -69,6 +69,8 @@
     <string name="wireguard_no_peer">(ไม่มี peer)</string>
     <string name="wireguard_issue_no_allowed_ips">ไม่มี peer ใดมี Allowed IPs จึงไม่มีทราฟฟิกใดผ่านอุโมงค์</string>
     <string name="wireguard_issue_malformed_allowed_ips">Allowed IPs ไม่ถูกต้อง: %1$s</string>
+    <string name="wireguard_issue_no_usable_profile">ไม่ได้เลือกโปรไฟล์ WireGuard ที่ใช้งานได้</string>
+    <string name="wireguard_issue_malformed_address">Address ไม่ถูกต้อง: %1$s</string>
     <string name="wireguard_issue_fix_first">แก้ไข \'%1$s\' ก่อน: %2$s</string>
     <string name="wireguard_config_invalid_title">โปรไฟล์ WireGuard ต้องได้รับการแก้ไข</string>
     <string name="wireguard_config_invalid_text">%1$s BlockAds หยุดทำงานแทนการทำงานโดยไม่มีอุโมงค์</string>

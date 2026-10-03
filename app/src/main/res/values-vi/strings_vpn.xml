@@ -73,6 +73,8 @@
     <string name="wireguard_no_peer">(không có peer)</string>
     <string name="wireguard_issue_no_allowed_ips">Không peer nào có Allowed IPs nên sẽ không có gì đi qua đường hầm</string>
     <string name="wireguard_issue_malformed_allowed_ips">Allowed IPs không hợp lệ: %1$s</string>
+    <string name="wireguard_issue_no_usable_profile">Chưa chọn hồ sơ WireGuard nào dùng được</string>
+    <string name="wireguard_issue_malformed_address">Address không hợp lệ: %1$s</string>
     <string name="wireguard_issue_fix_first">Hãy sửa \'%1$s\' trước: %2$s</string>
     <string name="wireguard_config_invalid_title">Hồ sơ WireGuard cần được sửa</string>
     <string name="wireguard_config_invalid_text">%1$s. BlockAds đã dừng thay vì chạy mà không có đường hầm.</string>

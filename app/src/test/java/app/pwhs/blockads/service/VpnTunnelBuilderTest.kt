@@ -10,6 +10,7 @@ import app.pwhs.blockads.data.entities.WireGuardInterface
 import app.pwhs.blockads.data.entities.WireGuardPeer
 import app.pwhs.blockads.service.vpn.TunnelResult
 import app.pwhs.blockads.service.vpn.VpnTunnelBuilder
+import app.pwhs.blockads.utils.WgConfigIssue
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -21,7 +22,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -175,11 +175,11 @@ class VpnTunnelBuilderTest {
     }
 
     @Test
-    fun `a malformed wireguard address is a retryable failure`() {
+    fun `a malformed wireguard address refuses to connect instead of failing in the builder`() {
         routingMode = AppPreferences.ROUTING_MODE_WIREGUARD
-        wgJson = wgConfig.copy(interfaceConfig = wgConfig.interfaceConfig.copy(address = listOf("bogus"))).toJson()
-        every { anyConstructed<VpnService.Builder>().addAddress(eq("bogus"), any()) } throws IllegalArgumentException("Bad address")
-        assertEquals(TunnelResult.Failure, establish())
+        wgJson = wgConfig.copy(interfaceConfig = wgConfig.interfaceConfig.copy(address = listOf("10.8.0.2/24", "bogus"))).toJson()
+        assertEquals(TunnelResult.InvalidWireGuardConfig(WgConfigIssue.MalformedAddress(listOf("bogus"))), establish())
+        assertTrue(addresses.isEmpty())
     }
 
     @Test
@@ -204,20 +204,19 @@ class VpnTunnelBuilderTest {
         assertEquals(TunnelResult.Failure, establish())
     }
 
-    @Ignore("an unparseable WireGuard config silently falls back to a direct tunnel instead of refusing")
     @Test
     fun `unparseable wireguard config refuses to connect`() {
         routingMode = AppPreferences.ROUTING_MODE_WIREGUARD
         wgJson = "{not json"
-        val result = establish()
-        assertTrue(result !is TunnelResult.Success)
+        assertEquals(TunnelResult.InvalidWireGuardConfig(WgConfigIssue.NoUsableProfile), establish())
+        assertTrue(sessions.isEmpty())
     }
 
-    @Ignore("WireGuard mode with no saved config silently builds a direct tunnel instead of refusing")
     @Test
     fun `missing wireguard config refuses to connect`() {
         routingMode = AppPreferences.ROUTING_MODE_WIREGUARD
         wgJson = null
-        assertTrue(establish() !is TunnelResult.Success)
+        assertEquals(TunnelResult.InvalidWireGuardConfig(WgConfigIssue.NoUsableProfile), establish())
+        assertTrue(sessions.isEmpty())
     }
 }

@@ -65,6 +65,8 @@
     <string name="wireguard_no_peer">(түйін жоқ)</string>
     <string name="wireguard_issue_no_allowed_ips">Ешбір пирде Allowed IPs жоқ, сондықтан ештеңе туннель арқылы өтпейді</string>
     <string name="wireguard_issue_malformed_allowed_ips">Жарамсыз Allowed IPs: %1$s</string>
+    <string name="wireguard_issue_no_usable_profile">Жарамды WireGuard профилі таңдалмаған</string>
+    <string name="wireguard_issue_malformed_address">Жарамсыз Address: %1$s</string>
     <string name="wireguard_issue_fix_first">Алдымен \'%1$s\' түзетіңіз: %2$s</string>
     <string name="wireguard_config_invalid_title">WireGuard профилін түзету қажет</string>
     <string name="wireguard_config_invalid_text">%1$s. BlockAds туннельсіз жұмыс істеудің орнына тоқтатылды.</string>

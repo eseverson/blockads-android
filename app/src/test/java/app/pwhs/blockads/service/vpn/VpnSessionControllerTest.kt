@@ -2,6 +2,7 @@ package app.pwhs.blockads.service.vpn
 
 import app.pwhs.blockads.R
 import app.pwhs.blockads.service.VpnState
+import app.pwhs.blockads.utils.WgConfigIssue
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -111,6 +112,33 @@ class VpnSessionControllerTest {
         assertTrue("revoked-notice" in f.events)
         assertTrue("stopForeground(remove=true)" in f.events)
         assertFalse("stopped-notice" in f.events)
+        f.finalizeStops()
+        assertEquals(VpnState.STOPPED, f.state)
+    }
+
+    @Test
+    fun `wireguard mode without a usable profile refuses without retrying and says why`() = session { f ->
+        val refused = TunnelResult.InvalidWireGuardConfig(WgConfigIssue.NoUsableProfile)
+        f.tunnelResults += refused
+        f.controller.start()
+        advanceUntilIdle()
+        assertEquals(1, f.establishCalls)
+        assertEquals(0L, currentTime)
+        assertTrue("startFailure($refused)" in f.events)
+        assertFalse("stopped-notice" in f.events)
+        assertFalse(f.events.any { it.startsWith("startTunnel") })
+        f.finalizeStops()
+        assertEquals(VpnState.STOPPED, f.state)
+    }
+
+    @Test
+    fun `an engine refusing the wireguard config stops the session and says why`() = session { f ->
+        f.startTunnelError = WireGuardConfigException(WgConfigIssue.NoUsableProfile)
+        f.controller.start()
+        advanceUntilIdle()
+        assertTrue("startFailure(${TunnelResult.InvalidWireGuardConfig(WgConfigIssue.NoUsableProfile)})" in f.events)
+        assertFalse("stopped-notice" in f.events)
+        assertEquals("", f.controller.connectingPhase)
         f.finalizeStops()
         assertEquals(VpnState.STOPPED, f.state)
     }

@@ -6,7 +6,9 @@ import android.app.NotificationManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.pwhs.blockads.R
+import app.pwhs.blockads.service.vpn.TunnelResult
 import app.pwhs.blockads.service.vpn.VpnNotificationManager
+import app.pwhs.blockads.utils.WgConfigIssue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -125,5 +127,16 @@ class VpnNotificationManagerTest {
 
         manager.cancelForegroundNotification()
         assertNull(shadowNm.getNotification(VpnNotificationManager.NOTIFICATION_ID))
+    }
+
+    @Test
+    fun `a wireguard start refusal posts an alert that says why`() {
+        manager.showStartFailure(TunnelResult.InvalidWireGuardConfig(WgConfigIssue.NoUsableProfile))
+        val n = shadowNm.getNotification(VpnNotificationManager.WG_CONFIG_ISSUE_NOTIFICATION_ID)
+        assertEquals(s(R.string.wireguard_config_invalid_title), n.title)
+        assertEquals(
+            s(R.string.wireguard_config_invalid_text, s(R.string.wireguard_issue_no_usable_profile)),
+            n.extras.getCharSequence(Notification.EXTRA_TEXT).toString(),
+        )
     }
 }

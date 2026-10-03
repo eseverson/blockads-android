@@ -69,6 +69,8 @@
     <string name="wireguard_no_peer">(无对等端)</string>
     <string name="wireguard_issue_no_allowed_ips">没有任何对等端设置 Allowed IPs，因此不会有流量通过隧道</string>
     <string name="wireguard_issue_malformed_allowed_ips">无效的 Allowed IPs：%1$s</string>
+    <string name="wireguard_issue_no_usable_profile">未选择可用的 WireGuard 配置文件</string>
+    <string name="wireguard_issue_malformed_address">无效的 Address：%1$s</string>
     <string name="wireguard_issue_fix_first">请先修复“%1$s”：%2$s</string>
     <string name="wireguard_config_invalid_title">WireGuard 配置文件需要修复</string>
     <string name="wireguard_config_invalid_text">%1$s。BlockAds 已停止，而不是在没有隧道的情况下运行。</string>

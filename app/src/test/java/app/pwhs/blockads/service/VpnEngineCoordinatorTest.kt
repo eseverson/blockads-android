@@ -11,6 +11,8 @@ import app.pwhs.blockads.data.entities.DnsProtocol
 import app.pwhs.blockads.data.repository.FilterListRepository
 import app.pwhs.blockads.service.vpn.StartupConfig
 import app.pwhs.blockads.service.vpn.VpnEngineCoordinator
+import app.pwhs.blockads.service.vpn.WireGuardConfigException
+import app.pwhs.blockads.utils.WgConfigIssue
 import io.mockk.coEvery
 import io.mockk.coVerifyOrder
 import io.mockk.every
@@ -169,12 +171,12 @@ class VpnEngineCoordinatorTest {
         verify { adapter.start(tun, "", true, any(), "/c", true, true, any(), any()) }
     }
 
-    @Ignore("WireGuard mode with no usable config starts the direct full-tunnel engine instead of failing closed")
     @Test
     fun `wireguard mode without a config does not start in direct mode`() = runTest {
         routingMode = AppPreferences.ROUTING_MODE_WIREGUARD
         savedWgJson = null
-        runCatching { coordinator.startTunnel(adapter, tun, "", httpsFilteringEnabled = false, certDir = "") { true } }
+        val result = runCatching { coordinator.startTunnel(adapter, tun, "", httpsFilteringEnabled = false, certDir = "") { true } }
+        assertEquals(WgConfigIssue.NoUsableProfile, (result.exceptionOrNull() as WireGuardConfigException).issue)
         verify(exactly = 0) { adapter.start(any(), "", any(), any(), any(), any(), any(), any()) }
     }
 
