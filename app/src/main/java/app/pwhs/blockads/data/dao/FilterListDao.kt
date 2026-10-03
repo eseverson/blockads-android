@@ -21,7 +21,7 @@ interface FilterListDao {
     @Delete
     suspend fun delete(filterList: FilterList)
 
-    @Query("SELECT * FROM filter_lists ORDER BY name ASC")
+    @Query("SELECT * FROM filter_lists ORDER BY name COLLATE NOCASE ASC")
     fun getAll(): Flow<List<FilterList>>
 
     @Query("SELECT * FROM filter_lists WHERE isEnabled = 1")
@@ -39,7 +39,7 @@ interface FilterListDao {
     @Query("SELECT * FROM filter_lists WHERE url = :url LIMIT 1")
     suspend fun getByUrl(url: String): FilterList?
 
-    @Query("SELECT * FROM filter_lists ORDER BY name ASC")
+    @Query("SELECT * FROM filter_lists ORDER BY name COLLATE NOCASE ASC")
     suspend fun getAllSync(): List<FilterList>
 
     @Query("SELECT url FROM filter_lists")
