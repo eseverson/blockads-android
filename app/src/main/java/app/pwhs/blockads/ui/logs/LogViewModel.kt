@@ -114,11 +114,13 @@ class LogViewModel(
         .flatMapLatest { (status, range) ->
             val since = if (range == TimeRange.ALL) 0L
             else clock() - range.millis
-            when (status) {
+            val rows = when (status) {
                 LogFilterStatus.ALL -> if (since > 0) dnsLogDao.getAllSince(since) else dnsLogDao.getAll()
                 LogFilterStatus.BLOCKED -> if (since > 0) dnsLogDao.getBlockedOnlySince(since) else dnsLogDao.getBlockedOnly()
                 LogFilterStatus.ALLOWED -> if (since > 0) dnsLogDao.getAllowedOnlySince(since) else dnsLogDao.getAllowedOnly()
             }
+            // Re-apply the cutoff on each emission so the window slides as new entries arrive.
+            if (since > 0) rows.map { list -> list.filter { it.timestamp >= clock() - range.millis } } else rows
         }
         .combine(_searchQuery) { logs, query ->
             if (query.isBlank()) logs
