@@ -210,10 +210,8 @@ func TestPlainTruncatedPassedThrough(t *testing.T) {
 }
 
 // An off-path answer (wrong source port or wrong transaction ID) must not be
-// accepted. queryPlain reads from an unconnected socket and never checks the
-// ID, so either spoof is taken as the answer.
+// accepted.
 func TestPlainRejectsSpoofedAnswers(t *testing.T) {
-	t.Skip("known bug: queryPlain accepts answers from any source address and with any DNS ID")
 	spoofer, err := net.ListenPacket("udp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -299,8 +297,9 @@ func TestResolveARecord(t *testing.T) {
 		t.Errorf("AAAA-only err = %v, want no A record", err)
 	}
 
-	garbage := rawUDPServer(t, func(pc net.PacketConn, from net.Addr, _ []byte) {
-		_, _ = pc.WriteTo([]byte{0xde, 0xad}, from)
+	// A reply with the query's ID and a truncated body.
+	garbage := rawUDPServer(t, func(pc net.PacketConn, from net.Addr, req []byte) {
+		_, _ = pc.WriteTo([]byte{req[0], req[1], 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0, 0xde, 0xad}, from)
 	})
 	if _, err := r.ResolveARecord("example.com", garbage); err == nil || !strings.Contains(err.Error(), "unpack") {
 		t.Errorf("garbage err = %v, want unpack error", err)

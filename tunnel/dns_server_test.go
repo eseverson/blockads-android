@@ -251,7 +251,9 @@ func TestServeDNSEdgeCases(t *testing.T) {
 	}
 }
 
-// startRawUpstream answers every datagram with payload.
+// startRawUpstream answers every datagram with payload behind a response
+// header for the query's ID that claims one question and one answer, so the
+// payload is what fails to parse.
 func startRawUpstream(t *testing.T, payload []byte) string {
 	t.Helper()
 	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
@@ -262,11 +264,15 @@ func startRawUpstream(t *testing.T, payload []byte) string {
 	go func() {
 		buf := make([]byte, 512)
 		for {
-			_, from, err := pc.ReadFrom(buf)
+			n, from, err := pc.ReadFrom(buf)
 			if err != nil {
 				return
 			}
-			_, _ = pc.WriteTo(payload, from)
+			if n < 2 {
+				continue
+			}
+			hdr := []byte{buf[0], buf[1], 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0}
+			_, _ = pc.WriteTo(append(hdr, payload...), from)
 		}
 	}()
 	return pc.LocalAddr().String()
