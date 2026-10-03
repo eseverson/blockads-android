@@ -58,10 +58,11 @@ func TestCheckDomainInTrieFile(t *testing.T) {
 
 // The "find blocking filter" UI passes whatever the user typed.
 func TestCheckDomainInTrieFileIgnoresCase(t *testing.T) {
-	t.Skip("known bug: CheckDomainInTrieFile does not lowercase its input")
 	trie, _ := compileTrie(t, "list", "ads.example.com")
-	if !CheckDomainInTrieFile(trie, "ADS.Example.com") {
-		t.Error("mixed-case lookup missed")
+	for _, d := range []string{"ADS.Example.com", "ads.example.com.", " ads.example.com "} {
+		if !CheckDomainInTrieFile(trie, d) {
+			t.Errorf("lookup of %q missed", d)
+		}
 	}
 }
 
