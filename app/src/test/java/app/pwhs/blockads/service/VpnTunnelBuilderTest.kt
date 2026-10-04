@@ -142,7 +142,11 @@ class VpnTunnelBuilderTest {
     @Test
     fun `an AAAA-only endpoint hostname resolves to a bracketed IPv6 endpoint`() {
         routingMode = AppPreferences.ROUTING_MODE_WIREGUARD
-        wgJson = wgConfig.copy(peers = listOf(wgConfig.peers.single().copy(endpoint = "vpn.example.com:51820"))).toJson()
+        // v4-only Address: the static InetAddress mock below breaks IPv6 literal parsing, which would refuse the config.
+        wgJson = wgConfig.copy(
+            interfaceConfig = wgConfig.interfaceConfig.copy(address = listOf("10.8.0.2/24")),
+            peers = listOf(wgConfig.peers.single().copy(endpoint = "vpn.example.com:51820")),
+        ).toJson()
         val v6 = InetAddress.getByAddress("vpn.example.com", InetAddress.getByName("fd00::1").address)
         mockkStatic(InetAddress::class)
         every { InetAddress.getAllByName("vpn.example.com") } returns arrayOf(v6)
