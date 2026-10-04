@@ -14,6 +14,7 @@ import app.pwhs.blockads.data.dao.FilterListDao
 import app.pwhs.blockads.data.entities.FilterList
 import app.pwhs.blockads.data.repository.FilterListRepository
 import app.pwhs.blockads.service.ServiceController
+import app.pwhs.blockads.utils.FilterPairInstaller
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsChannel
@@ -162,8 +163,9 @@ class FilterCompileWorker(
             }
 
             // Move compiled files to final location
-            File(remoteFilterDir, "$filterId.trie").let { tempTrie.copyTo(it, overwrite = true) }
-            File(remoteFilterDir, "$filterId.bloom").let { tempBloom.copyTo(it, overwrite = true) }
+            FilterPairInstaller.install(
+                tempTrie, tempBloom, File(remoteFilterDir, "$filterId.trie"), File(remoteFilterDir, "$filterId.bloom")
+            )
             if (hasCss) {
                 tempCss.copyTo(File(remoteFilterDir, "$filterId.css"), overwrite = true)
             }

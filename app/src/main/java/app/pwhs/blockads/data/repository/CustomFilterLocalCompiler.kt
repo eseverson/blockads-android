@@ -4,6 +4,7 @@ import android.content.Context
 import app.pwhs.blockads.data.dao.FilterListDao
 import app.pwhs.blockads.data.entities.FilterList
 import app.pwhs.blockads.data.remote.api.CustomFilterException
+import app.pwhs.blockads.utils.FilterPairInstaller
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsChannel
@@ -188,6 +189,9 @@ internal class CustomFilterLocalCompiler(
             val ruleCount = tunnel.Tunnel.compileFilterList(
                 source.absolutePath, staged.getValue("trie").absolutePath, staged.getValue("bloom").absolutePath
             ).toInt()
+            FilterPairInstaller.install(
+                staged.getValue("trie"), staged.getValue("bloom"), File(dir, "$id.trie"), File(dir, "$id.bloom")
+            )
             for ((ext, file) in staged) {
                 if (file.exists() && !file.renameTo(File(dir, "$id.$ext"))) throw IOException("Failed to replace $id.$ext")
             }

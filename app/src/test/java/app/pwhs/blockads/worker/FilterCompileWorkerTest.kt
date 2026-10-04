@@ -5,6 +5,7 @@ import app.pwhs.blockads.data.dao.FilterListDao
 import app.pwhs.blockads.data.entities.FilterList
 import app.pwhs.blockads.data.repository.FilterListRepository
 import app.pwhs.blockads.testutil.ShadowGoSeq
+import app.pwhs.blockads.utils.FilterPairInstaller
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -133,5 +134,19 @@ class FilterCompileWorkerTest {
         compiledRules = 0
         compile(id = 7)
         assertTrue(rows.isEmpty())
+    }
+
+    @Test
+    fun `a recompile interrupted before the bloom is in place is finished on the next load`() {
+        rows[7] = FilterList(id = 7, name = "Good", url = "https://lists.test/a.txt", ruleCount = 50)
+        compiledFile(7, "trie").apply { parentFile!!.mkdirs(); writeText("old trie") }
+        val blocker = File(compiledFile(7, "bloom"), "blocker").apply { parentFile!!.mkdirs(); writeText("x") }
+
+        compile(id = 7)
+        blocker.parentFile!!.deleteRecursively()
+        FilterPairInstaller.recover(compiledFile(7, "trie"), compiledFile(7, "bloom"))
+
+        assertEquals("trie", compiledFile(7, "trie").readText())
+        assertEquals("bloom", compiledFile(7, "bloom").readText())
     }
 }

@@ -117,6 +117,36 @@ class FilterDownloadManagerTest {
     }
 
     @Test
+    fun `a trie that fails to download keeps the cached pair`() = runTest {
+        val filesDir = tempFolder.newFolder()
+        val cache = File(filesDir, "remote_filters").apply { mkdirs() }
+        File(cache, "7.trie").writeText("old trie")
+        File(cache, "7.bloom").writeText("old bloom")
+
+        val result = manager(filesDir, zipBody = null) { path ->
+            if (path.endsWith(".bloom")) ByteReadChannel("new bloom") else null
+        }.downloadFilterList(filter, forceUpdate = true)
+
+        assertTrue(result.isFailure)
+        assertEquals("old trie", File(cache, "7.trie").readText())
+        assertEquals("old bloom", File(cache, "7.bloom").readText())
+    }
+
+    @Test
+    fun `an interrupted pair install is finished on the next load`() = runTest {
+        val filesDir = tempFolder.newFolder()
+        val cache = File(filesDir, "remote_filters").apply { mkdirs() }
+        File(cache, "7.trie").writeText("new trie")
+        File(cache, "7.bloom").writeText("old bloom")
+        File(cache, "7.bloom.pending").writeText("new bloom")
+
+        val paths = manager(filesDir, zipBody = null).downloadFilterList(filter).getOrThrow()
+
+        assertEquals("new bloom", File(paths.bloomPath!!).readText())
+        assertEquals(setOf("7.trie", "7.bloom"), cache.list()!!.toSet())
+    }
+
+    @Test
     fun `a download that fails while writing leaves no temp file behind`() = runTest {
         val filesDir = tempFolder.newFolder()
         mockkConstructor(FileOutputStream::class)

@@ -7,6 +7,7 @@ import app.pwhs.blockads.data.AppDatabase
 import app.pwhs.blockads.data.entities.FilterList
 import app.pwhs.blockads.data.remote.api.BuildResponse
 import app.pwhs.blockads.data.remote.api.CustomFilterApi
+import app.pwhs.blockads.utils.FilterPairInstaller
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -115,5 +116,21 @@ class CustomFilterManagerTest {
         assertEquals("old trie", File(dir, "5.trie").readText())
         assertEquals("old bloom", File(dir, "5.bloom").readText())
         assertEquals(listUrl, db.filterListDao().getById(5)!!.url)
+    }
+
+    @Test
+    fun `an update interrupted before the bloom is in place is finished on the next load`() = runTest {
+        val dir = File(context.filesDir, "remote_filters").apply { mkdirs() }
+        File(dir, "5.trie").writeText("old trie")
+        File(dir, "5.bloom/blocker").apply { parentFile!!.mkdirs(); writeText("x") }
+        val filter = FilterList(id = 5, name = "Mine", url = listUrl, trieUrl = "https://cdn.example/5.trie", bloomUrl = "https://cdn.example/5.bloom")
+        db.filterListDao().insert(filter)
+
+        manager().updateCustomFilter(filter)
+        File(dir, "5.bloom").deleteRecursively()
+        FilterPairInstaller.recover(File(dir, "5.trie"), File(dir, "5.bloom"))
+
+        assertEquals("data", File(dir, "5.trie").readText())
+        assertEquals("data", File(dir, "5.bloom").readText())
     }
 }

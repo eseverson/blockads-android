@@ -8,6 +8,7 @@ import app.pwhs.blockads.data.dao.FilterListDao
 import app.pwhs.blockads.data.entities.FilterList
 import app.pwhs.blockads.data.remote.api.CustomFilterApi
 import app.pwhs.blockads.data.remote.api.CustomFilterException
+import app.pwhs.blockads.utils.FilterPairInstaller
 import app.pwhs.blockads.utils.ZipUtils
 import app.pwhs.blockads.worker.FilterCompileWorker
 import io.ktor.client.HttpClient
@@ -356,8 +357,9 @@ class CustomFilterManager(
         // A build archive missing either binary would never load, or would pair with a stale one.
         if (trieFile == null || bloomFile == null) throw IOException("Build archive lacks a .trie or .bloom file")
 
-        trieFile.copyTo(File(remoteFilterDir, "$filterId.trie"), overwrite = true)
-        bloomFile.copyTo(File(remoteFilterDir, "$filterId.bloom"), overwrite = true)
+        FilterPairInstaller.install(
+            trieFile, bloomFile, File(remoteFilterDir, "$filterId.trie"), File(remoteFilterDir, "$filterId.bloom")
+        )
         cssFile?.copyTo(File(remoteFilterDir, "$filterId.css"), overwrite = true)
         scriptletsFile?.copyTo(File(remoteFilterDir, "$filterId.scriptlets"), overwrite = true)
         modulesFile?.copyTo(File(remoteFilterDir, "$filterId.modules.json"), overwrite = true)
