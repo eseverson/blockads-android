@@ -34,11 +34,11 @@ import app.pwhs.blockads.service.RootProxyService
 import app.pwhs.blockads.utils.CrashReportingManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -132,8 +132,8 @@ class SettingsViewModel(
     val excludeLan: StateFlow<Boolean> = appPrefs.excludeLan
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
-    private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 1)
-    val events: SharedFlow<UiEvent> = _events.asSharedFlow()
+    private val _events = Channel<UiEvent>(Channel.BUFFERED)
+    val events: Flow<UiEvent> = _events.receiveAsFlow()
 
     init {
         viewModelScope.launch {

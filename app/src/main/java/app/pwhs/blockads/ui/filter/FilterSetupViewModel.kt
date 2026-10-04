@@ -16,12 +16,12 @@ import app.pwhs.blockads.ui.event.UiEvent
 import app.pwhs.blockads.ui.event.toast
 import app.pwhs.blockads.BuildConfig
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -107,11 +107,11 @@ class FilterSetupViewModel(
     private val _addFilterProgress = MutableStateFlow<Int?>(null)
     val addFilterProgress: StateFlow<Int?> = _addFilterProgress.asStateFlow()
 
-    private val _filterAddedEvent = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val filterAddedEvent: SharedFlow<Unit> = _filterAddedEvent.asSharedFlow()
+    private val _filterAddedEvent = Channel<Unit>(Channel.BUFFERED)
+    val filterAddedEvent: Flow<Unit> = _filterAddedEvent.receiveAsFlow()
 
-    private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 1)
-    val events: SharedFlow<UiEvent> = _events.asSharedFlow()
+    private val _events = Channel<UiEvent>(Channel.BUFFERED)
+    val events: Flow<UiEvent> = _events.receiveAsFlow()
 
     private val _supportErrorInfo = MutableStateFlow<app.pwhs.blockads.ui.common.SupportErrorInfo?>(null)
     val supportErrorInfo: StateFlow<app.pwhs.blockads.ui.common.SupportErrorInfo?> = _supportErrorInfo.asStateFlow()
@@ -174,7 +174,7 @@ class FilterSetupViewModel(
                 // Enqueue WorkManager job — returns immediately, compiles in background
                 customFilterManager.enqueueLocalCompile(combinedUrl, name.trim(), category)
                 _events.toast(R.string.filter_compile_enqueued)
-                _filterAddedEvent.tryEmit(Unit)
+                _filterAddedEvent.trySend(Unit)
             } else {
                 _isAddingCustomFilter.value = true
                 _addFilterProgress.value = 10
@@ -190,7 +190,7 @@ class FilterSetupViewModel(
                 result.fold(
                     onSuccess = { _ ->
                         _events.toast(R.string.settings_add, listOf(": $name"))
-                        _filterAddedEvent.tryEmit(Unit)
+                        _filterAddedEvent.trySend(Unit)
 
                         // Reload all filters so the new custom filter is active
                         filterRepo.loadAllEnabledFilters()
@@ -252,7 +252,7 @@ class FilterSetupViewModel(
                     )
                     _events.toast(R.string.filter_updated, listOf(filter.ruleCount))
                 }
-                _filterAddedEvent.tryEmit(Unit)
+                _filterAddedEvent.trySend(Unit)
             } else {
                 _isAddingCustomFilter.value = true
                 _addFilterProgress.value = 10
@@ -269,7 +269,7 @@ class FilterSetupViewModel(
                 result.fold(
                     onSuccess = { updated ->
                         _events.toast(R.string.filter_updated, listOf(updated.ruleCount))
-                        _filterAddedEvent.tryEmit(Unit)
+                        _filterAddedEvent.trySend(Unit)
                         filterRepo.loadAllEnabledFilters()
                         ServiceController.requestRestart(application.applicationContext)
                     },

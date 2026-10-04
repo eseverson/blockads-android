@@ -4,9 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pwhs.blockads.data.datastore.AppPreferences
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -14,8 +14,8 @@ class SplashViewModel(
     val appPrefs: AppPreferences
 ) : ViewModel() {
 
-    private val _events = MutableSharedFlow<SplashEvent>(extraBufferCapacity = 1)
-    val events: SharedFlow<SplashEvent> = _events.asSharedFlow()
+    private val _events = Channel<SplashEvent>(Channel.BUFFERED)
+    val events: Flow<SplashEvent> = _events.receiveAsFlow()
 
     init {
         // Observe onboarding completion status
@@ -23,9 +23,9 @@ class SplashViewModel(
             val onboardingCompleted = appPrefs.onboardingCompleted.first()
             delay(500)
             if (onboardingCompleted) {
-                _events.emit(SplashEvent.Home)
+                _events.send(SplashEvent.Home)
             } else {
-                _events.emit(SplashEvent.Onboarding)
+                _events.send(SplashEvent.Onboarding)
             }
         }
     }

@@ -19,12 +19,12 @@ import app.pwhs.blockads.ui.logs.data.TimeRange
 import app.pwhs.blockads.utils.CustomRuleParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -60,8 +60,8 @@ class LogViewModel(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 1)
-    val events: SharedFlow<UiEvent> = _events.asSharedFlow()
+    private val _events = Channel<UiEvent>(Channel.BUFFERED)
+    val events: Flow<UiEvent> = _events.receiveAsFlow()
 
     private val _timeRange = MutableStateFlow(TimeRange.ALL)
     val timeRange: StateFlow<TimeRange> = _timeRange.asStateFlow()
@@ -260,7 +260,7 @@ class LogViewModel(
                     logs.value
                 }
                 if (currentLogs.isEmpty()) {
-                    _events.tryEmit(UiEvent.ToastRes(R.string.logs_empty))
+                    _events.trySend(UiEvent.ToastRes(R.string.logs_empty))
                     return@launch
                 }
 
@@ -282,10 +282,10 @@ class LogViewModel(
                 val authority = "${context.packageName}.fileprovider"
                 val uri = getUriForFile(context, authority, file)
 
-                _events.tryEmit(UiEvent.ShareFile(uri, "text/csv"))
+                _events.trySend(UiEvent.ShareFile(uri, "text/csv"))
             } catch (e: Exception) {
                 e.printStackTrace()
-                _events.tryEmit(UiEvent.ToastText("Failed to export logs: ${e.message}"))
+                _events.trySend(UiEvent.ToastText("Failed to export logs: ${e.message}"))
             }
         }
     }

@@ -225,8 +225,9 @@ class LogViewModelTest {
 
     @Test
     fun `blocking an already blocked domain does not claim it was added`() = runTest {
-        vm.addToCustomBlockRules("ads.example")
         vm.events.test {
+            vm.addToCustomBlockRules("ads.example")
+            assertEquals(UiEvent.ToastRes(R.string.rule_added), awaitItem())
             vm.addToCustomBlockRules("ads.example")
             assertNotEquals(UiEvent.ToastRes(R.string.rule_added), awaitItem())
         }

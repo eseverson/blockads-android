@@ -7,11 +7,11 @@ import androidx.lifecycle.viewModelScope
 import app.pwhs.blockads.R
 import app.pwhs.blockads.data.datastore.AppPreferences
 import app.pwhs.blockads.data.geoip.GeoIpManager
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -27,8 +27,8 @@ class GeoIpViewModel(
     private val _uiState = MutableStateFlow(GeoIpUiState())
     val uiState: StateFlow<GeoIpUiState> = _uiState.asStateFlow()
 
-    private val _effect = MutableSharedFlow<GeoIpUiEffect>()
-    val effect: SharedFlow<GeoIpUiEffect> = _effect.asSharedFlow()
+    private val _effect = Channel<GeoIpUiEffect>(Channel.BUFFERED)
+    val effect: Flow<GeoIpUiEffect> = _effect.receiveAsFlow()
 
     init {
         viewModelScope.launch {
@@ -85,11 +85,11 @@ class GeoIpViewModel(
             if (result.isSuccess) {
                 refreshInfo()
                 val context = getApplication<Application>()
-                _effect.emit(GeoIpUiEffect.ShowSnackbar(context.getString(R.string.geoip_update_success)))
+                _effect.send(GeoIpUiEffect.ShowSnackbar(context.getString(R.string.geoip_update_success)))
             } else {
                 val err = result.exceptionOrNull()?.localizedMessage
                     ?: getApplication<Application>().getString(R.string.geoip_import_invalid)
-                _effect.emit(GeoIpUiEffect.ShowError(err))
+                _effect.send(GeoIpUiEffect.ShowError(err))
             }
         }
     }
@@ -102,7 +102,7 @@ class GeoIpViewModel(
                 val stream = context.contentResolver.openInputStream(uri)
                 if (stream == null) {
                     _uiState.update { it.copy(isImporting = false) }
-                    _effect.emit(GeoIpUiEffect.ShowError(context.getString(R.string.geoip_import_invalid)))
+                    _effect.send(GeoIpUiEffect.ShowError(context.getString(R.string.geoip_import_invalid)))
                     return@launch
                 }
 
@@ -112,7 +112,7 @@ class GeoIpViewModel(
                 if (result.isSuccess) {
                     val count = result.getOrNull() ?: 0
                     refreshInfo()
-                    _effect.emit(
+                    _effect.send(
                         GeoIpUiEffect.ShowSnackbar(
                             context.getString(R.string.geoip_import_success, count.toString())
                         )
@@ -120,12 +120,12 @@ class GeoIpViewModel(
                 } else {
                     val err = result.exceptionOrNull()?.localizedMessage
                         ?: context.getString(R.string.geoip_import_invalid)
-                    _effect.emit(GeoIpUiEffect.ShowError(err))
+                    _effect.send(GeoIpUiEffect.ShowError(err))
                 }
             } catch (e: Exception) {
                 Timber.e(e, "Error importing GeoIP from URI")
                 _uiState.update { it.copy(isImporting = false) }
-                _effect.emit(GeoIpUiEffect.ShowError(e.localizedMessage ?: "Import failed"))
+                _effect.send(GeoIpUiEffect.ShowError(e.localizedMessage ?: "Import failed"))
             }
         }
     }
