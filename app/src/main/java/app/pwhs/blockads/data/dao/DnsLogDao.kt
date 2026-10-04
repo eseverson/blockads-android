@@ -101,12 +101,13 @@ interface DnsLogDao {
                COUNT(*) AS total,
                SUM(CASE WHEN isBlocked = 1 THEN 1 ELSE 0 END) AS blocked
         FROM dns_logs
-        WHERE timestamp > :since
+        WHERE timestamp > COALESCE(:since, strftime('%s', 'now') * 1000 - 86400000)
         GROUP BY hour
         ORDER BY hour ASC
     """
     )
-    fun getHourlyStats(since: Long = System.currentTimeMillis() - 86400000): Flow<List<HourlyStat>>
+    // A null since takes the window from SQLite's 'now' on every re-query; a Kotlin default is fixed per Flow.
+    fun getHourlyStats(since: Long? = null): Flow<List<HourlyStat>>
 
     @Query(
         """
@@ -115,14 +116,12 @@ interface DnsLogDao {
                COUNT(*) AS total,
                SUM(CASE WHEN isBlocked = 1 THEN 1 ELSE 0 END) AS blocked
         FROM dns_logs
-        WHERE timestamp > :since
+        WHERE timestamp > COALESCE(:since, strftime('%s', 'now') * 1000 - 7 * 86400000)
         GROUP BY day
         ORDER BY day ASC
     """
     )
-    fun getDailyStats(
-        since: Long = System.currentTimeMillis() - 7 * 86_400_000L // 7 days in ms
-    ): Flow<List<DailyStat>>
+    fun getDailyStats(since: Long? = null): Flow<List<DailyStat>>
 
     @Query(
         """
@@ -153,14 +152,12 @@ interface DnsLogDao {
                COUNT(*) AS total,
                SUM(CASE WHEN isBlocked = 1 THEN 1 ELSE 0 END) AS blocked
         FROM dns_logs
-        WHERE timestamp > :since
+        WHERE timestamp > COALESCE(:since, strftime('%s', 'now') * 1000 - 28 * 86400000)
         GROUP BY week
         ORDER BY week ASC
     """
     )
-    fun getWeeklyStats(
-        since: Long = System.currentTimeMillis() - 28 * 86_400_000L
-    ): Flow<List<WeeklyStat>>
+    fun getWeeklyStats(since: Long? = null): Flow<List<WeeklyStat>>
 
     @Query(
         """
@@ -168,14 +165,12 @@ interface DnsLogDao {
                COUNT(*) AS total,
                SUM(CASE WHEN isBlocked = 1 THEN 1 ELSE 0 END) AS blocked
         FROM dns_logs
-        WHERE timestamp > :since
+        WHERE timestamp > COALESCE(:since, strftime('%s', 'now') * 1000 - 365 * 86400000)
         GROUP BY month
         ORDER BY month ASC
     """
     )
-    fun getMonthlyStats(
-        since: Long = System.currentTimeMillis() - 365 * 86_400_000L
-    ): Flow<List<MonthlyStat>>
+    fun getMonthlyStats(since: Long? = null): Flow<List<MonthlyStat>>
 
     @Query(
         """

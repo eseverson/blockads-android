@@ -65,6 +65,25 @@ class DnsLogDaoTest {
         assertEquals(listOf(hour - 3_600_000, hour), dao.getHourlyStatsForWidget(since = 0).map { it.hour })
     }
 
+    // The ViewModels build these flows once and re-collect them for as long as they live.
+    @Test
+    fun `default stats windows slide with the clock`() = runTest {
+        val hourly = dao.getHourlyStats()
+        val daily = dao.getDailyStats()
+        val weekly = dao.getWeeklyStats()
+        val monthly = dao.getMonthlyStats()
+        val now = System.currentTimeMillis()
+        for (days in listOf(1L, 7L, 28L, 365L)) log("", at = now - days * 86_400_000 + 500)
+        log("", at = now)
+
+        Thread.sleep(2_500)
+
+        assertEquals(1, hourly.first().sumOf { it.total })
+        assertEquals(2, daily.first().sumOf { it.total })
+        assertEquals(3, weekly.first().sumOf { it.total })
+        assertEquals(4, monthly.first().sumOf { it.total })
+    }
+
     @Test
     fun `reason match is exact within the comma list`() = runTest {
         log("11")
