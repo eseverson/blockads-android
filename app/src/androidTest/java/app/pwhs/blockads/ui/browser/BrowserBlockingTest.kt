@@ -44,15 +44,13 @@ class BrowserBlockingTest {
         assertEquals("ok:ok", fetchBody("/content.json"))
     }
 
-    @Ignore("known bug: a blocked request gets 200 headers and then a failing body (net::ERR_FAILED), not ERR_BLOCKED_BY_CLIENT as createBlockedResponse documents")
     @Test
-    fun blockedFetchFailsWithBlockedByClient() {
+    fun blockedFetchFailsBeforeResponseHeaders() {
         browser.launch("/")
 
         assertEquals("err:TypeError", fetchStatus("/pagead/ad.gif"))
 
         waitUntil("an error for the blocked request") { browser.subresourceErrors.any { it.first == "/pagead/ad.gif" } }
-        assertEquals("net::ERR_BLOCKED_BY_CLIENT", browser.subresourceErrors.first { it.first == "/pagead/ad.gif" }.second)
     }
 
     @Test
