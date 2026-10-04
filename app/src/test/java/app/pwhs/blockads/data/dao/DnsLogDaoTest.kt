@@ -51,6 +51,20 @@ class DnsLogDaoTest {
         assertEquals(listOf(localMidnight(daysAgo = 3), midnight), days)
     }
 
+    // Only discriminating in a zone whose offset is not a whole hour (e.g. TZ=Asia/Kolkata).
+    @Test
+    fun `hourly stats bucket by local hour`() = runTest {
+        val hour = Calendar.getInstance().apply {
+            add(Calendar.HOUR_OF_DAY, -3)
+            set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        log("", at = hour - 10 * 60_000)
+        log("", at = hour + 10 * 60_000)
+
+        assertEquals(listOf(hour - 3_600_000, hour), dao.getHourlyStats(since = 0).first().map { it.hour })
+        assertEquals(listOf(hour - 3_600_000, hour), dao.getHourlyStatsForWidget(since = 0).map { it.hour })
+    }
+
     @Test
     fun `reason match is exact within the comma list`() = runTest {
         log("11")

@@ -61,7 +61,8 @@ interface DnsLogDao {
 
     @Query(
         """
-        SELECT (timestamp / 3600000) * 3600000 AS hour,
+        SELECT CAST(strftime('%s', strftime('%Y-%m-%d %H:00', timestamp / 1000, 'unixepoch', 'localtime'), 'utc')
+                   AS INTEGER) * 1000 AS hour,
                COUNT(*) AS total,
                SUM(CASE WHEN isBlocked = 1 THEN 1 ELSE 0 END) AS blocked
         FROM dns_logs
@@ -95,7 +96,8 @@ interface DnsLogDao {
 
     @Query(
         """
-        SELECT (timestamp / 3600000) * 3600000 AS hour,
+        SELECT CAST(strftime('%s', strftime('%Y-%m-%d %H:00', timestamp / 1000, 'unixepoch', 'localtime'), 'utc')
+                   AS INTEGER) * 1000 AS hour,
                COUNT(*) AS total,
                SUM(CASE WHEN isBlocked = 1 THEN 1 ELSE 0 END) AS blocked
         FROM dns_logs
