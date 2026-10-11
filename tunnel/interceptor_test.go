@@ -53,9 +53,6 @@ func TestIsDNSPacket(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if c.name == "ipv4 ihl below 5" {
-				t.Skip("known bug: IPv4 IHL and IP/UDP length fields are not validated")
-			}
 			if got := isDNSPacket(c.pkt, len(c.pkt)); got != c.want {
 				t.Errorf("isDNSPacket = %v, want %v", got, c.want)
 			}
@@ -69,7 +66,7 @@ func FuzzIsDNSPacket(f *testing.F) {
 	f.Add(append([]byte{0x4F}, make([]byte, 27)...))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		if isDNSPacket(data, len(data)) && data[0]>>4 == 4 && int(data[0]&0x0F) < 5 {
-			t.Skip("known bug: isDNSPacket accepts an IPv4 header shorter than 20 bytes")
+			t.Fatalf("accepted IPv4 packet with ihl=%d", data[0]&0x0F)
 		}
 	})
 }

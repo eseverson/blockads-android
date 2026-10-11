@@ -33,7 +33,6 @@ func shortIHLPacket(q []byte) []byte {
 }
 
 func TestParseTUNPacketRejectsMalformedHeaders(t *testing.T) {
-	t.Skip("known bug: IPv4 IHL and IP/UDP length fields are not validated")
 	q := mustQuery(t)
 	v4 := func() []byte { return BuildIPv4UDPPacket(net.IPv4(10, 0, 0, 2), net.IPv4(10, 0, 0, 1), 40000, 53, q) }
 	v6 := func() []byte { return BuildIPv6UDPPacket(net.ParseIP("fd00::2"), net.ParseIP("fd00::1"), 40000, 53, q) }
@@ -82,7 +81,6 @@ func TestParseTUNPacketRejectsMalformedHeaders(t *testing.T) {
 }
 
 func TestParseTUNPacketIgnoresTrailingBytes(t *testing.T) {
-	t.Skip("known bug: IPv4 IHL and IP/UDP length fields are not validated")
 	q := mustQuery(t)
 	for _, pkt := range [][]byte{
 		BuildIPv4UDPPacket(net.IPv4(10, 0, 0, 2), net.IPv4(10, 0, 0, 1), 40000, 53, q),

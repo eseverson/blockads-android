@@ -2,6 +2,7 @@ package tunnel
 
 import (
 	"net"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -92,6 +93,41 @@ func TestDNSPathParity(t *testing.T) {
 		{"firewall", "clean.example", blockedApp},
 		{"safesearch", "www.google.com", cachedSafeSearch},
 	})
+}
+
+// A list whose trie fails to load must not shift later tries onto its bloom.
+func TestTrieLoadFailureKeepsBloomsAligned(t *testing.T) {
+	brokenTrie, brokenBloom := compileTrie(t, "broken", "other.example")
+	if err := os.WriteFile(brokenTrie, []byte("not a trie"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	adTrie, adBloom := compileTrie(t, "ads", "ads.example.com")
+	sc := orderScenario{"trie after a broken list", "ads.example.com", func(e *Engine) {
+		e.SetTries(brokenTrie+","+adTrie, "", brokenBloom+","+adBloom, "")
+	}}
+	up := startUpstream(t, defaultUpstream)
+	for path, run := range map[string]func(*testing.T, orderScenario, string) decision{"tun": runTUN, "standalone": runStandalone} {
+		if d := run(t, sc, up.addr); !d.blocked || d.blockedBy != "ads" {
+			t.Errorf("%s: %+v, want blocked by ads", path, d)
+		}
+	}
+}
+
+// A list whose bloom fails to load is checked by its trie alone.
+func TestBloomLoadFailureFallsBackToTrie(t *testing.T) {
+	adTrie, adBloom := compileTrie(t, "ads", "ads.example.com")
+	if err := os.WriteFile(adBloom, []byte("not a bloom"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sc := orderScenario{"trie with a broken bloom", "ads.example.com", func(e *Engine) {
+		e.SetTries(adTrie, "", adBloom, "")
+	}}
+	up := startUpstream(t, defaultUpstream)
+	for path, run := range map[string]func(*testing.T, orderScenario, string) decision{"tun": runTUN, "standalone": runStandalone} {
+		if d := run(t, sc, up.addr); !d.blocked || d.blockedBy != "ads" {
+			t.Errorf("%s: %+v, want blocked by ads", path, d)
+		}
+	}
 }
 
 // The two paths apply the checks in different orders, and only the

@@ -28,15 +28,17 @@ type filterSet struct {
 func loadFilterSet(adTriePathsCsv, secTriePathsCsv, adBloomPathsCsv, secBloomPathsCsv string) *filterSet {
 	fs := &filterSet{}
 	fs.refs.Store(1)
-	fs.adTries, fs.adTrieIDs = loadTries(adTriePathsCsv, "Ad")
-	fs.secTries, fs.secTrieIDs = loadTries(secTriePathsCsv, "Security")
-	fs.adBlooms = loadBlooms(adBloomPathsCsv, "Ad")
-	fs.secBlooms = loadBlooms(secBloomPathsCsv, "Security")
+	fs.adTries, fs.adTrieIDs, fs.adBlooms = loadFilterLists(adTriePathsCsv, adBloomPathsCsv, "Ad")
+	fs.secTries, fs.secTrieIDs, fs.secBlooms = loadFilterLists(secTriePathsCsv, secBloomPathsCsv, "Security")
 	return fs
 }
 
-func loadTries(pathsCsv, kind string) (tries []*MmapTrie, ids []string) {
-	for _, path := range strings.Split(pathsCsv, ",") {
+// loadFilterLists maps each trie with the bloom at the same CSV position, so
+// blooms[i] always belongs to tries[i]. A list whose trie fails is dropped
+// with its bloom; a bloom that fails is left nil and the trie is used alone.
+func loadFilterLists(triePathsCsv, bloomPathsCsv, kind string) (tries []*MmapTrie, ids []string, blooms []*BloomFilter) {
+	bloomPaths := strings.Split(bloomPathsCsv, ",")
+	for i, path := range strings.Split(triePathsCsv, ",") {
 		path = strings.TrimSpace(path)
 		if path == "" {
 			continue
@@ -46,28 +48,22 @@ func loadTries(pathsCsv, kind string) (tries []*MmapTrie, ids []string) {
 			logf("Failed to load %s Trie from %s: %v", kind, path, err)
 			continue
 		}
+		logf("Loaded %s Trie from Go native Mmap: %s", kind, path)
+		var bf *BloomFilter // nil when missing or broken: the trie is checked alone
+		if i < len(bloomPaths) {
+			if bloomPath := strings.TrimSpace(bloomPaths[i]); bloomPath != "" {
+				if bf, err = LoadBloomFilter(bloomPath); err != nil {
+					logf("Failed to load %s Bloom Filter from %s: %v", kind, bloomPath, err)
+				} else {
+					logf("Loaded %s Bloom Filter for fast pre-filtering: %s", kind, bloomPath)
+				}
+			}
+		}
 		tries = append(tries, t)
 		ids = append(ids, strings.TrimSuffix(filepath.Base(path), ".trie"))
-		logf("Loaded %s Trie from Go native Mmap: %s", kind, path)
-	}
-	return tries, ids
-}
-
-func loadBlooms(pathsCsv, kind string) (blooms []*BloomFilter) {
-	for _, path := range strings.Split(pathsCsv, ",") {
-		path = strings.TrimSpace(path)
-		if path == "" {
-			continue
-		}
-		bf, err := LoadBloomFilter(path)
-		if err != nil {
-			logf("Failed to load %s Bloom Filter from %s: %v", kind, path, err)
-			continue
-		}
 		blooms = append(blooms, bf)
-		logf("Loaded %s Bloom Filter for fast pre-filtering: %s", kind, path)
 	}
-	return blooms
+	return tries, ids, blooms
 }
 
 // acquireFilters pins the current filter set, or returns nil if none is
@@ -106,10 +102,14 @@ func (fs *filterSet) close() {
 		t.Close()
 	}
 	for _, bf := range fs.adBlooms {
-		bf.Close()
+		if bf != nil {
+			bf.Close()
+		}
 	}
 	for _, bf := range fs.secBlooms {
-		bf.Close()
+		if bf != nil {
+			bf.Close()
+		}
 	}
 }
 
@@ -122,7 +122,7 @@ func (fs *filterSet) match(domain string, firstOnly bool) []string {
 	var ids []string
 	check := func(tries []*MmapTrie, blooms []*BloomFilter, trieIDs []string, fallbackID string) bool {
 		for i, t := range tries {
-			if i < len(blooms) && !blooms[i].MightContainDomainOrParent(domain) {
+			if i < len(blooms) && blooms[i] != nil && !blooms[i].MightContainDomainOrParent(domain) {
 				continue
 			}
 			if !t.ContainsOrParent(domain) {
