@@ -183,6 +183,15 @@ class VpnTunnelBuilderTest {
     }
 
     @Test
+    fun `an endpoint hostname that does not resolve is a retryable failure`() {
+        routingMode = AppPreferences.ROUTING_MODE_WIREGUARD
+        // .invalid never resolves (RFC 6761); wireguard-go rejects a hostname endpoint and the whole device with it.
+        wgJson = wgConfig.copy(peers = listOf(wgConfig.peers.single().copy(endpoint = "vpn.example.invalid:51820"))).toJson()
+        assertEquals(TunnelResult.Failure, establish())
+        assertTrue(sessions.isEmpty())
+    }
+
+    @Test
     @Config(sdk = [Build.VERSION_CODES.S])
     fun `wireguard excludeLan has no excludeRoute before API 33`() {
         routingMode = AppPreferences.ROUTING_MODE_WIREGUARD

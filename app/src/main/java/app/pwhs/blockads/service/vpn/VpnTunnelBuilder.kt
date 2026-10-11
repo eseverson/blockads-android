@@ -82,7 +82,8 @@ class VpnTunnelBuilder(
                     json?.let {
                         try {
                             val parsed = WireGuardConfig.fromJson(it)
-                            resolveWireGuardEndpoints(parsed)
+                            // Retryable: wireguard-go rejects a hostname endpoint, and the whole device with it.
+                            resolveWireGuardEndpoints(parsed) ?: return TunnelResult.Failure
                         } catch (e: Exception) {
                             Timber.e(e, "Failed to parse WireGuard config, falling back to direct")
                             null
@@ -278,7 +279,8 @@ class VpnTunnelBuilder(
         }
     }
 
-    private fun resolveWireGuardEndpoints(config: WireGuardConfig): WireGuardConfig {
+    /** Null when a hostname endpoint does not resolve. */
+    private fun resolveWireGuardEndpoints(config: WireGuardConfig): WireGuardConfig? {
         val resolvedPeers = config.peers.map { peer ->
             val endpoint = peer.endpoint ?: return@map peer
             val parts = endpoint.split(":")
@@ -303,12 +305,12 @@ class VpnTunnelBuilder(
                     Timber.d("WireGuard: resolved endpoint $endpoint -> $resolvedEndpoint")
                     peer.copy(endpoint = resolvedEndpoint)
                 } else {
-                    Timber.w("WireGuard: no IPs for $host, using hostname as-is")
-                    peer
+                    Timber.w("WireGuard: no IPs for $host")
+                    return null
                 }
             } catch (e: Exception) {
-                Timber.w(e, "WireGuard: DNS resolution failed for $host, using as-is")
-                peer
+                Timber.w(e, "WireGuard: DNS resolution failed for $host")
+                return null
             }
         }
 
