@@ -362,12 +362,13 @@ func TestLookupIP(t *testing.T) {
 	}
 }
 
-// When the configured upstream fails, lookupIP retries against
-// hard-coded public resolvers over plaintext UDP, regardless of the
-// protocol the user picked.
+// When the configured upstream fails, lookupIP must not retry against
+// hard-coded public resolvers over plaintext UDP. example.com resolves
+// publicly, so with network access the leak would answer; offline this
+// cannot tell either way.
 func TestLookupIPNoPublicPlaintextFallback(t *testing.T) {
 	e, _ := newServeEngine(t, deadUpstream)
-	if _, err := e.lookupIP("clean.example"); err == nil {
+	if _, err := e.lookupIP("example.com"); err == nil {
 		t.Error("lookupIP answered via a public plaintext resolver")
 	}
 }

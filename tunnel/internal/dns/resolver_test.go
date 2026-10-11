@@ -186,6 +186,18 @@ func TestResolveNoPlaintextFallbackWhenEncrypted(t *testing.T) {
 	}
 }
 
+// With the fallback cleared, an encrypted failure must not reach the built-in
+// plaintext default (94.140.14.14). example.com resolves publicly, so with
+// network access the leak would answer.
+func TestResolveClearedFallbackStaysEncrypted(t *testing.T) {
+	r := NewResolver(nil)
+	defer r.Shutdown()
+	r.Configure(ProtocolDoH, "9.9.9.9", "", "https://"+closedTCPAddr(t)+"/dns-query")
+	if _, err := r.Resolve(query(t, "example.com", miekgdns.TypeA)); err == nil {
+		t.Error("DoH failure with no fallback was answered over plaintext")
+	}
+}
+
 // Truncated UDP answers are passed through as-is; the resolver does not
 // retry over TCP. Pinned as current behavior.
 func TestPlainTruncatedPassedThrough(t *testing.T) {
