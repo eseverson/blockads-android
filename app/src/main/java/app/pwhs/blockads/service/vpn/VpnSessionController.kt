@@ -206,10 +206,11 @@ class VpnSessionController(
                 engine.configure(config)
                 engine.startFilterUpdateWatcher(this)
 
+                // startTunnel holds until the engine stops, so anything that runs during the session starts first.
+                if (resolvedWgConfigJson.isNotEmpty()) endpointWatch.start(resolvedWgConfigJson)
                 vpnInterface?.let { pfd ->
                     engine.startTunnel(pfd, resolvedWgConfigJson, httpsFilteringEnabled)
                 }
-                if (resolvedWgConfigJson.isNotEmpty()) endpointWatch.start(resolvedWgConfigJson)
 
             } catch (e: CancellationException) {
                 Timber.d("VPN startup cancelled")

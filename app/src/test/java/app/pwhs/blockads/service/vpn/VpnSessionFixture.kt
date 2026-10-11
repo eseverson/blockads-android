@@ -38,6 +38,9 @@ class VpnSessionFixture(test: TestScope) {
     val networkAvailableFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     var elapsed = 1_000_000L
     val endpointWatch = mutableListOf<String>()
+    /** Makes startTunnel hold until engine stop, as the Go engine does for the whole session. */
+    var engineBlocks = false
+    private var engineExit: CompletableDeferred<Unit>? = null
     private val finalizers = mutableListOf<() -> Unit>()
 
     val config = StartupConfig(
@@ -78,8 +81,12 @@ class VpnSessionFixture(test: TestScope) {
         override fun startFilterUpdateWatcher(scope: CoroutineScope) { events += "watcher" }
         override suspend fun startTunnel(vpnInterface: ParcelFileDescriptor, resolvedWgConfigJson: String, httpsFilteringEnabled: Boolean) {
             events += "startTunnel(${tunnels.indexOf(vpnInterface)},$resolvedWgConfigJson)"
+            if (engineBlocks) CompletableDeferred<Unit>().also { engineExit = it }.await()
         }
-        override fun stop() { events += "engineStop" }
+        override fun stop() {
+            events += "engineStop"
+            engineExit?.complete(Unit)
+        }
     }
 
     private val network = object : VpnNetworkWatch {
