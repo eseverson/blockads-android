@@ -16,6 +16,7 @@
     <string name="blocklist_domain_added">הדומיין נחסם: %s</string>
     <string name="blocklist_domain_removed">הדומיין הוסר מהרשימה החסומה</string>
     <string name="blocklist_domain_already_exists">הדומיין כבר נמצא ברשימה החסומה</string>
+    <string name="domain_rule_invalid">דומיין לא חוקי: %s</string>
     <string name="domain_rules_title">כללי דומיין</string>
     <string name="domain_rules_tab_whitelist">רשימה מורשית</string>
     <string name="domain_rules_tab_blocklist">רשימה חסומה</string>

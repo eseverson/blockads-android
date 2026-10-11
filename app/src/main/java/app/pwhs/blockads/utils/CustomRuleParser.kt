@@ -98,7 +98,7 @@ object CustomRuleParser {
      * Checks if the string looks like a valid domain name.
      * Supports wildcard `*` as a standalone label (e.g., *.example.com).
      */
-    private fun isValidDomain(domain: String): Boolean {
+    fun isValidDomain(domain: String): Boolean {
         if (domain.isEmpty()) return false
         if (domain.startsWith(".") || domain.endsWith(".")) return false
         if (domain.contains("..")) return false

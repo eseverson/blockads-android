@@ -62,6 +62,7 @@
     <string name="blocklist_domain_added">Dominio bloccato: %s</string>
     <string name="blocklist_domain_removed">Dominio rimosso dalla lista di blocco</string>
     <string name="blocklist_domain_already_exists">Il dominio è già bloccato</string>
+    <string name="domain_rule_invalid">Dominio non valido: %s</string>
     <string name="import_from_file">Importa da file</string>
     <string name="https_filtering_title">Filtraggio HTTPS</string>
     <string name="https_filtering_toggle_label">Filtro cosmetico HTTPS</string>

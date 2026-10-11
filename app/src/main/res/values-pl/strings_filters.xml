@@ -16,6 +16,7 @@
     <string name="blocklist_domain_added">Domena zablokowana: %s</string>
     <string name="blocklist_domain_removed">Domena usunięta z listy blokowanych</string>
     <string name="blocklist_domain_already_exists">Domena jest już na liście zablokowanych</string>
+    <string name="domain_rule_invalid">Nieprawidłowa domena: %s</string>
     <string name="domain_rules_title">Reguły domen</string>
     <string name="domain_rules_tab_whitelist">Biała lista</string>
     <string name="domain_rules_tab_blocklist">Lista blokowanych</string>

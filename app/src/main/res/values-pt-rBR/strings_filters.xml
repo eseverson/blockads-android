@@ -16,6 +16,7 @@
     <string name="blocklist_domain_added">Domínio bloqueado: %s</string>
     <string name="blocklist_domain_removed">Domínio removido da lista de bloqueio</string>
     <string name="blocklist_domain_already_exists">O domínio já está bloqueado</string>
+    <string name="domain_rule_invalid">Domínio inválido: %s</string>
     <string name="domain_rules_title">Regras de domínio</string>
     <string name="domain_rules_tab_whitelist">Permitidos</string>
     <string name="domain_rules_tab_blocklist">Bloqueados</string>

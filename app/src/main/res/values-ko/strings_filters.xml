@@ -62,6 +62,7 @@
     <string name="blocklist_domain_added">도메인 차단됨: %s</string>
     <string name="blocklist_domain_removed">차단 목록에서 도메인 제거됨</string>
     <string name="blocklist_domain_already_exists">도메인이 이미 차단되어 있습니다</string>
+    <string name="domain_rule_invalid">유효한 도메인이 아닙니다: %s</string>
     <string name="import_from_file">파일에서 가져오기</string>
     <string name="https_filtering_title">HTTPS 필터링</string>
     <string name="https_filtering_toggle_label">HTTPS 코스메틱 필터</string>

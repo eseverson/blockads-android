@@ -16,6 +16,7 @@
     <string name="blocklist_domain_added">Domain blocklisted: %s</string>
     <string name="blocklist_domain_removed">Domain removed from blocklist</string>
     <string name="blocklist_domain_already_exists">Domain is already blocklisted</string>
+    <string name="domain_rule_invalid">Not a valid domain: %s</string>
     <string name="domain_rules_title">Domain Rules</string>
     <string name="domain_rules_tab_whitelist">Whitelist</string>
     <string name="domain_rules_tab_blocklist">Blocklist</string>

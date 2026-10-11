@@ -62,6 +62,7 @@
     <string name="blocklist_domain_added">ドメインをブロックしました: %s</string>
     <string name="blocklist_domain_removed">ブロックリストから削除しました</string>
     <string name="blocklist_domain_already_exists">ドメインはすでにブロックされています</string>
+    <string name="domain_rule_invalid">有効なドメインではありません: %s</string>
     <string name="import_from_file">ファイルからインポート</string>
     <string name="https_filtering_title">HTTPS フィルタリング</string>
     <string name="https_filtering_toggle_label">HTTPS コスメティックフィルター</string>

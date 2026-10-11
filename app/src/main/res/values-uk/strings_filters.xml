@@ -16,6 +16,7 @@
     <string name="blocklist_domain_added">Домен заблоковано: %s</string>
     <string name="blocklist_domain_removed">Домен видалено зі списку блокування</string>
     <string name="blocklist_domain_already_exists">Домен вже заблоковано</string>
+    <string name="domain_rule_invalid">Недійсний домен: %s</string>
     <string name="domain_rules_title">Правила для доменів</string>
     <string name="domain_rules_tab_whitelist">Білий список</string>
     <string name="domain_rules_tab_blocklist">Список блокування</string>
