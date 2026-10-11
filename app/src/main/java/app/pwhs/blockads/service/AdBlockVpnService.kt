@@ -24,6 +24,7 @@ import app.pwhs.blockads.service.vpn.VpnSessionEngine
 import app.pwhs.blockads.service.vpn.VpnSessionHost
 import app.pwhs.blockads.service.vpn.VpnStatusStore
 import app.pwhs.blockads.service.vpn.VpnTunnelBuilder
+import app.pwhs.blockads.service.vpn.WireGuardEndpointWatcher
 import app.pwhs.blockads.utils.AppNameResolver
 import app.pwhs.blockads.utils.BatteryMonitor
 import app.pwhs.blockads.utils.VpnUtils
@@ -106,6 +107,7 @@ class AdBlockVpnService : VpnService() {
     private lateinit var tunnelBuilder: VpnTunnelBuilder
     private lateinit var connectionSupervisor: VpnConnectionSupervisor
     private lateinit var engineCoordinator: VpnEngineCoordinator
+    private lateinit var wgEndpointWatcher: WireGuardEndpointWatcher
     private lateinit var firewallRuleDao: FirewallRuleDao
     private lateinit var configDao: ConfigDao
     private lateinit var appNameResolver: AppNameResolver
@@ -146,6 +148,11 @@ class AdBlockVpnService : VpnService() {
         vpnNotificationManager = VpnNotificationManager(applicationContext)
         tunnelBuilder = VpnTunnelBuilder(this, appPrefs)
         engineCoordinator = VpnEngineCoordinator(this, appPrefs, filterRepo, firewallRuleDao)
+        wgEndpointWatcher = WireGuardEndpointWatcher(
+            scope = serviceScope,
+            configuredJson = { appPrefs.getWgConfigJsonSnapshot() },
+            onStale = { requestRestart(this@AdBlockVpnService) },
+        )
 
         goTunnelAdapter = GoTunnelAdapter(
             context = this,
@@ -197,6 +204,7 @@ class AdBlockVpnService : VpnService() {
                 } catch (e: Exception) {
                     Timber.w(e, "Failed to set underlying network")
                 }
+                wgEndpointWatcher.checkSoon()
             },
             onRequestRestart = { requestRestart(this@AdBlockVpnService) }
         )
@@ -206,6 +214,7 @@ class AdBlockVpnService : VpnService() {
             host = sessionHost,
             engine = sessionEngine,
             network = connectionSupervisor,
+            endpointWatch = wgEndpointWatcher,
             appPrefs = appPrefs,
             dnsLogDao = dnsLogDao,
             nextMilestoneThreshold = notificationHelper::nextMilestoneThreshold,

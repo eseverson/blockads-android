@@ -37,6 +37,7 @@ class VpnSessionFixture(test: TestScope) {
     var networkAvailable = true
     val networkAvailableFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     var elapsed = 1_000_000L
+    val endpointWatch = mutableListOf<String>()
     private val finalizers = mutableListOf<() -> Unit>()
 
     val config = StartupConfig(
@@ -91,6 +92,11 @@ class VpnSessionFixture(test: TestScope) {
         override fun stopPeriodicMonitoring() { events += "periodic-" }
     }
 
+    private val endpointWatcher = object : VpnEndpointWatch {
+        override fun start(resolvedWgConfigJson: String) { endpointWatch += "start($resolvedWgConfigJson)" }
+        override fun stop() { endpointWatch += "stop" }
+    }
+
     private val prefs: AppPreferences = mockk {
         coEvery { getHttpsFilteringEnabledSnapshot() } returns false
         coEvery { setVpnEnabled(any()) } answers { vpnEnabledWrites += firstArg<Boolean>() }
@@ -105,6 +111,7 @@ class VpnSessionFixture(test: TestScope) {
         host = host,
         engine = engine,
         network = network,
+        endpointWatch = endpointWatcher,
         appPrefs = prefs,
         dnsLogDao = dao,
         nextMilestoneThreshold = { null },

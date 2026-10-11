@@ -34,6 +34,7 @@ class VpnSessionController(
     private val host: VpnSessionHost,
     private val engine: VpnSessionEngine,
     private val network: VpnNetworkWatch,
+    private val endpointWatch: VpnEndpointWatch,
     private val appPrefs: AppPreferences,
     private val dnsLogDao: DnsLogDao,
     private val nextMilestoneThreshold: (Long) -> Long?,
@@ -208,6 +209,7 @@ class VpnSessionController(
                 vpnInterface?.let { pfd ->
                     engine.startTunnel(pfd, resolvedWgConfigJson, httpsFilteringEnabled)
                 }
+                if (resolvedWgConfigJson.isNotEmpty()) endpointWatch.start(resolvedWgConfigJson)
 
             } catch (e: CancellationException) {
                 Timber.d("VPN startup cancelled")
@@ -238,6 +240,7 @@ class VpnSessionController(
         host.updateNotification()
         network.stopNetworkMonitoring()
         network.stopPeriodicMonitoring()
+        endpointWatch.stop()
 
         scope.launch(ioDispatcher) {
             appPrefs.setVpnEnabled(false)
@@ -293,6 +296,7 @@ class VpnSessionController(
 
         network.stopNetworkMonitoring()
         network.stopPeriodicMonitoring()
+        endpointWatch.stop()
 
         startJob?.cancel()
         startJob = null
@@ -335,6 +339,7 @@ class VpnSessionController(
 
         network.stopNetworkMonitoring()
         network.stopPeriodicMonitoring()
+        endpointWatch.stop()
 
         startJob?.cancel()
         startJob = null
@@ -355,6 +360,7 @@ class VpnSessionController(
 
         network.stopNetworkMonitoring()
         network.stopPeriodicMonitoring()
+        endpointWatch.stop()
         engine.stop()
         try {
             vpnInterface?.close()
