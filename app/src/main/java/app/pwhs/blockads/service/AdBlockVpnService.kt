@@ -17,6 +17,7 @@ import app.pwhs.blockads.data.repository.FilterListRepository
 import app.pwhs.blockads.service.vpn.StartupConfig
 import app.pwhs.blockads.service.vpn.TunnelResult
 import app.pwhs.blockads.service.vpn.VpnConnectionSupervisor
+import app.pwhs.blockads.service.vpn.VpnEndpointWatches
 import app.pwhs.blockads.service.vpn.VpnEngineCoordinator
 import app.pwhs.blockads.service.vpn.VpnNotificationManager
 import app.pwhs.blockads.service.vpn.VpnSessionController
@@ -25,6 +26,7 @@ import app.pwhs.blockads.service.vpn.VpnSessionHost
 import app.pwhs.blockads.service.vpn.VpnStatusStore
 import app.pwhs.blockads.service.vpn.VpnTunnelBuilder
 import app.pwhs.blockads.service.vpn.WireGuardEndpointWatcher
+import app.pwhs.blockads.service.vpn.WireGuardLivenessMonitor
 import app.pwhs.blockads.utils.AppNameResolver
 import app.pwhs.blockads.utils.BatteryMonitor
 import app.pwhs.blockads.utils.VpnUtils
@@ -110,6 +112,7 @@ class AdBlockVpnService : VpnService() {
     private lateinit var connectionSupervisor: VpnConnectionSupervisor
     private lateinit var engineCoordinator: VpnEngineCoordinator
     private lateinit var wgEndpointWatcher: WireGuardEndpointWatcher
+    private lateinit var wgLivenessMonitor: WireGuardLivenessMonitor
     private lateinit var firewallRuleDao: FirewallRuleDao
     private lateinit var configDao: ConfigDao
     private lateinit var appNameResolver: AppNameResolver
@@ -156,6 +159,15 @@ class AdBlockVpnService : VpnService() {
             onStale = { requestRestart(this@AdBlockVpnService) },
         )
 
+        wgLivenessMonitor = WireGuardLivenessMonitor(
+            context = this,
+            scope = serviceScope,
+            lastHandshakeSec = { goTunnelAdapter.wireGuardLastHandshake() },
+            bump = { force -> goTunnelAdapter.bumpWireGuard(force) },
+            isNetworkAvailable = { connectionSupervisor.isNetworkAvailable() },
+            onStalled = { requestRestart(this@AdBlockVpnService) },
+        )
+
         goTunnelAdapter = GoTunnelAdapter(
             context = this,
             filterRepo = filterRepo,
@@ -190,7 +202,7 @@ class AdBlockVpnService : VpnService() {
                 }
             },
             onPhysicalNetworkLostChanged = { lost -> session.onPhysicalNetworkLostChanged(lost) },
-            onNetworkActiveChanged = { _ ->
+            onNetworkActiveChanged = { network ->
                 try {
                     // Always set underlying networks to null so Android OS dynamically uses the
                     // system default network (Wi-Fi, Cellular, etc.). Passing an explicit single-network
@@ -207,6 +219,7 @@ class AdBlockVpnService : VpnService() {
                     Timber.w(e, "Failed to set underlying network")
                 }
                 wgEndpointWatcher.checkSoon()
+                if (network != null) wgLivenessMonitor.onWake("network change")
             },
             onRequestRestart = { requestRestart(this@AdBlockVpnService) }
         )
@@ -216,7 +229,7 @@ class AdBlockVpnService : VpnService() {
             host = sessionHost,
             engine = sessionEngine,
             network = connectionSupervisor,
-            endpointWatch = wgEndpointWatcher,
+            endpointWatch = VpnEndpointWatches(wgEndpointWatcher, wgLivenessMonitor),
             appPrefs = appPrefs,
             dnsLogDao = dnsLogDao,
             nextMilestoneThreshold = notificationHelper::nextMilestoneThreshold,

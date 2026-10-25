@@ -63,3 +63,9 @@ interface VpnEndpointWatch {
     fun start(resolvedWgConfigJson: String)
     fun stop()
 }
+
+/** Fans one session's WireGuard start and stop out to several watchers. */
+class VpnEndpointWatches(private vararg val watches: VpnEndpointWatch) : VpnEndpointWatch {
+    override fun start(resolvedWgConfigJson: String) = watches.forEach { it.start(resolvedWgConfigJson) }
+    override fun stop() = watches.forEach { it.stop() }
+}
