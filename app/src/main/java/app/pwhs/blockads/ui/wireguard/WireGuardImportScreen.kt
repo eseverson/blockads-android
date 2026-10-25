@@ -82,6 +82,7 @@ fun WireGuardImportScreen(
     val error by viewModel.error.collectAsStateWithLifecycle()
     val isWgActive by viewModel.isWgActive.collectAsStateWithLifecycle()
     val splitDnsZones by viewModel.splitDnsZones.collectAsStateWithLifecycle()
+    val splitDnsMissingServer by viewModel.splitDnsMissingServer.collectAsStateWithLifecycle()
     val excludeLan by viewModel.excludeLan.collectAsStateWithLifecycle()
     val allowAppBypass by viewModel.allowAppBypass.collectAsStateWithLifecycle()
 
@@ -203,6 +204,7 @@ fun WireGuardImportScreen(
                     item {
                         SplitDnsCard(
                             value = splitDnsZones,
+                            missingServer = splitDnsMissingServer,
                             onValueChange = { viewModel.setSplitDnsZones(it) },
                         )
                     }
@@ -349,6 +351,7 @@ private fun WireGuardToggleCard(
 @Composable
 private fun SplitDnsCard(
     value: String,
+    missingServer: Boolean,
     onValueChange: (String) -> Unit,
 ) {
     Card(
@@ -383,6 +386,10 @@ private fun SplitDnsCard(
                 value = value,
                 onValueChange = onValueChange,
                 placeholder = { Text(stringResource(R.string.wireguard_split_dns_placeholder)) },
+                isError = missingServer,
+                supportingText = if (missingServer) {
+                    { Text(stringResource(R.string.split_dns_missing_server)) }
+                } else null,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),

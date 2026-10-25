@@ -254,6 +254,12 @@ class AdBlockVpnService : VpnService() {
             }
         }
         serviceScope.launch {
+            // Applies live: the engine keeps the WireGuard config's DNS server for zones set after start.
+            appPrefs.splitDnsZones.collect { zones ->
+                if (::goTunnelAdapter.isInitialized) goTunnelAdapter.setSplitDNSZones(zones)
+            }
+        }
+        serviceScope.launch {
             kotlinx.coroutines.flow.combine(
                 appPrefs.useSystemDnsOnTrustedEnabled,
                 appPrefs.trustedSsids
