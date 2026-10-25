@@ -13,6 +13,7 @@ func TestHandleDNSQuerySplitDNSIPv6(t *testing.T) {
 	h := newTunHarness(t, up.addr)
 	adapter := &fakeAdapter{}
 	h.e.router.SetAdapter(adapter)
+	h.e.splitNAT = newSplitDNSNAT([]string{"10.13.13.2/32", "fd13::2/128"})
 	h.e.SetSplitDNSZones("corp")
 	h.e.applySplitDNS("fd00::53")
 
@@ -32,8 +33,9 @@ func TestHandleDNSQuerySplitDNSIPv6(t *testing.T) {
 		t.Fatalf("adapter got %d packets, want 1", len(adapter.packets))
 	}
 	out := ParseTUNPacket(adapter.packets[0], len(adapter.packets[0]))
-	if out == nil || !out.IsIPv6 || !out.DestIP.Equal(net.ParseIP("fd00::53")) || out.DestPort != 53 || out.SourcePort != 40001 {
-		t.Errorf("routed packet = %+v, want [fd00::2]:40001 -> [fd00::53]:53", out)
+	if out == nil || !out.IsIPv6 || !out.SourceIP.Equal(net.ParseIP("fd13::2")) || !out.DestIP.Equal(net.ParseIP("fd00::53")) ||
+		out.DestPort != 53 || out.SourcePort != 40001 {
+		t.Errorf("routed packet = %+v, want [fd13::2]:40001 -> [fd00::53]:53", out)
 	}
 }
 

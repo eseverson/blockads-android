@@ -3,6 +3,7 @@ package wireguard
 import (
 	"os"
 	"sync"
+	"sync/atomic"
 
 	"github.com/amnezia-vpn/amneziawg-go/v3/tun"
 )
@@ -17,6 +18,13 @@ type ChannelTUN struct {
 	events    chan tun.Event
 	closeOnce sync.Once
 	closed    chan struct{}
+	rewrite   atomic.Pointer[func([]byte) []byte]
+}
+
+// SetRewrite installs fn to transform each decrypted packet before it reaches
+// the real TUN; fn returns its input to leave a packet alone.
+func (t *ChannelTUN) SetRewrite(fn func([]byte) []byte) {
+	t.rewrite.Store(&fn)
 }
 
 // NewChannelTUN creates a virtual TUN device backed by channels.
@@ -61,6 +69,9 @@ func (t *ChannelTUN) Write(bufs [][]byte, offset int) (int, error) {
 		packet := buf[offset:]
 		if len(packet) == 0 {
 			continue
+		}
+		if fn := t.rewrite.Load(); fn != nil {
+			packet = (*fn)(packet)
 		}
 		if _, err := t.realTUN.Write(packet); err != nil {
 			return i, err

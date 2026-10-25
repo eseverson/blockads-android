@@ -59,10 +59,13 @@ func (e *Engine) SetSplitDNSZones(zones string) {
 }
 
 // applySplitDNS configures split-DNS on the resolver. Callers hold e.mu.
-// If dnsServer is empty, only zones are updated (server kept from previous config).
+// If dnsServer is empty, the running WireGuard config's DNS server is used.
 func (e *Engine) applySplitDNS(dnsServer string) {
 	if e.resolver == nil {
 		return
+	}
+	if dnsServer == "" {
+		dnsServer = e.wgDNS
 	}
 	zones := parseSplitZones(e.splitZones)
 	if len(zones) > 0 && dnsServer != "" {

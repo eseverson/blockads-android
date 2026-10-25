@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"syscall"
+	"time"
 )
 
 // Start initializes the engine, configures adapters, and begins reading TUN packets.
@@ -19,6 +20,8 @@ func (e *Engine) Start(fd int, protector SocketProtector, wgConfigJSON string) {
 	e.wgErr = ""
 	e.session++
 	gen := e.session
+	e.wgDNS = ""
+	e.splitNAT = nil
 	e.totalQueries.Store(0)
 	e.blockedQueries.Store(0)
 
@@ -106,7 +109,10 @@ func (e *Engine) startWireGuard(gen uint64, tunFile *os.File, wgConfigJSON strin
 	if err != nil {
 		return fmt.Errorf("IPC config build: %w", err)
 	}
-	wgAdapter, err := NewWgOutbound(newChannelTUN(tunFile), ipcConfig, e.protectFn)
+	chTun := newChannelTUN(tunFile)
+	nat := newSplitDNSNAT(wgCfg.Interface.Address)
+	chTun.SetRewrite(func(p []byte) []byte { return nat.inbound(p, time.Now()) })
+	wgAdapter, err := NewWgOutbound(chTun, ipcConfig, e.protectFn)
 	if err != nil {
 		return fmt.Errorf("adapter create: %w", err)
 	}
@@ -118,6 +124,11 @@ func (e *Engine) startWireGuard(gen uint64, tunFile *os.File, wgConfigJSON strin
 	current := e.session == gen
 	if current {
 		e.router.SetAdapter(wgAdapter)
+		e.splitNAT = nat
+		if len(wgCfg.Interface.DNS) > 0 {
+			e.wgDNS = wgCfg.Interface.DNS[0]
+			e.applySplitDNS(e.wgDNS)
+		}
 	}
 	e.mu.Unlock()
 	if !current {
@@ -128,9 +139,6 @@ func (e *Engine) startWireGuard(gen uint64, tunFile *os.File, wgConfigJSON strin
 
 	if len(wgCfg.Interface.DNS) > 0 {
 		e.mu.Lock()
-		if e.splitZones != "" {
-			e.applySplitDNS(wgCfg.Interface.DNS[0])
-		}
 		if e.resolver != nil {
 			primary := wgCfg.Interface.DNS[0]
 			fallback := ""
