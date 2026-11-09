@@ -274,7 +274,12 @@ class HttpsFilteringViewModel(
             _filterHttp3.value = appPrefs.getFilterHttp3Snapshot()
 
             // Load installed browsers
-            val detectedBrowsers = withContext(Dispatchers.IO) { detectBrowsers() }
+            val detectedBrowsers = try {
+                withContext(Dispatchers.IO) { detectBrowsers() }
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to detect browsers")
+                emptyList()
+            }
             _browsers.value = detectedBrowsers
 
             // Check if proxy is already running or CA cert exists on disk
