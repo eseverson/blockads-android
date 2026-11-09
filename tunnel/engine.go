@@ -104,6 +104,7 @@ type Engine struct {
 	mu         sync.Mutex
 	running    bool
 	tunFile    *os.File
+	wgErr      string // why the last Start could not bring WireGuard up; see WireGuardError
 	dohDomains map[string]struct{}
 
 	// Pipeline components

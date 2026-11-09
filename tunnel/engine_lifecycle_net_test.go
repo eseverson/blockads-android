@@ -232,7 +232,7 @@ func TestStartTcpStackWithMitm(t *testing.T) {
 }
 
 // A WireGuard config makes Start bring up the WireGuard adapter (and apply
-// split DNS); an unparsable one falls back to DNS-only.
+// split DNS); an unusable one makes Start return at once with WireGuardError set.
 func TestStartWireGuardConfig(t *testing.T) {
 	key := func(b byte) string { return base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{b}, 32)) }
 	valid := `{"interfaceConfig":{"privateKey":"` + key(1) + `","address":["10.0.0.2/32"],"listenPort":0,"dns":["10.64.0.1"]},` +
@@ -259,6 +259,9 @@ func TestStartWireGuardConfig(t *testing.T) {
 				if adapter == nil || adapter.Name() != "wireguard" {
 					t.Errorf("adapter = %v", adapter)
 				}
+				if got := e.WireGuardError(); got != "" {
+					t.Errorf("WireGuardError = %q", got)
+				}
 				e.Stop()
 				<-done
 				if e.GetRouter().GetAdapter() != nil {
@@ -277,6 +280,9 @@ func TestStartWireGuardConfig(t *testing.T) {
 				}
 				if e.GetRouter().GetAdapter() != nil {
 					t.Error("adapter active after invalid WireGuard config")
+				}
+				if e.WireGuardError() == "" {
+					t.Error("WireGuardError is empty after a refused start")
 				}
 			}
 		})

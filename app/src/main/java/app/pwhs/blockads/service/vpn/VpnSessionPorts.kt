@@ -3,8 +3,8 @@ package app.pwhs.blockads.service.vpn
 import android.os.ParcelFileDescriptor
 import app.pwhs.blockads.service.VpnState
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 
 /** Process-wide VPN status, exposed to the rest of the app through AdBlockVpnService's companion. */
 class VpnStatusStore {
@@ -37,13 +37,19 @@ interface VpnSessionEngine {
     suspend fun prepareStartupConfig(): StartupConfig
     suspend fun configure(config: StartupConfig)
     fun startFilterUpdateWatcher(scope: CoroutineScope)
-    suspend fun startTunnel(vpnInterface: ParcelFileDescriptor, resolvedWgConfigJson: String, httpsFilteringEnabled: Boolean)
+    /** [isCurrent] turns false once a stop supersedes the session, so the engine never takes its closed tunnel. */
+    suspend fun startTunnel(
+        vpnInterface: ParcelFileDescriptor,
+        resolvedWgConfigJson: String,
+        httpsFilteringEnabled: Boolean,
+        isCurrent: () -> Boolean,
+    )
     fun stop()
 }
 
 /** The parts of [VpnConnectionSupervisor] a session drives. */
 interface VpnNetworkWatch {
-    val networkAvailableFlow: Flow<Unit>
+    val networkAvailableFlow: SharedFlow<Unit>
     fun startNetworkMonitoring()
     fun stopNetworkMonitoring()
     fun isNetworkAvailable(): Boolean

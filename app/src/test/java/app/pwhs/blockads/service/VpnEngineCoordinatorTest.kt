@@ -11,6 +11,8 @@ import app.pwhs.blockads.data.entities.DnsProtocol
 import app.pwhs.blockads.data.repository.FilterListRepository
 import app.pwhs.blockads.service.vpn.StartupConfig
 import app.pwhs.blockads.service.vpn.VpnEngineCoordinator
+import app.pwhs.blockads.service.vpn.WireGuardConfigException
+import app.pwhs.blockads.utils.WgConfigIssue
 import io.mockk.coEvery
 import io.mockk.coVerifyOrder
 import io.mockk.every
@@ -25,7 +27,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import java.io.File
 import java.net.InetAddress
@@ -154,11 +155,12 @@ class VpnEngineCoordinatorTest {
     fun `wireguard mode passes the resolved config, falling back to the saved one`() = runTest {
         routingMode = AppPreferences.ROUTING_MODE_WIREGUARD
         savedWgJson = "{\"saved\":1}"
-        coordinator.startTunnel(adapter, tun, "{\"resolved\":1}", httpsFilteringEnabled = false, certDir = "/c") { true }
-        verify { adapter.start(tun, "{\"resolved\":1}", false, setOf("com.android.chrome"), "/c", false, true, any(), any()) }
+        val isCurrent = { true }
+        coordinator.startTunnel(adapter, tun, "{\"resolved\":1}", httpsFilteringEnabled = false, certDir = "/c", isCurrent = isCurrent) { true }
+        verify { adapter.start(tun, "{\"resolved\":1}", false, setOf("com.android.chrome"), "/c", false, true, any(), any(), "", "", "", isCurrent) }
 
         coordinator.startTunnel(adapter, tun, "", httpsFilteringEnabled = false, certDir = "/c") { true }
-        verify { adapter.start(tun, "{\"saved\":1}", false, any(), any(), any(), any(), any(), any()) }
+        verify { adapter.start(tun, "{\"saved\":1}", false, any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -166,16 +168,16 @@ class VpnEngineCoordinatorTest {
         savedWgJson = "{\"saved\":1}"
         filterHttp3 = true
         coordinator.startTunnel(adapter, tun, "{\"resolved\":1}", httpsFilteringEnabled = true, certDir = "/c") { true }
-        verify { adapter.start(tun, "", true, any(), "/c", true, true, any(), any()) }
+        verify { adapter.start(tun, "", true, any(), "/c", true, true, any(), any(), any(), any(), any(), any()) }
     }
 
-    @Ignore("WireGuard mode with no usable config starts the direct full-tunnel engine instead of failing closed")
     @Test
     fun `wireguard mode without a config does not start in direct mode`() = runTest {
         routingMode = AppPreferences.ROUTING_MODE_WIREGUARD
         savedWgJson = null
-        runCatching { coordinator.startTunnel(adapter, tun, "", httpsFilteringEnabled = false, certDir = "") { true } }
-        verify(exactly = 0) { adapter.start(any(), "", any(), any(), any(), any(), any(), any()) }
+        val result = runCatching { coordinator.startTunnel(adapter, tun, "", httpsFilteringEnabled = false, certDir = "") { true } }
+        assertEquals(WgConfigIssue.NoUsableProfile, (result.exceptionOrNull() as WireGuardConfigException).issue)
+        verify(exactly = 0) { adapter.start(any(), "", any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -221,7 +223,6 @@ class VpnEngineCoordinatorTest {
         }
     }
 
-    @Ignore("every VPN restart adds another domainCountFlow collector, so one change reloads the tries N times")
     @Test
     fun `restarting the watcher does not stack collectors`() = runTest {
         coordinator.startFilterUpdateWatcher(backgroundScope, adapter)

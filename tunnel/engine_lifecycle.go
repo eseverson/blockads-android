@@ -16,6 +16,7 @@ func (e *Engine) Start(fd int, protector SocketProtector, wgConfigJSON string) {
 		return
 	}
 	e.running = true
+	e.wgErr = ""
 	e.totalQueries.Store(0)
 	e.blockedQueries.Store(0)
 
@@ -67,6 +68,9 @@ func (e *Engine) Start(fd int, protector SocketProtector, wgConfigJSON string) {
 			// Fail closed: with no adapter every non-DNS packet is dropped, so
 			// carrying on would report a running engine over a dead tunnel.
 			logf("WireGuard init failed, stopping engine: %v", err)
+			e.mu.Lock()
+			e.wgErr = err.Error()
+			e.mu.Unlock()
 			e.endSession(tunFile)
 			return
 		}
@@ -127,6 +131,15 @@ func (e *Engine) startWireGuard(tunFile *os.File, wgConfigJSON string) error {
 		e.mu.Unlock()
 	}
 	return nil
+}
+
+// WireGuardError returns why the last Start could not bring WireGuard up, or ""
+// if it did or no config was given. Start returns at once in that case, so a
+// caller that sees Start return checks this to tell a refused start from Stop.
+func (e *Engine) WireGuardError() string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.wgErr
 }
 
 // endSession marks the engine stopped and closes tunFile, unless Stop() has

@@ -10,6 +10,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
@@ -17,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.withContext
 
 /** A [VpnSessionController] on virtual time with recording fakes for every collaborator. */
 class VpnSessionFixture(test: TestScope) {
@@ -34,13 +36,32 @@ class VpnSessionFixture(test: TestScope) {
     val tunnels = mutableListOf<ParcelFileDescriptor>()
     var configGate: CompletableDeferred<Unit>? = null
     var configError: Exception? = null
+    var startTunnelError: Exception? = null
     var networkAvailable = true
+    /** isNetworkAvailable answers, consumed in order before falling back to [networkAvailable]. */
+    val networkAnswers = ArrayDeque<Boolean>()
     val networkAvailableFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     var elapsed = 1_000_000L
     val endpointWatch = mutableListOf<String>()
     /** Makes startTunnel hold until engine stop, as the Go engine does for the whole session. */
     var engineBlocks = false
     private var engineExit: CompletableDeferred<Unit>? = null
+    /** Destroys the service from inside stopSelf, as the OS does when onDestroy wins the race to main. */
+    var destroyOnStopSelf = false
+    /** Runs inside establishTunnel, before it returns, for calls that race an in-flight establish. */
+    var onEstablish: (() -> Unit)? = null
+    /** Holds an in-flight setVpnEnabled(true) until completed, as a DataStore write a cancel cannot take back. */
+    var vpnEnabledGate: CompletableDeferred<Unit>? = null
+    /**
+     * When set, startTunnel waits on it before the engine takes the tunnel, then blocks until engine.stop() like the
+     * Go engine; a stop that lands while it waits reaches the engine first.
+     */
+    var startTunnelGate: CompletableDeferred<Unit>? = null
+    var engineRunning = false
+        private set
+    /** The session check the last startTunnel was handed. */
+    var startTunnelIsCurrent: (() -> Boolean)? = null
+    private var engineSession: CompletableDeferred<Unit>? = null
     private val finalizers = mutableListOf<() -> Unit>()
 
     val config = StartupConfig(
@@ -62,7 +83,10 @@ class VpnSessionFixture(test: TestScope) {
         override fun cancelWireGuardConfigIssue() {}
         override fun showStoppedNotification() { events += "stopped-notice" }
         override fun stopForeground(removeNotification: Boolean) { events += "stopForeground(remove=$removeNotification)" }
-        override fun stopSelf() { events += "stopSelf" }
+        override fun stopSelf() {
+            events += "stopSelf"
+            if (destroyOnStopSelf) controller.onDestroy()
+        }
         override fun refreshPrivateDnsState() { events += "privateDns" }
         override fun broadcastWidgetUpdate() { events += "widget" }
         override fun logBatteryStatus() { events += "battery" }
@@ -79,12 +103,28 @@ class VpnSessionFixture(test: TestScope) {
         }
         override suspend fun configure(config: StartupConfig) { events += "configure" }
         override fun startFilterUpdateWatcher(scope: CoroutineScope) { events += "watcher" }
-        override suspend fun startTunnel(vpnInterface: ParcelFileDescriptor, resolvedWgConfigJson: String, httpsFilteringEnabled: Boolean) {
+        override suspend fun startTunnel(
+            vpnInterface: ParcelFileDescriptor,
+            resolvedWgConfigJson: String,
+            httpsFilteringEnabled: Boolean,
+            isCurrent: () -> Boolean,
+        ) {
             events += "startTunnel(${tunnels.indexOf(vpnInterface)},$resolvedWgConfigJson)"
-            if (engineBlocks) CompletableDeferred<Unit>().also { engineExit = it }.await()
+            startTunnelIsCurrent = isCurrent
+            startTunnelError?.let { throw it }
+            if (engineBlocks) return CompletableDeferred<Unit>().also { engineExit = it }.await()
+            val gate = startTunnelGate ?: return
+            withContext(NonCancellable) {
+                gate.await()
+                engineRunning = true
+                CompletableDeferred<Unit>().also { engineSession = it }.await()
+            }
         }
         override fun stop() {
             events += "engineStop"
+            engineRunning = false
+            engineSession?.complete(Unit)
+            engineSession = null
             engineExit?.complete(Unit)
         }
     }
@@ -93,7 +133,7 @@ class VpnSessionFixture(test: TestScope) {
         override val networkAvailableFlow = this@VpnSessionFixture.networkAvailableFlow
         override fun startNetworkMonitoring() { events += "netWatch+" }
         override fun stopNetworkMonitoring() { events += "netWatch-" }
-        override fun isNetworkAvailable() = networkAvailable
+        override fun isNetworkAvailable() = networkAnswers.removeFirstOrNull() ?: networkAvailable
         override fun cancelNetworkSwitch() { events += "cancelSwitch" }
         override fun startPeriodicMonitoring() { events += "periodic+" }
         override fun stopPeriodicMonitoring() { events += "periodic-" }
@@ -106,7 +146,11 @@ class VpnSessionFixture(test: TestScope) {
 
     private val prefs: AppPreferences = mockk {
         coEvery { getHttpsFilteringEnabledSnapshot() } returns false
-        coEvery { setVpnEnabled(any()) } answers { vpnEnabledWrites += firstArg<Boolean>() }
+        coEvery { setVpnEnabled(any()) } coAnswers {
+            val enabled = firstArg<Boolean>()
+            if (enabled) vpnEnabledGate?.let { withContext(NonCancellable) { it.await() } }
+            vpnEnabledWrites += enabled
+        }
         coEvery { setVpnRevokedByAnotherApp(any()) } returns Unit
         every { lastMilestoneBlocked } returns flowOf(0L)
     }
@@ -139,6 +183,7 @@ class VpnSessionFixture(test: TestScope) {
 
     private fun establish(): TunnelResult {
         establishCalls++
+        onEstablish?.invoke()
         val next = if (tunnelResults.size > 1) tunnelResults.removeFirst() else tunnelResults.firstOrNull()
         return when (next) {
             null -> success().also { tunnels += it.vpnInterface }

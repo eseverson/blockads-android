@@ -5,10 +5,10 @@ import app.pwhs.blockads.data.entities.WireGuardConfig
 import app.pwhs.blockads.data.entities.WireGuardInterface
 import app.pwhs.blockads.data.entities.WireGuardPeer
 import app.pwhs.blockads.utils.SubnetDecomposer
+import app.pwhs.blockads.utils.WgConfigIssue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 
 class TunnelPlannerTest {
@@ -50,7 +50,6 @@ class TunnelPlannerTest {
                 allowBypass = true,
                 resolvedWgConfigJson = "",
                 isWireGuard = false,
-                fellBackToDirect = false,
             ),
             plan,
         )
@@ -86,7 +85,6 @@ class TunnelPlannerTest {
         assertEquals("BlockAds WireGuard", plan.session)
         assertEquals(1280, plan.mtu)
         assertTrue(plan.isWireGuard)
-        assertFalse(plan.fellBackToDirect)
         assertEquals(
             listOf(Cidr("10.8.0.2", 24), Cidr("fd00:8::2", 128), Cidr("10.9.0.2", 32), Cidr("100.64.100.2", 32)),
             plan.addresses,
@@ -155,40 +153,22 @@ class TunnelPlannerTest {
     }
 
     @Test
-    fun `malformed interface address is passed through verbatim for the builder to reject`() {
-        val bad = wgConfig.copy(interfaceConfig = wgConfig.interfaceConfig.copy(address = listOf("not-an-ip/xx")))
-        val plan = TunnelPlanner.plan(input(AppPreferences.ROUTING_MODE_WIREGUARD, bad.toJson()))
-        assertEquals(Cidr("not-an-ip", 32), plan.addresses.first())
-    }
-
-    @Ignore("known bug: a malformed WireGuard address is only rejected by the builder, which is retried instead of failing fast")
-    @Test
     fun `malformed interface address fails fast at plan time`() {
         val bad = wgConfig.copy(interfaceConfig = wgConfig.interfaceConfig.copy(address = listOf("not-an-ip/xx")))
         val plan = runCatching { TunnelPlanner.plan(input(AppPreferences.ROUTING_MODE_WIREGUARD, bad.toJson())) }
-        assertTrue(plan.isFailure)
+        assertEquals(WgConfigIssue.MalformedAddress(listOf("not-an-ip/xx")), (plan.exceptionOrNull() as WireGuardConfigException).issue)
     }
 
     @Test
-    fun `unusable wireguard configs currently fall back to a direct tunnel`() {
+    fun `unusable wireguard config refuses to build a tunnel`() {
         val cases = listOf<Pair<String?, (WireGuardConfig) -> WireGuardConfig>>(
             null to { it },
             "{not json" to { it },
             wgConfig.toJson() to { throw IllegalStateException("resolver blew up") },
         )
         for ((json, resolver) in cases) {
-            val plan = TunnelPlanner.plan(input(AppPreferences.ROUTING_MODE_WIREGUARD, json), resolver)
-            assertTrue(plan.fellBackToDirect)
-            assertEquals(TunnelPlanner.plan(input()).copy(fellBackToDirect = true), plan)
-        }
-    }
-
-    @Ignore("known bug: WireGuard mode with an unparseable or missing config fails open to a direct tunnel")
-    @Test
-    fun `unusable wireguard config refuses to build a tunnel`() {
-        for (json in listOf(null, "{not json")) {
-            val plan = runCatching { TunnelPlanner.plan(input(AppPreferences.ROUTING_MODE_WIREGUARD, json)) }
-            assertTrue(plan.isFailure)
+            val plan = runCatching { TunnelPlanner.plan(input(AppPreferences.ROUTING_MODE_WIREGUARD, json), resolver) }
+            assertEquals(WgConfigIssue.NoUsableProfile, (plan.exceptionOrNull() as WireGuardConfigException).issue)
         }
     }
 }

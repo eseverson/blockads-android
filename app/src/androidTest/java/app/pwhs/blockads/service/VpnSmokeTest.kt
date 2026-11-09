@@ -18,7 +18,6 @@ import app.pwhs.blockads.data.datastore.AppPreferences
 import app.pwhs.blockads.data.entities.CustomDnsRule
 import app.pwhs.blockads.data.entities.DnsLogEntry
 import app.pwhs.blockads.data.entities.RuleType
-import app.pwhs.blockads.pollUntil
 import app.pwhs.blockads.ui.domainrules.DomainRulesViewModel
 import app.pwhs.blockads.waitUntil
 import kotlinx.coroutines.CoroutineScope
@@ -33,7 +32,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -125,23 +123,13 @@ class VpnSmokeTest {
     private fun serviceRunning(): Boolean =
         "ServiceRecord{" in shell("dumpsys activity services ${context.packageName}/${AdBlockVpnService::class.java.name}")
 
-    /**
-     * Stops the VPN and waits until the tunnel is gone, the service is destroyed and the state reads STOPPED.
-     *
-     * A stop can leave the state at STOPPING for good once the tunnel and the service are gone (the known bug in
-     * [stopFromRunningSettlesInStopped]). Nothing would ever move it on, so this does what the lost finalization
-     * would have done; otherwise one hit would fail every later test.
-     */
+    /** Stops the VPN and waits until the tunnel is gone, the service is destroyed and the state reads STOPPED. */
     private fun stopAndSettle() {
         if (AdBlockVpnService.state.value == VpnState.STOPPED && !serviceRunning() && !vpnTransportUp()) return
         AdBlockVpnService.stop(context)
         waitUntil("the VPN transport to go away", 15_000) { !vpnTransportUp() }
         waitUntil("the VPN service to be destroyed", 15_000) { !serviceRunning() }
-        if (pollUntil(10_000) { AdBlockVpnService.state.value == VpnState.STOPPED }) return
-        check(AdBlockVpnService.state.value == VpnState.STOPPING) {
-            "The VPN did not stop: state ${AdBlockVpnService.state.value} with the tunnel and the service gone"
-        }
-        AdBlockVpnService.status.state.value = VpnState.STOPPED
+        waitUntil("the VPN to read STOPPED", 10_000) { AdBlockVpnService.state.value == VpnState.STOPPED }
     }
 
     @After
@@ -177,11 +165,6 @@ class VpnSmokeTest {
         waitUntil("$BLOCKED to resolve normally again", 10_000) { resolvesNormally(BLOCKED) }
     }
 
-    @Ignore(
-        "known bug: stop() finishes in the service scope that onDestroy cancels. When the onDestroy its own stopSelf() " +
-            "triggers runs before the coroutine resumes, the stop finalization is never scheduled and the state stays " +
-            "STOPPING (home shows disconnecting) with the tunnel gone; about half the stops on an API 30 emulator hit it"
-    )
     @Test
     fun stopFromRunningSettlesInStopped() {
         startAndAwaitRunning()
@@ -233,7 +216,6 @@ class VpnSmokeTest {
         Thread.sleep(8_000)
     }
 
-    @Ignore("known bug: a stop during STARTING leaves the state stuck at STOPPING after the tunnel is gone (fails about 5 runs in 6)")
     @Test
     fun stopDuringStartLeavesTheVpnStopped() {
         stopAsSoonAsStarting { AdBlockVpnService.start(context) }
@@ -242,7 +224,6 @@ class VpnSmokeTest {
         assertFalse(vpnTransportUp())
     }
 
-    @Ignore("known bug: a stop while a restart is STARTING leaves the state stuck at STOPPING (fails about 5 runs in 6)")
     @Test
     fun stopDuringARestartLeavesTheVpnStopped() {
         startAndAwaitRunning()

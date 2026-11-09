@@ -15,6 +15,7 @@ import app.pwhs.blockads.service.TrustedNetworkManager
 import app.pwhs.blockads.service.TunnelRuleLoader
 import app.pwhs.blockads.service.tailscale.TailscalePeerNotifier
 import app.pwhs.blockads.service.tailscale.TailscaleTaildropManager
+import app.pwhs.blockads.utils.WgConfigIssue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -77,6 +78,8 @@ class VpnEngineCoordinator(
         tailscaleMonitorJob?.cancel()
         tailscaleMonitorJob = null
     }
+
+    private var filterWatcher: Job? = null
 
     suspend fun prepareStartupConfig(): StartupConfig {
         filterRepo.loadWhitelist()
@@ -214,6 +217,7 @@ class VpnEngineCoordinator(
         resolvedWgConfigJson: String,
         httpsFilteringEnabled: Boolean,
         certDir: String,
+        isCurrent: () -> Boolean = { true },
         socketProtector: (Int) -> Boolean
     ) {
         val routingMode = appPrefs.getRoutingModeSnapshot()
@@ -232,7 +236,9 @@ class VpnEngineCoordinator(
         }
 
         val wgConfigJson = if (isWg) {
-            resolvedWgConfigJson.ifEmpty { appPrefs.getWgConfigJsonSnapshot() ?: "" }
+            // An empty config would start the direct engine, i.e. connect untunneled.
+            resolvedWgConfigJson.ifEmpty { appPrefs.getWgConfigJsonSnapshot() }
+                ?: throw WireGuardConfigException(WgConfigIssue.NoUsableProfile)
         } else {
             ""
         }
@@ -280,7 +286,8 @@ class VpnEngineCoordinator(
             filterHttp3 = filterHttp3,
             blockDohBypass = blockDohBypass,
             blockWebRtc = blockWebRtc,
-            socketProtector = socketProtector
+            socketProtector = socketProtector,
+            isCurrent = isCurrent,
         )
 
         if (appPrefs.tailscale.isEnabledSnapshot()) {
@@ -313,15 +320,17 @@ class VpnEngineCoordinator(
         }
     }
 
+    /** Replaces any earlier watcher, so a restart doesn't add another collector. */
     fun startFilterUpdateWatcher(scope: CoroutineScope, goTunnelAdapter: GoTunnelAdapter) {
-        scope.launch {
-            filterRepo.domainCountFlow.drop(1).collectLatest { count ->
-                Timber.d("Filter count changed to $count. Dynamically updating Native Go Tries & Cosmetic rules.")
-                goTunnelAdapter.updateTries()
-                goTunnelAdapter.updateCosmeticRules()
+        filterWatcher?.cancel()
+        filterWatcher = scope.launch {
+            launch {
+                filterRepo.domainCountFlow.drop(1).collectLatest { count ->
+                    Timber.d("Filter count changed to $count. Dynamically updating Native Go Tries & Cosmetic rules.")
+                    goTunnelAdapter.updateTries()
+                    goTunnelAdapter.updateCosmeticRules()
+                }
             }
-        }
-        scope.launch {
             appPrefs.appLanguage.collectLatest { lang ->
                 app.pwhs.blockads.utils.LocaleHelper.syncLocalAssetLanguage(context, lang)
             }

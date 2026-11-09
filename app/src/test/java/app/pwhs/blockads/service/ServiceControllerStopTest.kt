@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -29,7 +28,6 @@ class ServiceControllerStopTest {
         )
     }
 
-    @Ignore("known bug: requestStop drops a stop sent while the service is STARTING")
     @Test
     fun `stop reaches a VPN that is still starting`() {
         ServiceController.requestStop(app, vpnState = VpnState.STARTING, rootState = VpnState.STOPPED)
@@ -40,7 +38,6 @@ class ServiceControllerStopTest {
         )
     }
 
-    @Ignore("known bug: requestStop drops a stop sent while the service is STARTING")
     @Test
     fun `stop reaches a root proxy that is still starting`() {
         ServiceController.requestStop(app, vpnState = VpnState.STOPPED, rootState = VpnState.STARTING)

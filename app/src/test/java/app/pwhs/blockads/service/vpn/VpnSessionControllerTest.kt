@@ -2,6 +2,7 @@ package app.pwhs.blockads.service.vpn
 
 import app.pwhs.blockads.R
 import app.pwhs.blockads.service.VpnState
+import app.pwhs.blockads.utils.WgConfigIssue
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -14,7 +15,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 
 /** Start, stop, retry and revoke paths of [VpnSessionController] on virtual time. */
@@ -116,6 +116,33 @@ class VpnSessionControllerTest {
     }
 
     @Test
+    fun `wireguard mode without a usable profile refuses without retrying and says why`() = session { f ->
+        val refused = TunnelResult.InvalidWireGuardConfig(WgConfigIssue.NoUsableProfile)
+        f.tunnelResults += refused
+        f.controller.start()
+        advanceUntilIdle()
+        assertEquals(1, f.establishCalls)
+        assertEquals(0L, currentTime)
+        assertTrue("startFailure($refused)" in f.events)
+        assertFalse("stopped-notice" in f.events)
+        assertFalse(f.events.any { it.startsWith("startTunnel") })
+        f.finalizeStops()
+        assertEquals(VpnState.STOPPED, f.state)
+    }
+
+    @Test
+    fun `an engine refusing the wireguard config stops the session and says why`() = session { f ->
+        f.startTunnelError = WireGuardConfigException(WgConfigIssue.NoUsableProfile)
+        f.controller.start()
+        advanceUntilIdle()
+        assertTrue("startFailure(${TunnelResult.InvalidWireGuardConfig(WgConfigIssue.NoUsableProfile)})" in f.events)
+        assertFalse("stopped-notice" in f.events)
+        assertEquals("", f.controller.connectingPhase)
+        f.finalizeStops()
+        assertEquals(VpnState.STOPPED, f.state)
+    }
+
+    @Test
     fun `a startup exception stops the session`() = session { f ->
         f.configError = IllegalStateException("filters")
         f.controller.start()
@@ -130,7 +157,7 @@ class VpnSessionControllerTest {
     fun `boot start waits for a network before establishing`() = session { f ->
         f.networkAvailable = false
         f.controller.start(startedFromBoot = true)
-        advanceUntilIdle()
+        advanceTimeBy(30_000L)
         assertEquals(0, f.establishCalls)
         assertEquals("phase#${R.string.vpn_phase_waiting_network}", f.controller.connectingPhase)
 
@@ -147,13 +174,20 @@ class VpnSessionControllerTest {
         assertEquals(VpnState.RUNNING, f.state)
     }
 
-    @Ignore("known bug: a boot start with no network waits forever in STARTING; there is no timeout")
     @Test
     fun `boot start gives up waiting for a network eventually`() = session { f ->
         f.networkAvailable = false
         f.controller.start(startedFromBoot = true)
         advanceTimeBy(10 * 60_000L)
-        assertTrue(f.state != VpnState.STARTING)
+        assertEquals(VpnState.RUNNING, f.state)
+    }
+
+    @Test
+    fun `boot start sees a network that came up before it began listening`() = session { f ->
+        f.networkAnswers += false
+        f.controller.start(startedFromBoot = true)
+        advanceUntilIdle()
+        assertEquals(VpnState.RUNNING, f.state)
     }
 
     @Test
@@ -179,6 +213,18 @@ class VpnSessionControllerTest {
         assertEquals(VpnState.STOPPED, f.state)
         assertTrue(f.status.lastStoppedTimestamp > 0)
         assertFalse(f.status.privateDnsStrict.value)
+        assertEquals("fullyStopped", f.events.last())
+    }
+
+    @Test
+    fun `stop finalizes to STOPPED even when stopSelf destroys the service at once`() = session { f ->
+        startRunning(f)
+        f.destroyOnStopSelf = true
+        f.controller.stop()
+        advanceUntilIdle()
+        assertTrue("stopSelf" in f.events)
+        f.finalizeStops()
+        assertEquals(VpnState.STOPPED, f.state)
         assertEquals("fullyStopped", f.events.last())
     }
 
@@ -222,7 +268,6 @@ class VpnSessionControllerTest {
         assertEquals(VpnState.RUNNING, f.state)
     }
 
-    @Ignore("known bug: a network-switch reconnect resets uptime; startFromSupervisor clears isReconnecting before the start job reads it")
     @Test
     fun `a supervisor reconnect keeps the uptime`() = session { f ->
         startRunning(f)

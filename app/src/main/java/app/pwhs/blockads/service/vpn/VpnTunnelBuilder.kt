@@ -9,6 +9,7 @@ import app.pwhs.blockads.data.datastore.AppPreferences
 import app.pwhs.blockads.data.entities.WireGuardConfig
 import app.pwhs.blockads.utils.SubnetDecomposer
 import app.pwhs.blockads.utils.WgConfigIssue
+import app.pwhs.blockads.utils.malformedAddresses
 import app.pwhs.blockads.utils.wgRoutingFromPeers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -78,21 +79,27 @@ class VpnTunnelBuilder(
 
             val wgConfig: WireGuardConfig? =
                 if (isWg) {
-                    val json = runBlocking { appPrefs.getWgConfigJsonSnapshot() }
-                    json?.let {
-                        try {
-                            val parsed = WireGuardConfig.fromJson(it)
-                            // Retryable: wireguard-go rejects a hostname endpoint, and the whole device with it.
-                            resolveWireGuardEndpoints(parsed) ?: return TunnelResult.Failure
-                        } catch (e: Exception) {
-                            Timber.e(e, "Failed to parse WireGuard config, falling back to direct")
-                            null
-                        }
+                    // Fail closed: a direct tunnel here would carry traffic the user expects tunneled.
+                    val parsed = runBlocking { appPrefs.getWgConfigJsonSnapshot() }?.let {
+                        runCatching { WireGuardConfig.fromJson(it) }
+                            .onFailure { e -> Timber.e(e, "Failed to parse WireGuard config") }
+                            .getOrNull()
                     }
+                    if (parsed == null) {
+                        Timber.e("WireGuard: refusing to connect, no usable profile")
+                        return TunnelResult.InvalidWireGuardConfig(WgConfigIssue.NoUsableProfile)
+                    }
+                    // Retryable: wireguard-go rejects a hostname endpoint, and the whole device with it.
+                    resolveWireGuardEndpoints(parsed) ?: return TunnelResult.Failure
                 } else null
 
             val builder = if (wgConfig != null) {
                 Timber.d("Establishing VPN in WireGuard mode")
+                // Builder.addAddress throws on these, which would only be retried as a generic failure.
+                malformedAddresses(wgConfig.interfaceConfig.address).takeIf { it.isNotEmpty() }?.let {
+                    Timber.e("WireGuard: refusing to connect, malformed Address $it")
+                    return TunnelResult.InvalidWireGuardConfig(WgConfigIssue.MalformedAddress(it))
+                }
                 val appName = vpnService.getString(R.string.app_name)
                 val b = vpnService.Builder()
                     .setSession("$appName WireGuard")

@@ -8,8 +8,10 @@ import app.pwhs.blockads.R
 import app.pwhs.blockads.data.dao.DnsLogDao
 import app.pwhs.blockads.data.entities.DnsLogEntry
 import app.pwhs.blockads.data.repository.FilterListRepository
+import app.pwhs.blockads.service.vpn.WireGuardConfigException
 import app.pwhs.blockads.utils.AppNameResolver
 import app.pwhs.blockads.utils.BlocklistInfo
+import app.pwhs.blockads.utils.WgConfigIssue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -50,6 +52,9 @@ class GoTunnelAdapter(
 
     @Volatile
     private var isRunning = false
+    private val lock = Any()
+    /** Bumped by every start, so a start that backs out never clears a newer one's [isRunning]. */
+    private var startCount = 0L
 
     /**
      * Configure the DNS settings for the Go engine.
@@ -282,10 +287,14 @@ class GoTunnelAdapter(
         socketProtector: ((Int) -> Boolean)? = null,
         ssConfigJson: String = "",
         proxyProtocol: String = "",
-        proxyConfigJson: String = ""
+        proxyConfigJson: String = "",
+        isCurrent: () -> Boolean = { true },
     ) {
-        if (isRunning) return
-        isRunning = true
+        val token = synchronized(lock) {
+            if (isRunning) return
+            isRunning = true
+            ++startCount
+        }
 
         try {
             if (proxyProtocol.isNotEmpty() && proxyConfigJson.isNotEmpty()) {
@@ -336,7 +345,28 @@ class GoTunnelAdapter(
         updateTries()
         updateCosmeticRules()
 
-        val fd = vpnInterface.fd
+        val tun = claimTunnel(vpnInterface, token, isCurrent) ?: return
+        tun.use { startEngine(it.fd, wgConfigJson, mitmMode, socketProtector) }
+    }
+
+    /**
+     * Dups the session's TUN for Go unless a stop landed during setup. Go never sees the session's own fd, which a
+     * stop closes and the system can hand to an unrelated open before Go dups it.
+     */
+    private fun claimTunnel(
+        vpnInterface: android.os.ParcelFileDescriptor,
+        token: Long,
+        isCurrent: () -> Boolean,
+    ): android.os.ParcelFileDescriptor? {
+        val owned = synchronized(lock) { isRunning && token == startCount }
+        val tun = if (owned && isCurrent()) runCatching { vpnInterface.dup() }.getOrNull() else null
+        if (tun != null) return tun
+        Timber.w("VPN session stopped during engine setup, not starting the engine")
+        synchronized(lock) { if (token == startCount) isRunning = false }
+        return null
+    }
+
+    private fun startEngine(fd: Int, wgConfigJson: String, mitmMode: Boolean, socketProtector: ((Int) -> Boolean)?) {
         Timber.d("Starting Go tunnel engine with fd=$fd, wg=${wgConfigJson.isNotEmpty()}")
 
         // Create socket protector that delegates to VpnService.protect() (if provided)
@@ -357,6 +387,12 @@ class GoTunnelAdapter(
         if (wgConfigJson.isNotEmpty()) {
             Timber.d("Starting Go tunnel engine in WIREGUARD mode (fd=$fd)")
             engine.start(fd.toLong(), protector, wgConfigJson)
+            // start blocks until stop(); it returns early with a reason when WireGuard never came up.
+            val wgError = engine.wireGuardError()
+            if (wgError.isNotEmpty()) {
+                isRunning = false
+                throw WireGuardConfigException(WgConfigIssue.EngineRejected(wgError))
+            }
         } else {
             Timber.d("Starting Go tunnel engine in FULL-TUNNEL mode (fd=$fd, mitm=$mitmMode)")
             engine.startFull(fd.toLong(), protector)

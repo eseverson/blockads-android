@@ -4,7 +4,8 @@ import android.os.Build
 import app.pwhs.blockads.data.datastore.AppPreferences
 import app.pwhs.blockads.data.entities.WireGuardConfig
 import app.pwhs.blockads.utils.SubnetDecomposer
-import timber.log.Timber
+import app.pwhs.blockads.utils.WgConfigIssue
+import app.pwhs.blockads.utils.malformedAddresses
 
 /** Pure computation of the tunnel shape; endpoint DNS resolution is injected so tests stay offline. */
 object TunnelPlanner {
@@ -24,19 +25,17 @@ object TunnelPlanner {
         input: TunnelPlanInput,
         resolveEndpoints: (WireGuardConfig) -> WireGuardConfig = { it },
     ): TunnelPlan {
-        val isWireGuardMode = input.routingMode == AppPreferences.ROUTING_MODE_WIREGUARD
         var resolvedWgConfigJson = ""
-        val wgConfig: WireGuardConfig? = if (isWireGuardMode) {
-            input.wgConfigJson?.let {
-                try {
-                    val resolved = resolveEndpoints(WireGuardConfig.fromJson(it))
-                    resolvedWgConfigJson = resolved.toJson()
-                    resolved
-                } catch (e: Exception) {
-                    Timber.e(e, "Failed to parse WireGuard config, falling back to direct")
-                    null
-                }
+        val wgConfig: WireGuardConfig? = if (input.routingMode == AppPreferences.ROUTING_MODE_WIREGUARD) {
+            // Fail closed: a direct tunnel here would carry traffic the user expects to be tunneled.
+            val resolved = input.wgConfigJson
+                ?.let { runCatching { resolveEndpoints(WireGuardConfig.fromJson(it)) }.getOrNull() }
+                ?: throw WireGuardConfigException(WgConfigIssue.NoUsableProfile)
+            malformedAddresses(resolved.interfaceConfig.address).takeIf { it.isNotEmpty() }?.let {
+                throw WireGuardConfigException(WgConfigIssue.MalformedAddress(it))
             }
+            resolvedWgConfigJson = resolved.toJson()
+            resolved
         } else null
 
         val base = if (wgConfig != null) wireGuardPlan(wgConfig, input) else directPlan(input)
@@ -46,7 +45,6 @@ object TunnelPlanner {
             // underlying network, which is what breaks wireless Android Auto.
             allowBypass = wgConfig == null || input.allowAppBypass,
             resolvedWgConfigJson = resolvedWgConfigJson,
-            fellBackToDirect = isWireGuardMode && wgConfig == null,
         )
     }
 
@@ -76,7 +74,6 @@ object TunnelPlanner {
             allowBypass = false,
             resolvedWgConfigJson = "",
             isWireGuard = true,
-            fellBackToDirect = false,
         )
     }
 
@@ -93,7 +90,6 @@ object TunnelPlanner {
         allowBypass = true,
         resolvedWgConfigJson = "",
         isWireGuard = false,
-        fellBackToDirect = false,
     )
 
     private fun ipv4Routes(excludeLan: Boolean): List<TunnelRoute> =

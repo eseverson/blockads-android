@@ -1,17 +1,21 @@
 package app.pwhs.blockads.service
 
+import app.pwhs.blockads.service.vpn.WireGuardConfigException
 import app.pwhs.blockads.testutil.ShadowGoSeq
 import app.pwhs.blockads.testutil.awaitTrue
 import app.pwhs.blockads.utils.AppNameResolver
+import app.pwhs.blockads.utils.WgConfigIssue
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Ignore
 import org.junit.Test
@@ -19,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [ShadowGoSeq::class], instrumentedPackages = ["go", "tunnel"])
@@ -77,6 +82,57 @@ class GoTunnelAdapterTest {
         verify { f.engine.stop() }
         f.adapter.start(f.tunFd)
         verify(exactly = 2) { f.engine.startFull(any(), any()) }
+    }
+
+    @Test
+    fun `go gets its own dup of the tunnel, closed once the engine returns`() {
+        f.adapter.start(f.tunFd)
+        verifyOrder {
+            f.engine.startFull(42L, any())
+            f.goFd.close()
+        }
+        verify(exactly = 0) { f.tunFd.close() }
+    }
+
+    @Test
+    fun `a stop during setup never hands the tunnel to go`() {
+        every { f.filterRepo.getAdTriePath() } answers { f.adapter.stop(); "" }
+        f.adapter.start(f.tunFd)
+        verify(exactly = 0) { f.engine.startFull(any(), any()) }
+
+        every { f.filterRepo.getAdTriePath() } returns ""
+        f.adapter.start(f.tunFd)
+        verify(exactly = 1) { f.engine.startFull(42L, any()) }
+    }
+
+    @Test
+    fun `a session that ended during setup never hands the tunnel to go`() {
+        f.adapter.start(f.tunFd, isCurrent = { false })
+        verify(exactly = 0) { f.tunFd.dup() }
+        verify(exactly = 0) { f.engine.startFull(any(), any()) }
+
+        f.adapter.start(f.tunFd)
+        verify(exactly = 1) { f.engine.startFull(42L, any()) }
+    }
+
+    @Test
+    fun `a tunnel closed during setup never reaches go`() {
+        every { f.tunFd.dup() } throws IOException("closed")
+        f.adapter.start(f.tunFd)
+        verify(exactly = 0) { f.engine.startFull(any(), any()) }
+    }
+
+    @Test
+    fun `a wireguard start the engine refuses throws and leaves the adapter restartable`() {
+        every { f.engine.wireGuardError() } returns "config parse: bad key"
+        val e = assertThrows(WireGuardConfigException::class.java) {
+            f.adapter.start(f.tunFd, wgConfigJson = "{\"wg\":1}")
+        }
+        assertEquals(WgConfigIssue.EngineRejected("config parse: bad key"), e.issue)
+
+        every { f.engine.wireGuardError() } returns ""
+        f.adapter.start(f.tunFd, wgConfigJson = "{\"wg\":1}")
+        verify(exactly = 2) { f.engine.start(42L, any(), "{\"wg\":1}") }
     }
 
     @Test

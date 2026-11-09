@@ -34,6 +34,16 @@ val WireGuardProfile.configIssue: WgConfigIssue? get() = wgRoutingFromPeers(conf
 sealed interface WgConfigIssue {
     data object NoAllowedIps : WgConfigIssue
     data class MalformedAllowedIps(val entries: List<String>) : WgConfigIssue
+    /** WireGuard mode is on but there is no active profile, or its config cannot be read. */
+    data object NoUsableProfile : WgConfigIssue
+    data class MalformedAddress(val entries: List<String>) : WgConfigIssue
+    /** The tunnel engine could not bring WireGuard up; [reason] is its error. */
+    data class EngineRejected(val reason: String) : WgConfigIssue
+}
+
+/** Interface Address entries that are neither an IP nor IP/prefix; VpnService.Builder would throw on them. */
+fun malformedAddresses(addresses: List<String>): List<String> = addresses.filter {
+    (if ('/' in it) WireGuardValidators.cidr(it) else WireGuardValidators.ip(it)) != null
 }
 
 /** TUN routes from the union of the peers' AllowedIPs, as wg-quick does; deduplicated, order preserved. */
