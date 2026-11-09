@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"strings"
 )
 
@@ -180,7 +181,12 @@ func BuildIpcConfig(cfg *WgConfig) (string, error) {
 		}
 
 		if peer.Endpoint != nil && *peer.Endpoint != "" {
-			sb.WriteString(fmt.Sprintf("endpoint=%s\n", *peer.Endpoint))
+			// Parsed as wireguard-go's bind does, so no raw value reaches the line-based UAPI.
+			ep, err := netip.ParseAddrPort(strings.TrimSpace(*peer.Endpoint))
+			if err != nil {
+				return "", fmt.Errorf("peer endpoint: %w", err)
+			}
+			sb.WriteString(fmt.Sprintf("endpoint=%s\n", ep))
 		}
 
 		if peer.PersistentKeepalive != nil && *peer.PersistentKeepalive > 0 {
@@ -189,13 +195,41 @@ func BuildIpcConfig(cfg *WgConfig) (string, error) {
 
 		for _, allowedIP := range peer.AllowedIPs {
 			allowedIP = strings.TrimSpace(allowedIP)
-			if allowedIP != "" {
-				sb.WriteString(fmt.Sprintf("allowed_ip=%s\n", allowedIP))
+			if allowedIP == "" {
+				continue
 			}
+			prefix, err := parseAllowedIP(allowedIP)
+			if err != nil {
+				return "", fmt.Errorf("peer allowed_ip: %w", err)
+			}
+			sb.WriteString(fmt.Sprintf("allowed_ip=%s\n", prefix))
 		}
 	}
 
 	return sb.String(), nil
+}
+
+// parseAllowedIP canonicalizes an entry as WireGuardRouting.kt does: a bare
+// address becomes a host route, host bits are masked, zones and 4-in-6 are refused.
+func parseAllowedIP(s string) (netip.Prefix, error) {
+	if !strings.Contains(s, "/") {
+		addr, err := netip.ParseAddr(s)
+		if err != nil {
+			return netip.Prefix{}, err
+		}
+		if addr.Zone() != "" {
+			return netip.Prefix{}, fmt.Errorf("%q: zone not allowed", s)
+		}
+		s = netip.PrefixFrom(addr, addr.BitLen()).String()
+	}
+	prefix, err := netip.ParsePrefix(s)
+	if err != nil {
+		return netip.Prefix{}, err
+	}
+	if prefix.Addr().Is4In6() {
+		return netip.Prefix{}, fmt.Errorf("%q: IPv4-mapped address", s)
+	}
+	return prefix.Masked(), nil
 }
 
 func base64ToHex(b64 string) (string, error) {

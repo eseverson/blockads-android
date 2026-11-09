@@ -231,6 +231,7 @@ func (e *Engine) Stop() {
 		stack.Stop()
 	}
 	e.StopTailscale()
+	resetConnLogCaches()
 }
 
 // IsRunning returns whether the engine is currently running.

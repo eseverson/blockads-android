@@ -3,6 +3,7 @@ package tunnel
 import (
 	"net"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -162,9 +163,11 @@ func TestReportConnectionLabels(t *testing.T) {
 type blockingPackageResolver struct {
 	slowUID int
 	release chan struct{}
+	calls   atomic.Int32
 }
 
 func (b *blockingPackageResolver) PackageForUid(uid int) string {
+	b.calls.Add(1)
 	if uid == b.slowUID {
 		<-b.release
 	}
@@ -172,9 +175,7 @@ func (b *blockingPackageResolver) PackageForUid(uid int) string {
 }
 
 // A binder call that hangs for one UID must not stall lookups for others.
-// packageForUidCached serializes every lookup behind one global mutex.
 func TestSlowPackageLookupDoesNotBlockOtherUIDs(t *testing.T) {
-	t.Skip("known bug: packageForUidCached holds one global mutex across the binder call, so one slow UID blocks all others")
 	resetConnLogState()
 	r := &blockingPackageResolver{slowUID: 10001, release: make(chan struct{})}
 	defer close(r.release)
@@ -190,11 +191,26 @@ func TestSlowPackageLookupDoesNotBlockOtherUIDs(t *testing.T) {
 	}
 }
 
-// conn_log.go documents both caches as "cleared on engine stop"; only
-// StartFull clears them, so a Start (non-full) session with stack MITM keeps
-// the previous session's dedup set and uid→package map.
+// Concurrent misses for the same UID share one binder call.
+func TestConcurrentPackageLookupsShareOneCall(t *testing.T) {
+	resetConnLogState()
+	r := &blockingPackageResolver{slowUID: 10003, release: make(chan struct{})}
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() { defer wg.Done(); packageForUidCached(r, 10003) }()
+	}
+	time.Sleep(20 * time.Millisecond)
+	close(r.release)
+	wg.Wait()
+	if got := r.calls.Load(); got != 1 {
+		t.Errorf("resolver called %d times for one UID, want 1", got)
+	}
+}
+
+// Both caches are cleared on Stop, so a Start (non-full) session with stack
+// MITM doesn't inherit the previous session's dedup set and uid→package map.
 func TestConnLogCachesClearedOnStop(t *testing.T) {
-	t.Skip("known bug: Stop never clears connLogSeen or uidPackageCache")
 	resetConnLogState()
 	e := NewEngine()
 	e.SetUIDResolver(&countingUIDResolver{uid: 10400})

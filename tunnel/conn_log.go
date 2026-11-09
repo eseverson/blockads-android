@@ -3,6 +3,7 @@ package tunnel
 import (
 	"fmt"
 	"sync"
+	"time"
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -39,44 +40,65 @@ func (e *Engine) appNameForFlow(flow flowID, protocol int) string {
 	return packageForUidCached(r, uid)
 }
 
-var pkgLookupMu sync.Mutex
+// uidPackageMissTTL is how long an empty lookup is cached. The Kotlin resolver
+// returns "" both for "no package" and for a thrown call, so it must not stick.
+var uidPackageMissTTL = 30 * time.Second
+
+// pkgLookup is one UID's package lookup: in flight until done closes, then
+// cached. Concurrent misses for the same UID share it; other UIDs don't wait.
+type pkgLookup struct {
+	done    chan struct{}
+	pkg     string
+	retryAt time.Time
+}
 
 // packageForUidCached resolves a UID to its package name through
 // [uidPackageCache], so repeated flows from the same app don't each pay a
 // getPackagesForUid binder call.
-//
-// Only successful lookups are cached. The Kotlin resolver returns "" both for
-// "no package owns this UID" and for a thrown PackageManager call, so caching
-// the empty result would pin a UID to "unknown" for the whole session over a
-// single transient failure.
 func packageForUidCached(r AppUidResolver, uid int) string {
-	if cached, ok := uidPackageCache.Load(uid); ok {
-		return cached.(string)
+	for {
+		v, ok := uidPackageCache.Load(uid)
+		if !ok {
+			l := &pkgLookup{done: make(chan struct{})}
+			if v, ok = uidPackageCache.LoadOrStore(uid, l); !ok {
+				l.resolve(r, uid)
+				return l.pkg
+			}
+		}
+		l := v.(*pkgLookup)
+		<-l.done
+		if l.pkg != "" || time.Now().Before(l.retryAt) {
+			return l.pkg
+		}
+		uidPackageCache.CompareAndDelete(uid, l)
 	}
-	pkgLookupMu.Lock()
-	defer pkgLookupMu.Unlock()
-	// Double check after lock
-	if cached, ok := uidPackageCache.Load(uid); ok {
-		return cached.(string)
+}
+
+func (l *pkgLookup) resolve(r AppUidResolver, uid int) {
+	defer close(l.done)
+	l.pkg = r.PackageForUid(uid)
+	if l.pkg == "" {
+		l.retryAt = time.Now().Add(uidPackageMissTTL)
 	}
-	pkg := r.PackageForUid(uid)
-	if pkg != "" {
-		uidPackageCache.Store(uid, pkg)
-	}
-	return pkg
 }
 
 // connLogSeen dedups connection-log entries by app+dest tuple so a page
 // opening many flows to the same server doesn't flood the log. The app stays
 // in the key: two apps talking to the same CDN IP are two things the user
-// wants to see. Cleared on engine stop (a fresh Engine per VPN session).
+// wants to see. Cleared on engine start and stop.
 var connLogSeen sync.Map // key string -> struct{}
 
 // uidPackageCache memoizes uid→package so a burst of flows from the same app
 // (a page load opens dozens) costs one getPackagesForUid binder call instead
 // of one per flow. UIDs are stable for an app's install lifetime, and the
-// cache dies with the engine, so staleness isn't a concern.
-var uidPackageCache sync.Map // int -> string
+// cache is cleared with each session, so staleness isn't a concern.
+var uidPackageCache sync.Map // int -> *pkgLookup
+
+// resetConnLogCaches gives a new session a fresh dedup set and uid→package map.
+func resetConnLogCaches() {
+	connLogSeen.Clear()
+	uidPackageCache.Clear()
+}
 
 // logConnection reports a connection to the DNS-log callback so it shows in
 // the app's log screen (marked blockedBy="connection"). Deduped per

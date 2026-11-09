@@ -145,21 +145,29 @@ func TestLogConnectionCachesPackageLookup(t *testing.T) {
 	}
 }
 
-// A failed package lookup must not be cached — the Kotlin resolver returns ""
-// both for "no package" and for a thrown PackageManager call, so caching it
-// would pin the UID to "unknown" for the rest of the session.
-func TestPackageLookupFailureIsNotCached(t *testing.T) {
+// A failed package lookup is cached only briefly — the Kotlin resolver returns
+// "" both for "no package" and for a thrown PackageManager call, so pinning it
+// would leave the UID "unknown" for the rest of the session, while not caching
+// it at all costs a binder call on every flow from a package-less UID.
+func TestPackageLookupFailureIsCachedBriefly(t *testing.T) {
 	resetConnLogState()
+	old := uidPackageMissTTL
+	uidPackageMissTTL = 50 * time.Millisecond
+	t.Cleanup(func() { uidPackageMissTTL = old })
 
 	failing := &countingPackageResolver{pkg: ""}
-	if got := packageForUidCached(failing, 10123); got != "" {
-		t.Fatalf("first lookup returned %q, want empty", got)
+	for i := 0; i < 2; i++ {
+		if got := packageForUidCached(failing, 10123); got != "" {
+			t.Fatalf("lookup returned %q, want empty", got)
+		}
 	}
-	if got := packageForUidCached(failing, 10123); got != "" {
-		t.Fatalf("second lookup returned %q, want empty", got)
+	if got := failing.calls.Load(); got != 1 {
+		t.Errorf("resolver called %d times within the miss TTL, want 1", got)
 	}
+	time.Sleep(60 * time.Millisecond)
+	packageForUidCached(failing, 10123)
 	if got := failing.calls.Load(); got != 2 {
-		t.Errorf("resolver called %d times, want 2 (empty results must be retried)", got)
+		t.Errorf("resolver called %d times after the miss TTL, want 2 (empty results must be retried)", got)
 	}
 
 	// A later success is cached.
