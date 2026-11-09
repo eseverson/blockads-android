@@ -14,14 +14,17 @@ import app.pwhs.blockads.data.dao.FilterListDao
 import app.pwhs.blockads.data.entities.FilterList
 import app.pwhs.blockads.data.repository.FilterListRepository
 import app.pwhs.blockads.service.ServiceController
+import app.pwhs.blockads.utils.FilterPairInstaller
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
 
 /**
  * WorkManager worker for local .trie/.bloom compilation.
@@ -89,6 +92,7 @@ class FilterCompileWorker(
                 for (u in urls) {
                     Timber.d("FilterCompileWorker: downloading $u")
                     val response = client.get(u)
+                    if (!response.status.isSuccess()) throw IOException("HTTP ${response.status.value} for $u")
                     val channel = response.bodyAsChannel()
                     val buffer = ByteArray(8 * 1024)
                     while (!channel.isClosedForRead) {
@@ -105,10 +109,8 @@ class FilterCompileWorker(
                 tempFile.absolutePath, tempTrie.absolutePath, tempBloom.absolutePath
             ).toInt()
 
-            if (ruleCount == 0) {
-                showResultNotification(name, false, "No valid domains found")
-                return Result.failure()
-            }
+            // Throw so the catch below also removes the placeholder row.
+            if (ruleCount == 0) error("No valid domains found")
 
             val hasCss = tempCss.exists() && tempCss.length() > 0
             val hasScriptlets = tempScriptlets.exists() && tempScriptlets.length() > 0
@@ -161,8 +163,9 @@ class FilterCompileWorker(
             }
 
             // Move compiled files to final location
-            File(remoteFilterDir, "$filterId.trie").let { tempTrie.copyTo(it, overwrite = true) }
-            File(remoteFilterDir, "$filterId.bloom").let { tempBloom.copyTo(it, overwrite = true) }
+            FilterPairInstaller.install(
+                tempTrie, tempBloom, File(remoteFilterDir, "$filterId.trie"), File(remoteFilterDir, "$filterId.bloom")
+            )
             if (hasCss) {
                 tempCss.copyTo(File(remoteFilterDir, "$filterId.css"), overwrite = true)
             }

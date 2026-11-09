@@ -2,6 +2,7 @@ package app.pwhs.blockads.data.remote
 
 import android.content.Context
 import app.pwhs.blockads.data.entities.FilterList
+import app.pwhs.blockads.utils.FilterPairInstaller
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsChannel
@@ -42,6 +43,7 @@ class FilterDownloadManager(
             val cssFile = File(filterDir, "${filter.id}.css")
             val scriptletFile = File(filterDir, "${filter.id}.scriptlets")
             val modulesFile = File(filterDir, "${filter.id}.modules.json")
+            FilterPairInstaller.recover(trieFile, bloomFile)
 
             if (!forceUpdate && bloomFile.exists() && bloomFile.length() > 0 && trieFile.exists() && trieFile.length() > 0) {
                 Timber.d("Filter ${filter.id} already cached locally")
@@ -78,8 +80,8 @@ class FilterDownloadManager(
                 }
             }
 
-            val bloomPath = if (filter.bloomUrl.isNotEmpty()) downloadFile(filter.bloomUrl, bloomFile, forceUpdate) else null
-            val triePath = if (filter.trieUrl.isNotEmpty()) downloadFile(filter.trieUrl, trieFile, forceUpdate) else null
+            val pairReady = filter.bloomUrl.isNotEmpty() && filter.trieUrl.isNotEmpty() &&
+                downloadPair(filter.trieUrl, filter.bloomUrl, trieFile, bloomFile)
 
             var cssPath: String? = null
             if (filter.cssUrl.isNotEmpty()) {
@@ -91,8 +93,8 @@ class FilterDownloadManager(
                 scriptletPath = downloadFile(filter.scriptletsUrl, scriptletFile, forceUpdate)
             }
 
-            if (bloomPath != null && triePath != null) {
-                Result.success(DownloadedFilterPaths(bloomPath, triePath, cssPath, scriptletPath))
+            if (pairReady) {
+                Result.success(DownloadedFilterPaths(bloomFile.absolutePath, trieFile.absolutePath, cssPath, scriptletPath))
             } else {
                 Result.failure(Exception("Failed to download core filter files (.bloom or .trie) for ${filter.id}"))
             }
@@ -111,6 +113,8 @@ class FilterDownloadManager(
         modulesFile: File
     ): Boolean = withContext(Dispatchers.IO) {
         val tempZip = File(filterDir, "temp_${System.currentTimeMillis()}.zip")
+        // Extract beside the cache and swap in only after every entry succeeds.
+        val staged = mutableMapOf<File, File>()
         try {
             Timber.d("Downloading filter zip from $url")
             val response = client.get(url)
@@ -141,12 +145,22 @@ class FilterDownloadManager(
                         else -> null
                     }
                     targetFile?.let { out ->
+                        val tmp = staged.getOrPut(out) { File(out.parent, "${out.name}.ziptmp") }
                         zip.getInputStream(entry).use { input ->
-                            FileOutputStream(out).use { output ->
+                            FileOutputStream(tmp).use { output ->
                                 input.copyTo(output)
                             }
                         }
                     }
+                }
+            }
+            val newTrie = staged[trieFile]
+            val newBloom = staged[bloomFile]
+            if (newTrie == null || newBloom == null) throw java.io.IOException("Zip lacks a .trie or .bloom")
+            FilterPairInstaller.install(newTrie, newBloom, trieFile, bloomFile)
+            for ((out, tmp) in staged) {
+                if (out != trieFile && out != bloomFile && !tmp.renameTo(out)) {
+                    throw java.io.IOException("Failed to replace ${out.name}")
                 }
             }
             Timber.d("Successfully extracted zip for filter")
@@ -156,6 +170,7 @@ class FilterDownloadManager(
             false
         } finally {
             tempZip.delete()
+            staged.values.forEach { it.delete() }
         }
     }
 
@@ -174,18 +189,52 @@ class FilterDownloadManager(
             return destFile.absolutePath
         }
 
+        val tempFile = File(destFile.parent, "${destFile.name}.tmp")
         return try {
-            Timber.d("Downloading from $url to ${destFile.name}")
-            val response = client.get(url)
-            if (response.status.value !in 200..299) {
-                Timber.e("HTTP ${response.status.value} downloading $url")
-                return null
+            if (!fetch(url, tempFile)) return null
+            if (tempFile.renameTo(destFile)) {
+                Timber.d("Successfully downloaded to ${destFile.absolutePath}")
+                destFile.absolutePath
+            } else {
+                Timber.e("Failed to rename temp file to ${destFile.name}")
+                null
             }
-            val channel = response.bodyAsChannel()
+        } finally {
+            tempFile.delete()
+        }
+    }
 
-            val tempFile = File(destFile.parent, "${destFile.name}.tmp")
+    /** Downloads both halves of a .trie/.bloom pair before swapping either into place. */
+    private suspend fun downloadPair(trieUrl: String, bloomUrl: String, trieFile: File, bloomFile: File): Boolean {
+        // Custom filters use "local://" sentinel URLs — files are already on disk
+        if (trieUrl.startsWith("local://") || bloomUrl.startsWith("local://")) {
+            return trieFile.length() > 0 && bloomFile.length() > 0
+        }
+        val tempTrie = File(filterDir, "${trieFile.name}.tmp")
+        val tempBloom = File(filterDir, "${bloomFile.name}.tmp")
+        return try {
+            if (!fetch(trieUrl, tempTrie) || !fetch(bloomUrl, tempBloom)) return false
+            FilterPairInstaller.install(tempTrie, tempBloom, trieFile, bloomFile)
+            true
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to install ${trieFile.name} and ${bloomFile.name}")
+            false
+        } finally {
+            tempTrie.delete()
+            tempBloom.delete()
+        }
+    }
+
+    private suspend fun fetch(url: String, out: File): Boolean = try {
+        Timber.d("Downloading from $url to ${out.name}")
+        val response = client.get(url)
+        if (response.status.value !in 200..299) {
+            Timber.e("HTTP ${response.status.value} downloading $url")
+            false
+        } else {
+            val channel = response.bodyAsChannel()
             withContext(Dispatchers.IO) {
-                FileOutputStream(tempFile).use { output ->
+                FileOutputStream(out).use { output ->
                     val buffer = ByteArray(8 * 1024)
                     var bytesRead: Int
                     while (channel.readAvailable(buffer).also { bytesRead = it } >= 0) {
@@ -195,19 +244,11 @@ class FilterDownloadManager(
                     }
                 }
             }
-
-            if (tempFile.renameTo(destFile)) {
-                Timber.d("Successfully downloaded to ${destFile.absolutePath}")
-                destFile.absolutePath
-            } else {
-                Timber.e("Failed to rename temp file to ${destFile.name}")
-                tempFile.delete()
-                null
-            }
-        } catch (e: Exception) {
-            Timber.e(e, "Failed to download $url")
-            null
+            true
         }
+    } catch (e: Exception) {
+        Timber.e(e, "Failed to download $url")
+        false
     }
 
     /**

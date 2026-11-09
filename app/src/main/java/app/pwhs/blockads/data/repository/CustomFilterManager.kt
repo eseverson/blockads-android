@@ -8,6 +8,7 @@ import app.pwhs.blockads.data.dao.FilterListDao
 import app.pwhs.blockads.data.entities.FilterList
 import app.pwhs.blockads.data.remote.api.CustomFilterApi
 import app.pwhs.blockads.data.remote.api.CustomFilterException
+import app.pwhs.blockads.utils.FilterPairInstaller
 import app.pwhs.blockads.utils.ZipUtils
 import app.pwhs.blockads.worker.FilterCompileWorker
 import io.ktor.client.HttpClient
@@ -19,6 +20,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
 
 class CustomFilterManager(
     private val context: Context,
@@ -51,6 +53,7 @@ class CustomFilterManager(
             return@withContext Result.failure(CustomFilterException("No URLs provided"))
         }
         val combinedUrl = cleanUrls.joinToString("\n")
+        var insertedRow: Long? = null
 
         try {
             val existing = filterListDao.getByOriginalUrl(combinedUrl)
@@ -109,12 +112,13 @@ class CustomFilterManager(
             )
 
             val insertedId = filterListDao.insert(filterEntity)
+            insertedRow = insertedId
             val copied = copyExtractedArtifacts(extractedFiles, insertedId)
 
             val updatedEntity = filterEntity.copy(
                 id = insertedId,
-                bloomUrl = if (copied.hasBloom) "local://$insertedId.bloom" else "",
-                trieUrl = if (copied.hasTrie) "local://$insertedId.trie" else "",
+                bloomUrl = "local://$insertedId.bloom",
+                trieUrl = "local://$insertedId.trie",
                 cssUrl = if (copied.hasCss) "local://$insertedId.css" else "",
                 scriptletsUrl = if (copied.hasScriptlets) "local://$insertedId.scriptlets" else "",
             )
@@ -125,6 +129,7 @@ class CustomFilterManager(
             Result.success(updatedEntity)
         } catch (e: Exception) {
             Timber.e(e, "Failed to add custom filter via API, trying local compile")
+            localCompiler.discardPartialInsert(insertedRow)
             addCustomFilterLocally(cleanUrls, displayName, category)
         }
     }
@@ -211,8 +216,8 @@ class CustomFilterManager(
                 category = finalCategory,
                 ruleCount = ruleCount,
                 domainCount = ruleCount,
-                bloomUrl = if (copied.hasBloom) "local://${filter.id}.bloom" else filter.bloomUrl,
-                trieUrl = if (copied.hasTrie) "local://${filter.id}.trie" else filter.trieUrl,
+                bloomUrl = "local://${filter.id}.bloom",
+                trieUrl = "local://${filter.id}.trie",
                 cssUrl = if (copied.hasCss) "local://${filter.id}.css" else filter.cssUrl,
                 scriptletsUrl = if (copied.hasScriptlets) "local://${filter.id}.scriptlets" else filter.scriptletsUrl,
                 lastUpdated = System.currentTimeMillis()
@@ -342,8 +347,6 @@ class CustomFilterManager(
     }
 
     private data class CopiedArtifacts(
-        val hasTrie: Boolean,
-        val hasBloom: Boolean,
         val hasCss: Boolean,
         val hasScriptlets: Boolean
     )
@@ -355,16 +358,17 @@ class CustomFilterManager(
         val cssFile = extractedFiles.find { it.extension == "css" }
         val scriptletsFile = extractedFiles.find { it.extension == "scriptlets" }
         val modulesFile = extractedFiles.find { it.name.endsWith(".modules.json") }
+        // A build archive missing either binary would never load, or would pair with a stale one.
+        if (trieFile == null || bloomFile == null) throw IOException("Build archive lacks a .trie or .bloom file")
 
-        trieFile?.copyTo(File(remoteFilterDir, "$filterId.trie"), overwrite = true)
-        bloomFile?.copyTo(File(remoteFilterDir, "$filterId.bloom"), overwrite = true)
+        FilterPairInstaller.install(
+            trieFile, bloomFile, File(remoteFilterDir, "$filterId.trie"), File(remoteFilterDir, "$filterId.bloom")
+        )
         cssFile?.copyTo(File(remoteFilterDir, "$filterId.css"), overwrite = true)
         scriptletsFile?.copyTo(File(remoteFilterDir, "$filterId.scriptlets"), overwrite = true)
         modulesFile?.copyTo(File(remoteFilterDir, "$filterId.modules.json"), overwrite = true)
 
         return CopiedArtifacts(
-            hasTrie = trieFile != null,
-            hasBloom = bloomFile != null,
             hasCss = cssFile != null,
             hasScriptlets = scriptletsFile != null
         )
