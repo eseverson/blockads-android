@@ -11,8 +11,9 @@ object WireGuardValidators {
 
     /** WireGuard keys are 32 raw bytes encoded as 44-char base64 ending with '='. */
     fun key(value: String, fieldLabel: String, optional: Boolean = false): String? {
-        if (value.isEmpty()) return if (optional) null else "$fieldLabel is required"
-        return if (base64Regex.matches(value)) null else "$fieldLabel must be a 44-char base64 key"
+        val v = value.trim()
+        if (v.isEmpty()) return if (optional) null else "$fieldLabel is required"
+        return if (base64Regex.matches(v)) null else "$fieldLabel must be a 44-char base64 key"
     }
 
     /** "ip/prefix" — IPv4 or IPv6, prefix in valid range. */

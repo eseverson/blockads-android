@@ -13,7 +13,7 @@ import java.nio.charset.StandardCharsets
  *
  * Handles:
  * - [Interface] and multiple [Peer] sections
- * - Comments (lines starting with #)
+ * - Comments (from # to end of line, as wg(8) does) and a leading UTF-8 BOM
  * - Empty / blank lines
  * - Whitespace around keys and values
  * - wireguard:// URIs
@@ -75,11 +75,11 @@ object WireGuardConfigParser {
         val peers = mutableListOf<PeerBuilder>()
         var currentPeer: PeerBuilder? = null
 
-        for (line in raw.lines()) {
-            val trimmed = line.trim()
+        for (line in raw.removePrefix("\uFEFF").lines()) {
+            val trimmed = line.substringBefore('#').trim()
 
             // Skip empty lines and comments
-            if (trimmed.isEmpty() || trimmed.startsWith("#")) continue
+            if (trimmed.isEmpty()) continue
 
             // Check for section headers
             val sectionMatch = sectionRegex.find(trimmed)
