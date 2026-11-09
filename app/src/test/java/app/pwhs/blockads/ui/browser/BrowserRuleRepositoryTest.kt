@@ -113,12 +113,19 @@ class BrowserRuleRepositoryTest {
         assertEquals(listOf("https://mirror.test/rules.json"), requested)
     }
 
-    @Ignore("Suspected: a lower version with more domains is applied, then dropped on restart because getActivePackage prefers the bundled version")
     @Test
     fun `lower version with more domains is not applied`() = runTest {
         serve(body = json(BrowserRulePackage(version = 3, adDomains = listOf("1", "2", "3"))))
         val r = repo(StandardTestDispatcher(testScheduler))
         assertEquals(false, r.checkAndUpdate().getOrThrow())
+        verify(exactly = 0) { storage.savePackage(any()) }
+    }
+
+    @Test
+    fun `same version with more domains is applied`() = runTest {
+        serve(body = json(BrowserRulePackage(version = 17, adDomains = listOf("1", "2", "3"))))
+        val r = repo(StandardTestDispatcher(testScheduler))
+        assertTrue(r.checkAndUpdate().getOrThrow())
     }
 
     @Test
