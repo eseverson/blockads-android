@@ -55,6 +55,7 @@ class VpnSessionController(
         private const val LATE_ENGINE_STOP_POLL_MS = 100L
         private const val LATE_ENGINE_STOP_RETRIES = 30
         private const val BOOT_NETWORK_WAIT_MS = 60_000L
+        private const val RESUME_RETRY_INTERVAL_MS = 60_000L
     }
 
     val retryManager = VpnRetryManager(maxRetries = 5, maxDelayMs = 60000L)
@@ -166,6 +167,7 @@ class VpnSessionController(
                 connectingPhase = host.getString(R.string.vpn_phase_establishing)
                 host.updateNotification()
 
+                val resuming = afterTeardown != null || isReconnecting
                 var established: TunnelResult.Success? = null
                 while (isActive && established == null && retryManager.shouldRetry()) {
                     when (val tunnelRes = establishTunnel(config.whitelistedApps)) {
@@ -186,6 +188,7 @@ class VpnSessionController(
                         host.updateNotification()
                         retryManager.waitForRetry()
                     }
+                    if (established == null && !retryManager.shouldRetry() && resuming) awaitResumeRetry()
                 }
 
                 if (established == null) {
@@ -281,6 +284,20 @@ class VpnSessionController(
                 .first()
         }
         if (available == null) Timber.w("No network ${BOOT_NETWORK_WAIT_MS}ms after boot, establishing anyway")
+    }
+
+    /**
+     * A restart or reconnect resumes a session the user turned on, so running out of quick retries (an endpoint that
+     * won't resolve mid-handoff) must not stop it for good: wait for a new default network, or a minute, and go again.
+     */
+    private suspend fun awaitResumeRetry() {
+        Timber.w("VPN re-establish failed ${retryManager.getMaxRetries()} times, waiting for the network to retry")
+        connectingPhase = host.getString(R.string.vpn_phase_waiting_network)
+        host.updateNotification()
+        withTimeoutOrNull(RESUME_RETRY_INTERVAL_MS) { network.networkAvailableFlow.first() }
+        retryManager.reset()
+        connectingPhase = host.getString(R.string.vpn_phase_establishing)
+        host.updateNotification()
     }
 
     private fun isCurrent(id: Long) = synchronized(lock) { id == sessionId }

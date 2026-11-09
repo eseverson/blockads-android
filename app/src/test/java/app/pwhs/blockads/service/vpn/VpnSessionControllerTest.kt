@@ -249,6 +249,49 @@ class VpnSessionControllerTest {
     }
 
     @Test
+    fun `a restart that cannot establish waits for the network instead of stopping`() = session { f ->
+        startRunning(f)
+        f.tunnelResults += List(7) { TunnelResult.Failure } + f.success()
+        f.controller.restart()
+        advanceTimeBy(1_000L + 12_000 + 1)
+        assertEquals(VpnState.STARTING, f.state)
+        assertEquals(1 + 5, f.establishCalls)
+        assertEquals("phase#${R.string.vpn_phase_waiting_network}", f.controller.connectingPhase)
+        assertFalse(false in f.vpnEnabledWrites)
+        assertFalse("stopped-notice" in f.events)
+
+        f.networkAvailableFlow.emit(Unit)
+        advanceUntilIdle()
+        assertEquals(VpnState.RUNNING, f.state)
+        assertEquals(1 + 5 + 3, f.establishCalls)
+    }
+
+    @Test
+    fun `a restart waiting for the network still retries without a network signal`() = session { f ->
+        startRunning(f)
+        f.tunnelResults += List(5) { TunnelResult.Failure } + f.success()
+        f.controller.restart()
+        advanceTimeBy(1_000L + 12_000 + 1)
+        assertEquals(VpnState.STARTING, f.state)
+        advanceTimeBy(60_000)
+        advanceUntilIdle()
+        assertEquals(VpnState.RUNNING, f.state)
+    }
+
+    @Test
+    fun `stop ends a restart that is waiting for the network`() = session { f ->
+        startRunning(f)
+        f.tunnelResults += TunnelResult.Failure
+        f.controller.restart()
+        advanceTimeBy(1_000L + 12_000 + 1)
+        f.controller.stop()
+        advanceUntilIdle()
+        assertEquals(1 + 5, f.establishCalls)
+        f.finalizeStops()
+        assertEquals(VpnState.STOPPED, f.state)
+    }
+
+    @Test
     fun `restart is ignored unless RUNNING or STARTING`() = session { f ->
         f.controller.restart()
         advanceUntilIdle()
