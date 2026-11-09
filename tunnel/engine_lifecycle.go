@@ -17,6 +17,8 @@ func (e *Engine) Start(fd int, protector SocketProtector, wgConfigJSON string) {
 	}
 	e.running = true
 	e.wgErr = ""
+	e.session++
+	gen := e.session
 	e.totalQueries.Store(0)
 	e.blockedQueries.Store(0)
 
@@ -41,7 +43,7 @@ func (e *Engine) Start(fd int, protector SocketProtector, wgConfigJSON string) {
 	dupFd, err := syscall.Dup(fd)
 	if err != nil {
 		logf("Failed to dup TUN fd %d: %v", fd, err)
-		e.running = false
+		e.endSession(gen)
 		return
 	}
 	if err := syscall.SetNonblock(dupFd, true); err != nil {
@@ -51,27 +53,27 @@ func (e *Engine) Start(fd int, protector SocketProtector, wgConfigJSON string) {
 	tunFile := os.NewFile(uintptr(dupFd), "tun")
 	if tunFile == nil {
 		logf("Failed to open TUN fd %d", fd)
-		e.running = false
+		e.endSession(gen)
 		return
 	}
-	// Publish under e.mu: Stop() closes and clears tunFile under it, and
-	// endSession compares against it to tell this session from a newer one.
-	e.mu.Lock()
-	e.tunFile = tunFile
-	e.mu.Unlock()
+	// Once published, a Stop closes tunFile and Run exits on its next read.
+	if !e.publishTun(gen, tunFile) {
+		logf("Engine stopped during setup")
+		return
+	}
 
 	logf("Engine started, reading from TUN fd=%d", fd)
 
 	if wgConfigJSON != "" {
 		logf("WireGuard config provided, initializing...")
-		if err := e.startWireGuard(tunFile, wgConfigJSON); err != nil {
+		if err := e.startWireGuard(gen, tunFile, wgConfigJSON); err != nil {
 			// Fail closed: with no adapter every non-DNS packet is dropped, so
 			// carrying on would report a running engine over a dead tunnel.
 			logf("WireGuard init failed, stopping engine: %v", err)
 			e.mu.Lock()
 			e.wgErr = err.Error()
 			e.mu.Unlock()
-			e.endSession(tunFile)
+			e.endSession(gen)
 			return
 		}
 	} else {
@@ -79,22 +81,23 @@ func (e *Engine) Start(fd int, protector SocketProtector, wgConfigJSON string) {
 	}
 
 	if e.useTcpStack.Load() {
-		if err := e.startTcpStackParallel(); err != nil {
+		if err := e.startTcpStackParallel(gen); err != nil {
 			logf("TcpIpStack parallel start failed, falling back to legacy path: %v", err)
 		}
 	}
 
 	e.interceptor.Run(tunFile)
 
-	// Run also returns on a TUN read error, not just Stop(); clear the
-	// running state so IsRunning reflects a dead engine.
-	e.endSession(tunFile)
+	// Run also returns on a TUN read error, not just Stop(); tear the session
+	// down so the adapter and stack don't outlive it and IsRunning reports
+	// the dead engine.
+	e.stopSession(gen)
 	logf("Engine stopped")
 }
 
 // startWireGuard parses the config and brings up the WireGuard adapter on
-// tunFile.
-func (e *Engine) startWireGuard(tunFile *os.File, wgConfigJSON string) error {
+// tunFile, attaching it only while session gen is still current.
+func (e *Engine) startWireGuard(gen uint64, tunFile *os.File, wgConfigJSON string) error {
 	wgCfg, err := ParseWgConfigJSON(wgConfigJSON)
 	if err != nil {
 		return fmt.Errorf("config parse: %w", err)
@@ -111,7 +114,16 @@ func (e *Engine) startWireGuard(tunFile *os.File, wgConfigJSON string) error {
 		wgAdapter.Stop()
 		return fmt.Errorf("adapter start: %w", err)
 	}
-	e.router.SetAdapter(wgAdapter)
+	e.mu.Lock()
+	current := e.session == gen
+	if current {
+		e.router.SetAdapter(wgAdapter)
+	}
+	e.mu.Unlock()
+	if !current {
+		wgAdapter.Stop()
+		return fmt.Errorf("engine stopped during setup")
+	}
 	logf("WireGuard adapter fully initialized and active")
 
 	if len(wgCfg.Interface.DNS) > 0 {
@@ -142,24 +154,58 @@ func (e *Engine) WireGuardError() string {
 	return e.wgErr
 }
 
-// endSession marks the engine stopped and closes tunFile, unless Stop() has
-// already torn this session down (and a new Start may own the engine).
-func (e *Engine) endSession(tunFile *os.File) {
+// publishTun makes tunFile the engine's TUN if session gen is still current.
+// Otherwise Stop() already ended the session: tunFile is closed and false is
+// returned, so the caller must not use it.
+func (e *Engine) publishTun(gen uint64, tunFile *os.File) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if tunFile == nil || e.tunFile != tunFile {
+	if e.session != gen {
+		tunFile.Close()
+		return false
+	}
+	e.tunFile = tunFile
+	return true
+}
+
+// endSession marks the engine stopped and closes its TUN, unless Stop() has
+// already torn session gen down (and a new Start may own the engine).
+func (e *Engine) endSession(gen uint64) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.session != gen {
 		return
 	}
 	e.running = false
-	e.tunFile = nil
-	tunFile.Close()
+	if e.tunFile != nil {
+		e.tunFile.Close()
+		e.tunFile = nil
+	}
 }
 
 // Stop stops the engine and cleans up all running resources.
 func (e *Engine) Stop() {
 	e.mu.Lock()
+	e.stopAndUnlock()
+}
 
+// stopSession stops the engine only if session gen is still current, so a
+// session that dies on its own cannot tear down a newer one.
+func (e *Engine) stopSession(gen uint64) {
+	e.mu.Lock()
+	if e.session != gen {
+		e.mu.Unlock()
+		return
+	}
+	e.stopAndUnlock()
+}
+
+// stopAndUnlock is Stop's teardown; e.mu must be held and is released.
+func (e *Engine) stopAndUnlock() {
 	e.running = false
+	// Ends the current session: a Start/StartFull still setting up sees the
+	// new generation and tears down what it built instead of publishing it.
+	e.session++
 
 	if e.interceptor != nil {
 		e.interceptor.Stop()

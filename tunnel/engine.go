@@ -96,6 +96,7 @@ type Engine struct {
 
 	mu         sync.Mutex
 	running    bool
+	session    uint64 // bumped by each Start/StartFull/StartStandalone and Stop
 	tunFile    *os.File
 	wgErr      string // why the last Start could not bring WireGuard up; see WireGuardError
 	dohDomains map[string]struct{}

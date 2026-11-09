@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"net/netip"
+	"os"
 	"testing"
 	"time"
 
@@ -231,14 +232,47 @@ func TestStartTcpStackWithMitm(t *testing.T) {
 	}
 }
 
+// validWgConfig is a WireGuard config that brings the adapter up (its peer
+// endpoint is a local discard port, so no handshake ever completes).
+func validWgConfig() string {
+	key := func(b byte) string { return base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{b}, 32)) }
+	return `{"interfaceConfig":{"privateKey":"` + key(1) + `","address":["10.0.0.2/32"],"listenPort":0,"dns":["10.64.0.1"]},` +
+		`"peers":[{"publicKey":"` + key(2) + `","endpoint":"127.0.0.1:9","allowedIPs":["10.64.0.0/16"]}]}`
+}
+
+// A Stop while Start is bringing up WireGuard must not leave the adapter (its
+// device and protected UDP socket) attached to the stopped router.
+func TestStopDuringWireGuardStartDetachesAdapter(t *testing.T) {
+	for i := 0; i < 20; i++ {
+		e, _ := newNetEngine(t)
+		fd, cf, err := testnet.Socketpair()
+		if err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan struct{})
+		go func() { e.Start(fd, nil, validWgConfig()); close(done) }()
+		spinUntilRunning(e)
+		e.Stop()
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+			t.Errorf("iteration %d: Start ignored a Stop issued while it was starting", i)
+		}
+		if a := e.GetRouter().GetAdapter(); a != nil {
+			t.Errorf("iteration %d: adapter %q still attached after Stop", i, a.Name())
+		}
+		e.Stop()
+		<-done
+		cf.Close()
+		closeFd(fd)
+	}
+}
+
 // A WireGuard config makes Start bring up the WireGuard adapter (and apply
 // split DNS); an unusable one makes Start return at once with WireGuardError set.
 func TestStartWireGuardConfig(t *testing.T) {
-	key := func(b byte) string { return base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{b}, 32)) }
-	valid := `{"interfaceConfig":{"privateKey":"` + key(1) + `","address":["10.0.0.2/32"],"listenPort":0,"dns":["10.64.0.1"]},` +
-		`"peers":[{"publicKey":"` + key(2) + `","endpoint":"127.0.0.1:9","allowedIPs":["10.64.0.0/16"]}]}`
 	for name, cfg := range map[string]string{
-		"valid":    valid,
+		"valid":    validWgConfig(),
 		"bad json": "{",
 		"bad key":  `{"interfaceConfig":{"privateKey":"!!"},"peers":[]}`,
 	} {
@@ -286,5 +320,65 @@ func TestStartWireGuardConfig(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A TUN read error (not a Stop) ends Start's interceptor loop; the WireGuard
+// adapter and parallel stack must not keep running behind a dead engine.
+func TestStartTunReadErrorTearsDownSession(t *testing.T) {
+	e, _ := newNetEngine(t)
+	e.SetUseTcpStack(true)
+	w, done := startInBackground(t, e, validWgConfig())
+	waitUntil(t, "adapter attached", func() bool { return e.GetRouter().GetAdapter() != nil })
+	waitUntil(t, "stack published", func() bool { return e.tcpStackPipe.Load() != nil })
+	wg := e.GetRouter().GetAdapter().(*WgOutbound)
+
+	w.Close() // EOF on the TUN read ends the interceptor loop
+	waitReturned(t, done)
+
+	if e.IsRunning() {
+		t.Error("engine reports running after its TUN read loop exited")
+	}
+	if a := e.GetRouter().GetAdapter(); a != nil || wg.IsRunning() {
+		t.Errorf("adapter %v still attached (running=%t) after the TUN failed", a, wg.IsRunning())
+	}
+	e.mu.Lock()
+	stack := e.tcpStack
+	e.mu.Unlock()
+	if stack != nil || e.tcpStackPipe.Load() != nil {
+		t.Error("parallel stack outlived the TUN failure")
+	}
+}
+
+// StartFull likewise: when gVisor's TUN read fails, StartFull must return and
+// release its stack instead of reporting a running engine over a dead tunnel.
+func TestStartFullTunReadErrorEndsSession(t *testing.T) {
+	e, _ := newNetEngine(t)
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	done := make(chan struct{})
+	go func() { e.StartFull(int(r.Fd()), nil); close(done) }()
+	waitUntil(t, "stack published", func() bool {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		return e.tcpStack != nil
+	})
+
+	w.Close() // EOF on the TUN read stops gVisor's dispatch loop
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		e.Stop()
+		<-done
+		t.Fatal("StartFull kept running after its TUN read failed")
+	}
+	e.mu.Lock()
+	leaked := e.tcpStack != nil || e.tunFile != nil || e.fullTunnelDone != nil
+	e.mu.Unlock()
+	if e.IsRunning() || leaked {
+		t.Errorf("running=%t, stack/TUN left set=%t after the TUN failed", e.IsRunning(), leaked)
 	}
 }

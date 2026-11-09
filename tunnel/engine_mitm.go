@@ -108,7 +108,7 @@ func (e *Engine) SetUIDResolver(r UIDResolver) {
 // into the stack for Phase C testing. Called with e.mu unlocked
 // (sets up state visible to other goroutines atomically via fields
 // protected by locks where necessary).
-func (e *Engine) startTcpStackParallel() error {
+func (e *Engine) startTcpStackParallel(gen uint64) error {
 	pipe := newPacketPipe()
 	stack := NewTcpIpStack()
 
@@ -118,9 +118,7 @@ func (e *Engine) startTcpStackParallel() error {
 	certMgr := e.stackCertMgr
 	filter := e.stackMitmFilter
 	mtu := uint32(defaultTunMTU)
-	e.tcpStack = stack
 	e.mu.Unlock()
-	e.tcpStackPipe.Store(pipe)
 
 	stack.SetUIDResolver(uidr)
 	if certMgr != nil && filter != nil {
@@ -136,12 +134,23 @@ func (e *Engine) startTcpStackParallel() error {
 	}
 
 	if err := stack.Start(pipe, mtu); err != nil {
-		e.mu.Lock()
-		e.tcpStack = nil
-		e.mu.Unlock()
-		e.tcpStackPipe.Store(nil)
 		pipe.Close()
 		return fmt.Errorf("stack start: %w", err)
+	}
+
+	// Publish only after Start (Stop is a no-op on an unstarted stack), and
+	// only if no Stop ended session gen meanwhile.
+	e.mu.Lock()
+	current := e.session == gen
+	if current {
+		e.tcpStack = stack
+		e.tcpStackPipe.Store(pipe)
+	}
+	e.mu.Unlock()
+	if !current {
+		stack.Stop()
+		pipe.Close()
+		return fmt.Errorf("engine stopped during setup")
 	}
 
 	// Drain outbound packets from the stack and write them back to the

@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"strconv"
+	"sync"
 	"syscall"
 	"time"
 
@@ -29,6 +30,9 @@ type bufferedTun struct {
 	tun  *os.File
 	out  chan []byte
 	stop chan struct{}
+
+	readFailed chan struct{} // closed on the first Read error
+	readOnce   sync.Once
 }
 
 // tunWriteQueueDepth bounds buffered outbound packets. On overflow the
@@ -37,14 +41,21 @@ type bufferedTun struct {
 const tunWriteQueueDepth = 2048
 
 func newBufferedTun(tun *os.File) *bufferedTun {
-	b := &bufferedTun{tun: tun, out: make(chan []byte, tunWriteQueueDepth), stop: make(chan struct{})}
+	b := &bufferedTun{tun: tun, out: make(chan []byte, tunWriteQueueDepth), stop: make(chan struct{}), readFailed: make(chan struct{})}
 	go b.drain()
 	return b
 }
 
 // Read passes through to the TUN so gVisor dispatches inbound packets
-// directly (no queue).
-func (b *bufferedTun) Read(p []byte) (int, error) { return b.tun.Read(p) }
+// directly (no queue). gVisor's dispatch loop exits on a read error, so the
+// error is also signaled on readFailed.
+func (b *bufferedTun) Read(p []byte) (int, error) {
+	n, err := b.tun.Read(p)
+	if err != nil {
+		b.readOnce.Do(func() { close(b.readFailed) })
+	}
+	return n, err
+}
 
 // Write never blocks: copy + enqueue, drop on overflow.
 func (b *bufferedTun) Write(p []byte) (int, error) {
@@ -90,6 +101,8 @@ func (e *Engine) StartFull(fd int, protector SocketProtector) {
 		return
 	}
 	e.running = true
+	e.session++
+	gen := e.session
 	e.totalQueries.Store(0)
 	e.blockedQueries.Store(0)
 	resetConnLogCaches()
@@ -127,8 +140,10 @@ func (e *Engine) StartFull(fd int, protector SocketProtector) {
 	fail := func(format string, args ...interface{}) {
 		logf(format, args...)
 		e.mu.Lock()
-		e.running = false
-		e.fullTunnelDone = nil
+		if e.session == gen {
+			e.running = false
+			e.fullTunnelDone = nil
+		}
 		e.mu.Unlock()
 	}
 
@@ -179,27 +194,41 @@ func (e *Engine) StartFull(fd int, protector SocketProtector) {
 	// through an async drain so a slow TUN can't block the dispatch path.
 	btun := newBufferedTun(tunFile)
 
-	e.mu.Lock()
-	e.tunFile = tunFile
-	e.tcpStack = stack
-	e.mu.Unlock()
-
 	if err := stack.Start(btun, uint32(defaultTunMTU)); err != nil {
 		btun.halt()
 		tunFile.Close()
-		e.mu.Lock()
-		e.tcpStack = nil
-		e.tunFile = nil
-		e.mu.Unlock()
 		fail("StartFull: stack start failed: %v", err)
+		return
+	}
+
+	// Publish only after Start (Stop is a no-op on an unstarted stack), and
+	// only if no Stop ended this session meanwhile; else tear it down here.
+	e.mu.Lock()
+	current := e.session == gen
+	if current {
+		e.tunFile = tunFile
+		e.tcpStack = stack
+	}
+	e.mu.Unlock()
+	if !current {
+		stack.Stop()
+		btun.halt()
+		tunFile.Close()
+		logf("StartFull: stopped during setup")
 		return
 	}
 
 	logf("StartFull: full-network stack running (direct TUN read, async TUN write, mtu=%d)", defaultTunMTU)
 
-	// Block until Stop() closes done. gVisor's dispatcher reads the TUN on
-	// its own goroutine; the drain goroutine handles writes.
-	<-done
+	// Block until Stop() closes done or the TUN read fails. gVisor's
+	// dispatcher reads the TUN on its own goroutine; the drain goroutine
+	// handles writes.
+	select {
+	case <-done:
+	case <-btun.readFailed:
+		logf("StartFull: TUN read failed, stopping engine")
+		e.stopSession(gen)
+	}
 	btun.halt()
 	logf("StartFull: stopped")
 }

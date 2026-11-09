@@ -61,6 +61,9 @@ func (w *WgOutbound) Start() error {
 	if w.running {
 		return fmt.Errorf("WgOutbound already running")
 	}
+	if w.dev == nil {
+		return fmt.Errorf("WgOutbound stopped")
+	}
 
 	if err := w.dev.Up(); err != nil {
 		return fmt.Errorf("device.Up failed: %v", err)
@@ -69,8 +72,10 @@ func (w *WgOutbound) Start() error {
 	w.running = true
 	fmt.Fprintln(os.Stderr, "[BlockAds/Go] WgOutbound: started")
 
+	// Captured under w.mu: Stop nils w.dev.
+	dev := w.dev
 	go func() {
-		w.dev.Wait()
+		<-dev.Wait()
 		fmt.Fprintln(os.Stderr, "[BlockAds/Go] WgOutbound: device closed")
 		w.mu.Lock()
 		w.running = false
