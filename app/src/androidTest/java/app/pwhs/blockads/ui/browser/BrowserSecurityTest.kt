@@ -28,7 +28,6 @@ class BrowserSecurityTest {
         runBlocking { elementRules.deleteAllForDomain(VICTIM) }
     }
 
-    @Ignore("known bug: the element-picker bridge is attached to every page, so any page can persist hiding rules for any domain")
     @Test
     fun untrustedPageCannotPersistElementRules() {
         browser.launch("/")

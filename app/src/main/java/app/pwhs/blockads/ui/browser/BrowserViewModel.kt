@@ -203,8 +203,12 @@ class BrowserViewModel(
                 _uiState.update { it.copy(isElementPickerActive = false) }
             }
             is BrowserUiIntent.ElementRulePicked -> {
+                // Only a pick the user started, and only for the page on screen.
+                val state = _uiState.value
+                val cleanDomain = intent.domain.removePrefix("www.")
+                val shownDomain = runCatching { Uri.parse(state.displayUrl).host?.removePrefix("www.") }.getOrNull()
+                if (!state.isElementPickerActive || cleanDomain.isBlank() || cleanDomain != shownDomain) return
                 viewModelScope.launch {
-                    val cleanDomain = intent.domain.removePrefix("www.")
                     elementRuleDao.insert(
                         ElementRule(
                             domain = cleanDomain,

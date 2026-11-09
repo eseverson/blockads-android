@@ -22,6 +22,8 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -51,6 +53,8 @@ fun BrowserWebView(
 ) {
     val context = LocalContext.current
     val appContext = context.applicationContext
+    // The factory runs once; the bridge must see the current picker state, not the first one.
+    val pickerActive by rememberUpdatedState(uiState.isElementPickerActive)
 
     AndroidView(
         factory = { ctx ->
@@ -89,12 +93,9 @@ fun BrowserWebView(
                 // Register element picker bridge for Aloha-style element blocking
                 addJavascriptInterface(
                     ElementPickerBridge(
-                        onRulePicked = { selector, pickedDomain ->
-                            val currentDomain = if (pickedDomain.isNotBlank()) {
-                                pickedDomain
-                            } else {
-                                Uri.parse(url ?: "").host ?: ""
-                            }
+                        isPickerActive = { pickerActive },
+                        onRulePicked = { selector ->
+                            val currentDomain = Uri.parse(url ?: "").host ?: ""
                             if (currentDomain.isNotBlank()) {
                                 onIntent(BrowserUiIntent.ElementRulePicked(selector, currentDomain))
                             }
