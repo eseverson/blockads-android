@@ -8,6 +8,11 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import timber.log.Timber
 
 /**
@@ -77,23 +82,24 @@ class CustomFilterApi(
 
                 val responseText = response.bodyAsText()
                 Timber.d("Build API response: $responseText")
+                val body = runCatching { Json.parseToJsonElement(responseText) as? JsonObject }.getOrNull()
 
                 if (response.status.value != 200) {
-                    val errorMsg = extractString(responseText, "message")
-                        ?: extractString(responseText, "error")
+                    val errorMsg = body.string("message")
+                        ?: body.string("error")
                         ?: "Server returned ${response.status.value}"
                     throw CustomFilterException("Build failed: $errorMsg")
                 }
 
-                val status = extractString(responseText, "status")
+                val status = body.string("status")
                 if (status != "success") {
                     throw CustomFilterException("Build failed with status: $status")
                 }
 
-                val downloadUrl = extractString(responseText, "downloadUrl")
+                val downloadUrl = body.string("downloadUrl")
                     ?: throw CustomFilterException("Missing downloadUrl in response")
-                val ruleCount = extractInt(responseText, "ruleCount")
-                val fileSize = extractLong(responseText, "fileSize")
+                val ruleCount = (body?.get("ruleCount") as? JsonPrimitive)?.intOrNull ?: 0
+                val fileSize = (body?.get("fileSize") as? JsonPrimitive)?.longOrNull ?: 0L
 
                 BuildResponse(
                     downloadUrl = downloadUrl,
@@ -108,29 +114,15 @@ class CustomFilterApi(
             }
         }
 
-    // ── Manual JSON parsing (no serialization plugin) ──────────────────
-
-    private fun extractString(json: String, key: String): String? {
-        val pattern = "\"$key\"\\s*:\\s*\"(.*?)\"".toRegex()
-        return pattern.find(json)?.groupValues?.get(1)
-    }
-
-    private fun extractInt(json: String, key: String): Int {
-        val pattern = "\"$key\"\\s*:\\s*(\\d+)".toRegex()
-        return pattern.find(json)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-    }
-
-    private fun extractLong(json: String, key: String): Long {
-        val pattern = "\"$key\"\\s*:\\s*(\\d+)".toRegex()
-        return pattern.find(json)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-    }
-
     private fun escapeJson(str: String): String =
         str.replace("\\", "\\\\")
             .replace("\"", "\\\"")
             .replace("\n", "\\n")
             .replace("\r", "\\r")
             .replace("\t", "\\t")
+
+    private fun JsonObject?.string(key: String): String? =
+        (this?.get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
 }
 
 /**

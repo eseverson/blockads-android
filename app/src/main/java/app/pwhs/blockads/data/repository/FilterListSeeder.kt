@@ -2,7 +2,6 @@ package app.pwhs.blockads.data.repository
 
 import android.content.Context
 import app.pwhs.blockads.data.dao.FilterListDao
-import app.pwhs.blockads.data.entities.FilterList
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsChannel
@@ -10,6 +9,8 @@ import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonArray
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
 
@@ -103,129 +104,32 @@ class FilterListSeeder(
         allowDelete: Boolean,
         protectedNames: Set<String> = emptySet()
     ) {
-        val existingLists = filterListDao.getAllSync()
-        val existingByName = existingLists.associateBy { it.name }
-
-        for (item in incoming) {
-            val existing = existingByName[item.name]
-            val cat = item.category ?: FilterList.CATEGORY_AD
-            val originalUrl = item.originalUrl ?: existing?.originalUrl ?: ""
-            val zipUrl = item.downloadUrl ?: existing?.url ?: ""
-
-            if (existing != null) {
-                val needsUpdate = existing.category != cat ||
-                    (originalUrl.isNotEmpty() && existing.originalUrl != originalUrl) ||
-                    (item.bloomUrl.isNotEmpty() && existing.bloomUrl != item.bloomUrl) ||
-                    (item.trieUrl.isNotEmpty() && existing.trieUrl != item.trieUrl) ||
-                    (item.ruleCount > 0 && existing.ruleCount != item.ruleCount) ||
-                    (!item.description.isNullOrEmpty() && existing.description != item.description)
-
-                if (needsUpdate) {
-                    filterListDao.update(
-                        existing.copy(
-                            url = if (zipUrl.isNotEmpty()) zipUrl else existing.url,
-                            description = item.description ?: existing.description,
-                            category = cat,
-                            bloomUrl = if (item.bloomUrl.isNotEmpty()) item.bloomUrl else existing.bloomUrl,
-                            trieUrl = if (item.trieUrl.isNotEmpty()) item.trieUrl else existing.trieUrl,
-                            domainCount = if (item.ruleCount > 0) item.ruleCount else existing.domainCount,
-                            cssUrl = item.cssUrl ?: existing.cssUrl,
-                            scriptletsUrl = item.scriptletsUrl ?: existing.scriptletsUrl,
-                            ruleCount = if (item.ruleCount > 0) item.ruleCount else existing.ruleCount,
-                            originalUrl = if (originalUrl.isNotEmpty()) originalUrl else existing.originalUrl,
-                            isBuiltIn = true
-                        )
-                    )
-                }
-            } else {
-                filterListDao.insert(
-                    FilterList(
-                        name = item.name,
-                        url = if (zipUrl.isNotEmpty()) zipUrl else originalUrl,
-                        description = item.description ?: "",
-                        isEnabled = item.isEnabled,
-                        isBuiltIn = true,
-                        category = cat,
-                        ruleCount = item.ruleCount,
-                        domainCount = item.ruleCount,
-                        bloomUrl = item.bloomUrl,
-                        trieUrl = item.trieUrl,
-                        cssUrl = item.cssUrl ?: "",
-                        scriptletsUrl = item.scriptletsUrl ?: "",
-                        originalUrl = originalUrl
-                    )
-                )
-            }
-        }
+        val plan = planCatalogSync(filterListDao.getAllSync(), incoming)
+        plan.updates.forEach { filterListDao.update(it) }
+        plan.inserts.forEach { filterListDao.insert(it) }
 
         if (allowDelete) {
-            val incomingNames = incoming.map { it.name }.toSet()
-            val obsolete = existingLists.filter {
-                it.isBuiltIn && it.name !in incomingNames && it.name !in protectedNames
-            }
+            val obsolete = plan.missingUpstream.filter { it.name !in protectedNames }
+            // An enabled list the catalog dropped stays as the user's own filter so blocking doesn't silently shrink.
             for (o in obsolete) {
-                filterListDao.delete(o)
-                Timber.d("Removed obsolete built-in filter: ${o.name}")
+                if (o.isEnabled) filterListDao.update(o.copy(isBuiltIn = false, catalogId = "")) else filterListDao.delete(o)
+                Timber.d("Built-in filter left the catalog: ${o.name} (kept=${o.isEnabled})")
             }
         }
     }
 
+    /** Decodes each catalog entry on its own so one malformed entry can't drop or mangle the rest. */
     internal fun parseFilterJson(json: String): List<app.pwhs.blockads.data.remote.models.FilterList> {
-        return try {
-            jsonParser.decodeFromString<List<app.pwhs.blockads.data.remote.models.FilterList>>(json)
+        val entries = try {
+            jsonParser.parseToJsonElement(json).jsonArray
         } catch (e: Exception) {
-            Timber.w(e, "Kotlinx JSON parsing failed, using fallback parser")
-            parseWithFallback(json)
+            Timber.w(e, "Filter catalog is not a JSON array")
+            return emptyList()
         }
-    }
-
-    private fun parseWithFallback(json: String): List<app.pwhs.blockads.data.remote.models.FilterList> {
-        val results = mutableListOf<app.pwhs.blockads.data.remote.models.FilterList>()
-        val objects = json.split("},").map {
-            it.trim().removePrefix("[").removeSuffix("]").trim() + "}"
+        return entries.mapNotNull { entry ->
+            runCatching { jsonParser.decodeFromJsonElement<app.pwhs.blockads.data.remote.models.FilterList>(entry) }
+                .onFailure { Timber.w(it, "Skipping malformed filter catalog entry") }
+                .getOrNull()
         }
-
-        for (obj in objects) {
-            val cleaned = obj.trim().removePrefix("{").removeSuffix("}").removeSuffix("},")
-            if (cleaned.isBlank()) continue
-
-            fun extractString(key: String): String? {
-                val pattern = "\"$key\"\\s*:\\s*\"(.*?)\"".toRegex()
-                return pattern.find(cleaned)?.groupValues?.get(1)?.replace("\\u0026", "&")
-            }
-
-            fun extractInt(key: String): Int {
-                val pattern = "\"$key\"\\s*:\\s*(\\d+)".toRegex()
-                return pattern.find(cleaned)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-            }
-
-            fun extractBoolean(key: String): Boolean {
-                val pattern = "\"$key\"\\s*:\\s*(true|false)".toRegex()
-                return pattern.find(cleaned)?.groupValues?.get(1) == "true"
-            }
-
-            val name = extractString("name") ?: continue
-            val bloomUrl = extractString("bloomUrl") ?: ""
-            val trieUrl = extractString("trieUrl") ?: ""
-
-            results.add(
-                app.pwhs.blockads.data.remote.models.FilterList(
-                    name = name,
-                    id = extractString("id") ?: name.lowercase().replace(" ", "_"),
-                    description = extractString("description"),
-                    isEnabled = extractBoolean("isEnabled"),
-                    isBuiltIn = extractBoolean("isBuiltIn"),
-                    category = extractString("category"),
-                    ruleCount = extractInt("ruleCount"),
-                    bloomUrl = bloomUrl,
-                    trieUrl = trieUrl,
-                    cssUrl = extractString("cssUrl"),
-                    scriptletsUrl = extractString("scriptletsUrl"),
-                    originalUrl = extractString("originalUrl"),
-                    downloadUrl = extractString("downloadUrl")
-                )
-            )
-        }
-        return results
     }
 }

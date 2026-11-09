@@ -13,6 +13,10 @@ import app.pwhs.blockads.worker.FilterCompileWorker
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import timber.log.Timber
 import java.io.File
 
@@ -374,17 +378,13 @@ class CustomFilterManager(
     )
 
     internal fun parseInfoJson(json: String): FilterInfo {
-        fun extractString(key: String): String? =
-            "\"$key\"\\s*:\\s*\"(.*?)\"".toRegex().find(json)?.groupValues?.get(1)
-
-        fun extractInt(key: String): Int =
-            "\"$key\"\\s*:\\s*(\\d+)".toRegex().find(json)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-
+        val obj = runCatching { Json.parseToJsonElement(json) as? JsonObject }.getOrNull()
+        fun str(key: String) = (obj?.get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
         return FilterInfo(
-            name = extractString("name") ?: "Custom Filter",
-            url = extractString("url") ?: "",
-            ruleCount = extractInt("ruleCount"),
-            updatedAt = extractString("updatedAt") ?: ""
+            name = str("name") ?: "Custom Filter",
+            url = str("url") ?: "",
+            ruleCount = (obj?.get("ruleCount") as? JsonPrimitive)?.intOrNull ?: 0,
+            updatedAt = str("updatedAt") ?: ""
         )
     }
 }

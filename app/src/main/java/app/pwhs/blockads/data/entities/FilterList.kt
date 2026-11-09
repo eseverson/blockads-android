@@ -20,7 +20,9 @@ data class FilterList(
     val cssUrl: String = "",
     val scriptletsUrl: String = "",
     val ruleCount: Int = 0,
-    val originalUrl: String = ""
+    val originalUrl: String = "",
+    /** Stable id of the remote catalog entry this built-in came from; empty for user filters and legacy rows. */
+    val catalogId: String = "",
 ) {
     companion object {
         const val CATEGORY_AD = "AD"
