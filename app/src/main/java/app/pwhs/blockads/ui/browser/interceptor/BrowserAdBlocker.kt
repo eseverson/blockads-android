@@ -44,10 +44,10 @@ object BrowserAdBlocker {
             activeHostSuffixes = rulePackage.adDomains.toSet()
         }
         if (rulePackage.gamblingKeywords.isNotEmpty()) {
-            activeGamblingKeywords = rulePackage.gamblingKeywords
+            activeGamblingKeywords = rulePackage.gamblingKeywords.map { it.lowercase(Locale.US) }
         }
         if (rulePackage.adPathPatterns.isNotEmpty()) {
-            activeAdPathPatterns = rulePackage.adPathPatterns
+            activeAdPathPatterns = rulePackage.adPathPatterns.map { it.lowercase(Locale.US) }
         }
         activeCosmeticCss = rulePackage.cosmeticCss?.takeIf { it.isNotBlank() }
         scriptCache.remove("adblock_cosmetic.css")
@@ -59,41 +59,48 @@ object BrowserAdBlocker {
     fun shouldBlock(request: WebResourceRequest): Boolean {
         val url = request.url ?: return false
         val host = url.host?.lowercase(Locale.US) ?: return false
-        val fullUrl = url.toString().lowercase(Locale.US)
+        if (isBlockedHost(host)) return true
 
-        // 1. Fast host suffix match (O(depth) lookup instead of O(N) loop)
-        var checkHost: String? = host
-        while (checkHost != null) {
-            if (activeHostSuffixes.contains(checkHost)) {
-                return true
-            }
-            val dot = checkHost.indexOf('.')
-            checkHost = if (dot != -1) checkHost.substring(dot + 1) else null
-        }
-
-        // 2. Gambling popunder domain keyword match
-        for (keyword in activeGamblingKeywords) {
-            if (host.contains(keyword)) {
-                return true
-            }
-        }
-
-        // 3. Specific ad path patterns match
-        for (pattern in activeAdPathPatterns) {
-            if (fullUrl.contains(pattern)) {
-                return true
-            }
-        }
-
-        return false
+        // Path patterns target ad scripts; a page's own path is content (e.g. /wiki/Catfish).
+        // "/x" patterns match whole path segments; the rest match anywhere in host + path.
+        if (request.isForMainFrame) return false
+        val path = url.encodedPath?.lowercase(Locale.US).orEmpty()
+        val hostAndPath = host + path
+        return activeAdPathPatterns.any { if (it.startsWith("/")) containsToken(path, it) else hostAndPath.contains(it) }
     }
 
     /**
      * Evaluates whether an outgoing page navigation should be blocked.
-     * Blocks known ad/gambling/tracking URLs according to active rules.
+     * Only host rules apply; path patterns are for subresources.
      */
     fun shouldBlockNavigation(request: WebResourceRequest, currentUrl: String?): Boolean {
-        return shouldBlock(request)
+        val host = request.url?.host?.lowercase(Locale.US) ?: return false
+        return isBlockedHost(host)
+    }
+
+    private fun isBlockedHost(host: String): Boolean {
+        // O(depth) suffix lookup instead of an O(N) loop
+        var checkHost: String? = host
+        while (checkHost != null) {
+            if (activeHostSuffixes.contains(checkHost)) return true
+            val dot = checkHost.indexOf('.')
+            checkHost = if (dot != -1) checkHost.substring(dot + 1) else null
+        }
+        return activeGamblingKeywords.any { containsToken(host, it) }
+    }
+
+    /** True if [token] occurs in [text] with no letter or digit directly on either side of it. */
+    private fun containsToken(text: String, token: String): Boolean {
+        if (token.isEmpty()) return false
+        var i = text.indexOf(token)
+        while (i >= 0) {
+            val end = i + token.length
+            val startOk = i == 0 || !text[i - 1].isLetterOrDigit() || !token.first().isLetterOrDigit()
+            val endOk = end == text.length || !text[end].isLetterOrDigit() || !token.last().isLetterOrDigit()
+            if (startOk && endOk) return true
+            i = text.indexOf(token, i + 1)
+        }
+        return false
     }
 
     /**

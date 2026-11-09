@@ -13,7 +13,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -28,8 +27,9 @@ class BrowserAdBlockerTest {
     @After
     fun restoreDefaults() = resetBrowserAdBlocker()
 
-    private fun request(url: String?): WebResourceRequest = mockk {
+    private fun request(url: String?, mainFrame: Boolean = false): WebResourceRequest = mockk {
         every { this@mockk.url } returns url?.let(Uri::parse)
+        every { isForMainFrame } returns mainFrame
     }
 
     private fun blocks(url: String) = BrowserAdBlocker.shouldBlock(request(url))
@@ -72,16 +72,42 @@ class BrowserAdBlockerTest {
         assertFalse(BrowserAdBlocker.shouldBlockNavigation(request("https://example.com/"), null))
     }
 
-    @Ignore("Suspected: ad path patterns are raw substrings, so navigating to an article such as /wiki/Catfish is blocked")
     @Test
     fun `path patterns do not block unrelated top-level pages`() {
         assertFalse(BrowserAdBlocker.shouldBlockNavigation(request("https://en.wikipedia.org/wiki/Catfish"), null))
     }
 
-    @Ignore("Suspected: gambling keywords are raw host substrings, so 'bc.game' blocks abc.gamespot.com")
     @Test
     fun `keywords do not match across unrelated hosts`() {
         assertFalse(blocks("https://abc.gamespot.com/"))
+    }
+
+    @Test
+    fun `path patterns never block a main-frame page load`() {
+        assertFalse(BrowserAdBlocker.shouldBlock(request("https://en.wikipedia.org/wiki/Catfish", mainFrame = true)))
+        assertFalse(BrowserAdBlocker.shouldBlock(request("https://example.com/advertisement", mainFrame = true)))
+        assertTrue(BrowserAdBlocker.shouldBlock(request("https://ads.doubleclick.net/", mainFrame = true)))
+    }
+
+    @Test
+    fun `path patterns match whole path segments, not the query`() {
+        assertTrue(blocks("https://example.com/catfish/banner.png"))
+        assertFalse(blocks("https://example.com/advertisements/list"))
+        assertFalse(blocks("https://cdn.example.com/ads.json"))
+        assertFalse(blocks("https://example.com/search?q=/ads.js"))
+    }
+
+    @Test
+    fun `mixed-case patterns match`() {
+        assertTrue(blocks("https://cdn.example.com/js/videoSliderAlt.js"))
+        assertTrue(blocks("https://example.com/lib/AdsScript.aspx"))
+    }
+
+    @Test
+    fun `gambling keywords match whole host labels`() {
+        assertTrue(blocks("https://bc.game/"))
+        assertTrue(blocks("https://m.hi88.com/"))
+        assertFalse(blocks("https://chi88.example/"))
     }
 
     @Test
