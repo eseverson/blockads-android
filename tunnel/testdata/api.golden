@@ -60,6 +60,7 @@ type DomainChecker interface
 	method DomainChecker.IsBlocked(domain string) bool
 type Engine struct
 	method Engine.AppendRemoteFilterRules(tag string, content string) (int, error)
+	method Engine.BumpWireGuard(forceHandshake bool, resetEndpoints bool) bool
 	method Engine.ClearQuanXConfig()
 	method Engine.ClearRulesetConfig()
 	method Engine.ConfigureTailscale(stateJSON string, controlURL string, authKey string) string
@@ -145,6 +146,7 @@ type Engine struct
 	method Engine.TestProxyDelay(protocol string, configJSON string, timeoutMs int) (int64, error)
 	method Engine.TestWireGuardDelay(configJSON string, timeoutMs int) (int64, error)
 	method Engine.WireGuardError() string
+	method Engine.WireGuardLastHandshake() int64
 type FirewallChecker interface
 	method FirewallChecker.ShouldBlock(appName string) bool
 type GeoIPDatabase = internal/geoip.Database
@@ -370,8 +372,10 @@ type WgInterface = internal/wireguard.WgInterface
 	field WgInterface.I4 *string
 	field WgInterface.I5 *string
 type WgOutbound = internal/wireguard.WgOutbound
+	method WgOutbound.Bump(forceHandshake bool, resetEndpoints bool) error
 	method WgOutbound.HandlePacket(packet []byte, length int)
 	method WgOutbound.IsRunning() bool
+	method WgOutbound.LastHandshakeUnix() int64
 	method WgOutbound.Name() string
 	method WgOutbound.Start() error
 	method WgOutbound.Stop()

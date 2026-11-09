@@ -456,6 +456,12 @@ class GoTunnelAdapter(
      */
     fun isEngineRunning(): Boolean = engine.isRunning
 
+    /** Wall-clock seconds of the last WireGuard handshake; 0 before the first, negative without WireGuard. */
+    fun wireGuardLastHandshake(): Long = engine.wireGuardLastHandshake()
+
+    fun bumpWireGuard(forceHandshake: Boolean, resetEndpoints: Boolean): Boolean =
+        engine.bumpWireGuard(forceHandshake, resetEndpoints)
+
     fun stop() {
         isRunning = false
         engine.stop()

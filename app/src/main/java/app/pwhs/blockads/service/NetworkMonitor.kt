@@ -4,7 +4,10 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import timber.log.Timber
 
 /**
@@ -12,6 +15,8 @@ import timber.log.Timber
  *
  * Only the default network counts: a listen callback also fires for background networks such as
  * cellular kept up by "Mobile data always active", which the tunnel's traffic never uses.
+ * From Android 12 it tracks the best non-VPN network: once our VPN is up it is this app's own default
+ * network too, so a default callback never sees a Wi-Fi to cellular handoff underneath it.
  *
  * Note: This monitor waits for NET_CAPABILITY_VALIDATED before triggering onNetworkAvailable().
  * This ensures the network is actually usable but may delay reconnection by a few seconds on
@@ -74,7 +79,17 @@ class NetworkMonitor(
 
         try {
             tracker.reset()
-            connectivityManager.registerDefaultNetworkCallback(networkCallback)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val request = NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                    .build()
+                connectivityManager.registerBestMatchingNetworkCallback(
+                    request, networkCallback, Handler(Looper.getMainLooper())
+                )
+            } else {
+                connectivityManager.registerDefaultNetworkCallback(networkCallback)
+            }
             isRegistered = true
             Timber.d("Network monitoring started")
         } catch (e: Exception) {
