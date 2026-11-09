@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -29,7 +30,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -71,6 +71,14 @@ class NavigationSmokeTest {
     private fun awaitTabSelected(@StringRes label: Int) {
         compose.waitUntil(10_000) { compose.onAllNodes(tabMatcher(label)).fetchSemanticsNodes().isNotEmpty() }
         tab(label).assertIsSelected()
+    }
+
+    // Filter chips are selectable; log rows can carry the same text ("Blocked").
+    private fun chipMatcher(@StringRes label: Int) = isSelectable() and hasText(str(label))
+
+    private fun awaitChipSelected(@StringRes label: Int) {
+        compose.waitUntil(10_000) { compose.onAllNodes(chipMatcher(label)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(chipMatcher(label)).assertIsSelected()
     }
 
     private fun awaitText(text: String) =
@@ -158,20 +166,17 @@ class NavigationSmokeTest {
         compose.waitUntil(10_000) { scenario!!.state == Lifecycle.State.DESTROYED }
     }
 
-    @Ignore("known bug: koinViewModel() without a nav-entry ViewModelStore is Activity-scoped, so LogViewModel keeps the last visit's filter")
     @Test
     fun logsOpenWithTheFilterOfTheCardThatOpenedThem() {
         launchHome()
 
         compose.onNodeWithText(str(R.string.blocked_queries)).performClick()
-        awaitText(str(R.string.logs_filter_blocked))
-        compose.onNodeWithText(str(R.string.logs_filter_blocked)).assertIsSelected()
+        awaitChipSelected(R.string.logs_filter_blocked)
 
         Espresso.pressBack()
         awaitTabSelected(R.string.nav_home)
         compose.onNodeWithText(str(R.string.total_queries)).performClick()
 
-        awaitText(str(R.string.logs_filter_all))
-        compose.onNodeWithText(str(R.string.logs_filter_all)).assertIsSelected()
+        awaitChipSelected(R.string.logs_filter_all)
     }
 }

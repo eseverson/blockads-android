@@ -35,8 +35,13 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.pwhs.blockads.BuildConfig
 import app.pwhs.blockads.data.datastore.AppPreferences
@@ -209,16 +214,8 @@ fun HomeApp(
             showBottomBar = true
         }
 
-        NavDisplay(
-            backStack = currentBackStack,
-            onBack = {
-                safePop(currentBackStack)
-            },
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = innerPadding.calculateBottomPadding())
-                .consumeWindowInsets(PaddingValues(bottom = innerPadding.calculateBottomPadding())),
-            entryProvider = entryProvider {
+        val entries: (NavKey) -> NavEntry<NavKey> =
+            entryProvider {
                 entry<HomeKey> {
                     HomeScreen(
                         onShowVpnConflictDialog = onShowVpnConflictDialog,
@@ -488,6 +485,44 @@ fun HomeApp(
                     )
                 }
             }
+
+        // Every tab keeps its decorated entries so per-entry ViewModels survive tab switches.
+        val homeEntries = rememberTabEntries(homeStack, entries)
+        val filterEntries = rememberTabEntries(filterStack, entries)
+        val proxyEntries = rememberTabEntries(wireguardStack, entries)
+        val firewallEntries = rememberTabEntries(firewallStack, entries)
+        val domainRuleEntries = rememberTabEntries(domainRuleStack, entries)
+        val settingsEntries = rememberTabEntries(settingsStack, entries)
+
+        NavDisplay(
+            entries = when (currentTab) {
+                BottomBarScreen.Home -> homeEntries
+                BottomBarScreen.FilterSetup -> filterEntries
+                BottomBarScreen.Proxy -> proxyEntries
+                BottomBarScreen.Firewall -> firewallEntries
+                BottomBarScreen.DomainRule -> domainRuleEntries
+                BottomBarScreen.Settings -> settingsEntries
+            },
+            onBack = {
+                safePop(currentBackStack)
+            },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = innerPadding.calculateBottomPadding())
+                .consumeWindowInsets(PaddingValues(bottom = innerPadding.calculateBottomPadding())),
         )
     }
 }
+
+@Composable
+private fun rememberTabEntries(
+    backStack: List<NavKey>,
+    entryProvider: (NavKey) -> NavEntry<NavKey>,
+): List<NavEntry<NavKey>> = rememberDecoratedNavEntries(
+    backStack = backStack,
+    entryDecorators = listOf(
+        rememberSaveableStateHolderNavEntryDecorator(),
+        rememberViewModelStoreNavEntryDecorator(),
+    ),
+    entryProvider = entryProvider,
+)

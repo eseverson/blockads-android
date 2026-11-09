@@ -15,29 +15,35 @@ import app.pwhs.blockads.data.entities.TopBlockedDomain
 import app.pwhs.blockads.data.entities.WeeklyStat
 import app.pwhs.blockads.data.repository.FilterListRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import java.util.Calendar
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class StatisticsViewModel(
     dnsLogDao: DnsLogDao,
     filterListDao: FilterListDao,
     clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
-    private val todayStart: Long = Calendar.getInstance().apply {
-        timeInMillis = clock()
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
+    // Re-emits at each local midnight so "today" rolls over while the screen stays open.
+    private val todayStart: Flow<Long> = flow {
+        while (true) {
+            val now = clock()
+            emit(startOfDay(now, 0))
+            delay(startOfDay(now, 1) - now)
+        }
+    }.distinctUntilChanged()
 
     private val _destinationTimeRange = MutableStateFlow(DestinationTimeRange.HOURS_24)
     val destinationTimeRange: StateFlow<DestinationTimeRange> = _destinationTimeRange.asStateFlow()
@@ -148,10 +154,10 @@ class StatisticsViewModel(
     val blockedCount: StateFlow<Int> = dnsLogDao.getBlockedCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
-    val todayTotal: StateFlow<Int> = dnsLogDao.getTotalCountSince(todayStart)
+    val todayTotal: StateFlow<Int> = todayStart.flatMapLatest { dnsLogDao.getTotalCountSince(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
-    val todayBlocked: StateFlow<Int> = dnsLogDao.getBlockedCountSince(todayStart)
+    val todayBlocked: StateFlow<Int> = todayStart.flatMapLatest { dnsLogDao.getBlockedCountSince(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     val hourlyStats: StateFlow<List<HourlyStat>> = dnsLogDao.getHourlyStats()
@@ -171,4 +177,13 @@ class StatisticsViewModel(
 
     val topApps: StateFlow<List<AppStat>> = dnsLogDao.getTopApps()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private fun startOfDay(millis: Long, plusDays: Int): Long = Calendar.getInstance().apply {
+        timeInMillis = millis
+        add(Calendar.DAY_OF_YEAR, plusDays)
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
 }
