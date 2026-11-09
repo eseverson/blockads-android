@@ -195,12 +195,9 @@ func TestRelayHTTPFlowEarlyResponses(t *testing.T) {
 	}
 }
 
-// The ad-JSON stub sets only a Content-Length header, which Response.Write
-// ignores; with ContentLength 0 it probes the body, finds data, and sends
-// "Connection: close" with an unframed body while the relay keeps the
-// connection open. The client waits for EOF that never comes.
+// The ad-JSON stub is framed, so the client reads it without waiting for EOF
+// and the connection stays usable.
 func TestRelayHTTPFlowAdJSONIsFramed(t *testing.T) {
-	t.Skip("known bug: ad-JSON stub is written unframed with Connection: close while the relay keeps the connection open")
 	filter := NewMitmFilter()
 	filter.SetAdPathPatterns([]string{"/ad_break", "/ads/"})
 	h := newRelayHarness(t, "site.example", filter, nil, func(*http.Request) string { return okResp("upstream") })
@@ -250,10 +247,9 @@ func TestRelayHTTPFlowErrors(t *testing.T) {
 	})
 }
 
-// Early-response paths skip the request body, so the next request on
-// the connection is parsed from the middle of the previous body.
+// Early-response paths drain the request body, so the next request on the
+// connection is parsed from the right offset.
 func TestRelayHTTPFlowDrainsBodiesOnEarlyPaths(t *testing.T) {
-	t.Skip("known bug: 403/204/local-asset paths do not drain request bodies, desyncing the stream")
 	filter := NewMitmFilter()
 	filter.SetAdPathPatterns([]string{"/pagead"})
 	blocker := &fakeBlocker{blocked: map[string]bool{"tracker.example": true}}
@@ -261,6 +257,7 @@ func TestRelayHTTPFlowDrainsBodiesOnEarlyPaths(t *testing.T) {
 		"blocked":     "POST / HTTP/1.1\r\nHost: tracker.example\r\nContent-Length: 3\r\n\r\nx=1",
 		"ad path":     "POST /pagead/c HTTP/1.1\r\nHost: site.example\r\nContent-Length: 3\r\n\r\nx=1",
 		"local asset": "POST /health HTTP/1.1\r\nHost: local.pwhs.app\r\nContent-Length: 3\r\n\r\nx=1",
+		"youtube":     "POST /youtubei/v1/log_event HTTP/1.1\r\nHost: www.youtube.com\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nx=1\r\n0\r\n\r\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newRelayHarness(t, "site.example", filter, blocker, func(*http.Request) string { return okResp("next") })
@@ -270,6 +267,73 @@ func TestRelayHTTPFlowDrainsBodiesOnEarlyPaths(t *testing.T) {
 				t.Fatalf("second response body = %q", body)
 			}
 		})
+	}
+}
+
+// A body too large to drain ends the connection, and the stub says so.
+func TestRelayHTTPFlowClosesOnUndrainableBody(t *testing.T) {
+	filter := NewMitmFilter()
+	filter.SetAdPathPatterns([]string{"/pagead"})
+	h := newRelayHarness(t, "site.example", filter, nil, func(*http.Request) string { return okResp("upstream") })
+	n := maxStubDrain + 1
+	h.send("POST /pagead/c HTTP/1.1\r\nHost: site.example\r\nContent-Length: " + intToStr(n) + "\r\n\r\n" + strings.Repeat("x", n))
+	if resp, _ := h.read(t); resp.StatusCode != 204 || !resp.Close {
+		t.Fatalf("status %d, close %v", resp.StatusCode, resp.Close)
+	}
+	go io.Copy(io.Discard, h.cr)
+	h.waitDone(t)
+}
+
+// A client that goes away (closed, or its stack conn aborted by Stop) while
+// upstream is silent ends the relay instead of leaving it parked upstream.
+func TestRelayHTTPFlowEndsWhenClientGoesAway(t *testing.T) {
+	hang := make(chan struct{})
+	t.Cleanup(func() { close(hang) })
+	h := newRelayHarness(t, "site.example", nil, nil, func(*http.Request) string { <-hang; return "" })
+	h.send("GET /poll HTTP/1.1\r\nHost: site.example\r\n\r\n")
+	<-h.seen
+	h.client.Close()
+	h.waitDone(t)
+}
+
+// After a 101 upgrade the relay copies the client stream to upstream; the
+// client-gone watcher must be done with the client reader before that starts.
+func TestRelayHTTPFlowUpgradeAfterWatcher(t *testing.T) {
+	cliA, cliB := net.Pipe()
+	srvA, srvB := net.Pipe()
+	done := make(chan struct{})
+	go func() {
+		relayHTTPFlow(cliB, srvA, "site.example", nil, nil)
+		cliB.Close()
+		srvA.Close()
+		close(done)
+	}()
+	go func() {
+		defer srvB.Close()
+		br := bufio.NewReader(srvB)
+		if _, err := http.ReadRequest(br); err != nil {
+			return
+		}
+		io.WriteString(srvB, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
+		io.Copy(srvB, br)
+	}()
+	cliA.SetDeadline(time.Now().Add(5 * time.Second))
+	go io.WriteString(cliA, "GET /ws HTTP/1.1\r\nHost: site.example\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
+	cr := bufio.NewReader(cliA)
+	resp, err := http.ReadResponse(cr, nil)
+	if err != nil || resp.StatusCode != http.StatusSwitchingProtocols {
+		t.Fatalf("upgrade: %v, %v", resp, err)
+	}
+	go io.WriteString(cliA, "ping")
+	buf := make([]byte, 4)
+	if _, err := io.ReadFull(cr, buf); err != nil || string(buf) != "ping" {
+		t.Fatalf("echo %q, %v", buf, err)
+	}
+	cliA.Close()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("relay did not return")
 	}
 }
 
