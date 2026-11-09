@@ -159,7 +159,7 @@ type MitmFilter = internal/mitm.MitmFilter
 	method MitmFilter.BlacklistDomain(host string)
 	method MitmFilter.GetBlacklistCount() int
 	method MitmFilter.HasAllowedUIDs() bool
-	method MitmFilter.IsAdPathBlocked(urlPath string) bool
+	method MitmFilter.IsAdPathBlocked(host string, urlPath string) bool
 	method MitmFilter.IsInterceptionAllowed(host string) bool
 	method MitmFilter.IsUIDAllowed(uid int) bool
 	method MitmFilter.LoadPersistentBlacklist(path string)

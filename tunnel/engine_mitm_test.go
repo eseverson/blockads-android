@@ -70,7 +70,7 @@ func TestStartStackMitmLifecycle(t *testing.T) {
 	}
 
 	e.SetAdPathPatterns("# comment\n/pagead\n\n  /ads.js  \n")
-	if !f.IsAdPathBlocked("/pagead/x") || !f.IsAdPathBlocked("/lib/ads.js") || f.IsAdPathBlocked("/comment") {
+	if !f.IsAdPathBlocked("site.example", "/pagead/x") || !f.IsAdPathBlocked("site.example", "/lib/ads.js") || f.IsAdPathBlocked("site.example", "/comment") {
 		t.Error("ad path patterns not applied")
 	}
 	if !f.IsInterceptionAllowed("shop.example.org") {

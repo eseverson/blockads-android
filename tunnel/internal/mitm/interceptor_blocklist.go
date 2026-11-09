@@ -48,8 +48,9 @@ func (b *BlocklistInterceptor) OnRequest(req *http.Request) (bool, *http.Respons
 		return true, resp
 	}
 
-	// 2. Ad path block check
-	if b.filter != nil && b.filter.IsAdPathBlocked(req.URL.Path) {
+	// 2. Ad path block check. A page load's own path is content (e.g.
+	// /wiki/Catfish), so documents are exempt.
+	if b.filter != nil && req.Header.Get("Sec-Fetch-Dest") != "document" && b.filter.IsAdPathBlocked(reqHost, req.URL.Path) {
 		path := req.URL.Path
 		if strings.Contains(path, "/ad_break") || strings.Contains(path, "/get_midroll_info") || strings.HasSuffix(path, ".json") {
 			jsonResp := &http.Response{

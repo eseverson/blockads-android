@@ -25,23 +25,38 @@ func TestFilterUIDs(t *testing.T) {
 
 func TestFilterAdPathPatterns(t *testing.T) {
 	f := NewMitmFilter()
-	if f.IsAdPathBlocked("/pagead/x") {
+	if f.IsAdPathBlocked("site.example", "/pagead/x") {
 		t.Fatal("no patterns should block nothing")
 	}
-	f.SetAdPathPatterns([]string{" /PageAd ", "", "  ", "/ads.js"})
-	for path, want := range map[string]bool{
-		"/pagead/conversion": true,
-		"/PAGEAD/x":          true,
-		"/static/ads.js":     true,
-		"/index.html":        false,
-		"/page":              false,
+	f.SetAdPathPatterns([]string{" /PageAd ", "", "  ", "/ads.js", "/advertisement", "/catfish", "/videoSliderAlt.js",
+		"AdsScript", "googletagservices.com/tag/js/gpt.js"})
+	for _, tc := range []struct {
+		host, path string
+		want       bool
+	}{
+		{"site.example", "/pagead/conversion", true},
+		{"site.example", "/PAGEAD/x", true},
+		{"site.example", "/static/ads.js", true},
+		{"site.example", "/index.html", false},
+		{"site.example", "/page", false},
+		// "/x" patterns match whole path segments only.
+		{"site.example", "/catfish/banner.png", true},
+		{"site.example", "/advertisements/list", false},
+		{"cdn.example", "/ads.json", false},
+		{"site.example", "/pageads/x", false},
+		// Mixed-case patterns match.
+		{"cdn.example", "/js/videoSliderAlt.js", true},
+		{"site.example", "/lib/AdsScript.aspx", true},
+		// Patterns without a leading slash match host plus path.
+		{"www.GoogleTagServices.com", "/tag/js/gpt.js", true},
+		{"site.example", "/tag/js/gpt.js", false},
 	} {
-		if got := f.IsAdPathBlocked(path); got != want {
-			t.Errorf("IsAdPathBlocked(%q) = %v, want %v", path, got, want)
+		if got := f.IsAdPathBlocked(tc.host, tc.path); got != tc.want {
+			t.Errorf("IsAdPathBlocked(%q, %q) = %v, want %v", tc.host, tc.path, got, tc.want)
 		}
 	}
 	f.SetAdPathPatterns(nil)
-	if f.IsAdPathBlocked("/pagead/x") {
+	if f.IsAdPathBlocked("site.example", "/pagead/x") {
 		t.Fatal("cleared patterns still block")
 	}
 }
@@ -179,7 +194,7 @@ func TestFilterConcurrentAccess(t *testing.T) {
 				f.SetAllowedUIDs([]int{i, j})
 				f.IsUIDAllowed(j)
 				f.SetAdPathPatterns([]string{"/ads"})
-				f.IsAdPathBlocked("/ads/x")
+				f.IsAdPathBlocked("site.example", "/ads/x")
 				f.SetExtraPassthroughSuffixes([]string{"x.example"})
 				f.BlacklistDomain("h" + intToStr(j) + ".example")
 				f.IsInterceptionAllowed("h" + intToStr(j) + ".example")

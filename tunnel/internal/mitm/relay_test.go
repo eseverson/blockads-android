@@ -195,6 +195,31 @@ func TestRelayHTTPFlowEarlyResponses(t *testing.T) {
 	}
 }
 
+// A page's own path is content (/wiki/Catfish), so path patterns only judge subresources.
+func TestRelayHTTPFlowAdPathSkipsDocuments(t *testing.T) {
+	filter := NewMitmFilter()
+	filter.SetAdPathPatterns([]string{"/catfish", "/advertisement"})
+	h := newRelayHarness(t, "en.wikipedia.org", filter, nil, func(*http.Request) string { return okResp("page") })
+	for _, tc := range []struct {
+		path, dest string
+		status     int
+	}{
+		{"/wiki/Catfish", "document", 200},
+		{"/advertisement", "document", 200},
+		{"/catfish/banner.png", "image", 204},
+		{"/wiki/Catfish", "", 204},
+	} {
+		req := "GET " + tc.path + " HTTP/1.1\r\nHost: en.wikipedia.org\r\n"
+		if tc.dest != "" {
+			req += "Sec-Fetch-Dest: " + tc.dest + "\r\n"
+		}
+		h.send(req + "\r\n")
+		if resp, _ := h.read(t); resp.StatusCode != tc.status {
+			t.Errorf("%s (dest %q): status %d, want %d", tc.path, tc.dest, resp.StatusCode, tc.status)
+		}
+	}
+}
+
 // The ad-JSON stub is framed, so the client reads it without waiting for EOF
 // and the connection stays usable.
 func TestRelayHTTPFlowAdJSONIsFramed(t *testing.T) {
