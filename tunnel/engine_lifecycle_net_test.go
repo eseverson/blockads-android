@@ -382,3 +382,33 @@ func TestStartFullTunReadErrorEndsSession(t *testing.T) {
 		t.Errorf("running=%t, stack/TUN left set=%t after the TUN failed", e.IsRunning(), leaked)
 	}
 }
+
+// The resolver's upstream sockets are protected (they bypass the tunnel), so it
+// must not be pointed at the profile's DNS server, which usually lives inside the
+// tunnel. Only split-DNS zones go there, through the WireGuard adapter.
+func TestStartWireGuardKeepsUpstreamDNS(t *testing.T) {
+	e, _ := newNetEngine(t)
+	e.SetDNS("PLAIN", "1.1.1.1", "8.8.8.8", "")
+	e.SetSplitDNSZones("corp")
+	fd, cf, err := testnet.Socketpair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cf.Close()
+	defer unix.Close(fd)
+	done := make(chan struct{})
+	go func() { e.Start(fd, nil, validWgConfig()); close(done) }()
+	waitUntil(t, "interceptor running", e.interceptor.IsRunning)
+	e.mu.Lock()
+	primary, fallback := e.resolver.Upstreams()
+	split := e.resolver.SplitDNS()
+	e.mu.Unlock()
+	e.Stop()
+	<-done
+	if primary != "1.1.1.1" || fallback != "8.8.8.8" {
+		t.Errorf("upstreams = %s, %s; want the configured 1.1.1.1, 8.8.8.8", primary, fallback)
+	}
+	if split != "10.64.0.1" {
+		t.Errorf("split DNS server = %q, want the profile DNS 10.64.0.1", split)
+	}
+}

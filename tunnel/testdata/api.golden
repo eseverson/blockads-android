@@ -242,6 +242,7 @@ type Resolver = internal/dns.Resolver
 	method Resolver.Shutdown()
 	method Resolver.SplitDNS() string
 	method Resolver.SplitZones() []string
+	method Resolver.Upstreams() (primary string, fallback string)
 const ResponseCustomIP internal/packet.ResponseType = 0
 const ResponseNXDomain internal/packet.ResponseType = 1
 const ResponseRefused internal/packet.ResponseType = 2

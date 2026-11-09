@@ -126,19 +126,13 @@ func (e *Engine) startWireGuard(gen uint64, tunFile *os.File, wgConfigJSON strin
 	}
 	logf("WireGuard adapter fully initialized and active")
 
+	// Profile DNS serves only the split zones, sent through the tunnel. The
+	// resolver's sockets bypass the tunnel, so pointing it at a server that
+	// lives inside the tunnel (the usual wg-quick setup) fails every lookup.
 	if len(wgCfg.Interface.DNS) > 0 {
 		e.mu.Lock()
 		if e.splitZones != "" {
 			e.applySplitDNS(wgCfg.Interface.DNS[0])
-		}
-		if e.resolver != nil {
-			primary := wgCfg.Interface.DNS[0]
-			fallback := ""
-			if len(wgCfg.Interface.DNS) > 1 {
-				fallback = wgCfg.Interface.DNS[1]
-			}
-			e.resolver.Configure(ParseProtocol(e.protocol), primary, fallback, e.dohURL)
-			logf("WireGuard upstream DNS configured: primary=%s, fallback=%s", primary, fallback)
 		}
 		e.mu.Unlock()
 	}

@@ -179,6 +179,13 @@ func (r *Resolver) Configure(protocol DNSProtocol, primary, fallback, dohURL str
 }
 
 // SetODoHRelay configures the relay URL for Oblivious DoH (RFC 9230).
+// Upstreams returns the configured primary and fallback servers.
+func (r *Resolver) Upstreams() (primary, fallback string) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.primaryServer, r.fallbackServer
+}
+
 func (r *Resolver) SetODoHRelay(relayURL string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
