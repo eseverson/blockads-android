@@ -203,7 +203,7 @@ class SettingsViewModelTest {
         every { IptablesManager.isRootAvailable() } returns true
         mockkObject(AdBlockVpnService.Companion, RootProxyService.Companion)
         every { AdBlockVpnService.isRunning } returns true
-        every { RootProxyService.start(any()) } just Runs
+        every { RootProxyService.start(any()) } returns true
 
         newVm().settle { setRoutingModeEnabled(true) }
 

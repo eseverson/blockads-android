@@ -65,22 +65,18 @@ class RootProxyService : Service() {
         var startTimestamp: Long = 0L
             private set
 
-        fun start(context: Context) {
+        fun start(context: Context): Boolean {
             val intent = Intent(context, RootProxyService::class.java).apply {
                 action = ACTION_START
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
-            }
+            return context.tryStartService(intent, foreground = true)
         }
 
         fun stop(context: Context) {
             val intent = Intent(context, RootProxyService::class.java).apply {
                 action = ACTION_STOP
             }
-            context.startService(intent)
+            context.tryStartService(intent)
         }
 
         /**
@@ -93,7 +89,7 @@ class RootProxyService : Service() {
                 val intent = Intent(context, RootProxyService::class.java).apply {
                     action = ACTION_RESTART
                 }
-                context.startService(intent)
+                context.tryStartService(intent)
             }
         }
     }
@@ -159,6 +155,7 @@ class RootProxyService : Service() {
 
         when (intent?.action) {
             ACTION_STOP -> {
+                cancelPendingResume()
                 stopProxy()
                 return START_NOT_STICKY
             }
@@ -171,6 +168,7 @@ class RootProxyService : Service() {
                 return START_STICKY
             }
             else -> {
+                cancelPendingResume()
                 startProxy(startedFromBoot)
                 return START_STICKY
             }

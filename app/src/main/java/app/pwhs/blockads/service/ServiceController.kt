@@ -2,11 +2,12 @@ package app.pwhs.blockads.service
 
 import android.content.Context
 import app.pwhs.blockads.data.datastore.AppPreferences
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import timber.log.Timber
 
 /**
  * Unified service controller that dispatches restart/stop requests
@@ -36,7 +37,9 @@ object ServiceController {
      * Start the VPN or Root Proxy depending on AppPreferences.
      */
     fun requestStart(context: Context) {
-        CoroutineScope(Dispatchers.IO).launch {
+        // Callers are often background receivers; nothing thrown here may take the process down.
+        val handler = CoroutineExceptionHandler { _, e -> Timber.e(e, "Failed to start service") }
+        CoroutineScope(Dispatchers.IO + handler).launch {
             val appPrefs = AppPreferences(context)
             val routingMode = appPrefs.routingMode.first()
 

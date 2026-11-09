@@ -18,7 +18,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -79,7 +78,6 @@ class ServiceControllerStartTest {
         assertFalse(AdBlockVpnService.privateDnsStrict.value)
     }
 
-    @Ignore("a background startService throws IllegalStateException inside a bare IO scope with no handler")
     @Test
     fun `a refused background start is handled instead of crashing the thread`() {
         routing(AppPreferences.ROUTING_MODE_DIRECT)
@@ -87,6 +85,8 @@ class ServiceControllerStartTest {
             override fun getApplicationContext(): Context = this
             override fun startService(service: Intent): ComponentName =
                 throw IllegalStateException("Not allowed to start service: app is in background")
+            override fun startForegroundService(service: Intent): ComponentName =
+                throw IllegalStateException("startForegroundService() not allowed: app is in background")
         }
         val crashes = Collections.synchronizedList(mutableListOf<Throwable>())
         val previous = Thread.getDefaultUncaughtExceptionHandler()

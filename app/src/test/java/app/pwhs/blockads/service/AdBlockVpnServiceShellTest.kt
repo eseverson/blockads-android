@@ -6,6 +6,9 @@ import android.content.Intent
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import app.pwhs.blockads.data.dao.ConfigDao
@@ -45,6 +48,7 @@ import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import tunnel.Engine
 import tunnel.Tunnel
+import java.util.concurrent.TimeUnit
 
 /** Wiring of the AdBlockVpnService shell to VpnSessionController, with the Go engine and VpnService.Builder mocked. */
 @RunWith(RobolectricTestRunner::class)
@@ -181,6 +185,28 @@ class AdBlockVpnServiceShellTest {
         assertEquals(1, work.size)
         awaitTrue(message = "stopSelf") { shadowOf(service).isStoppedBySelf }
     }
+
+    @Test
+    fun `a manual start after a pause cancels the pending resume`() {
+        command(AdBlockVpnService.ACTION_PAUSE_1H)
+        awaitTrue(message = "stopSelf") { shadowOf(service).isStoppedBySelf }
+        command(AdBlockVpnService.ACTION_START)
+        awaitTrue(message = "resume cancelled") { resumeCancelled() }
+    }
+
+    @Test
+    fun `a manual stop cancels a pending resume`() {
+        WorkManager.getInstance(app).enqueueUniqueWork(
+            VpnResumeWorker.WORK_NAME,
+            ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<VpnResumeWorker>().setInitialDelay(1, TimeUnit.HOURS).build()
+        )
+        command(AdBlockVpnService.ACTION_STOP)
+        awaitTrue(message = "resume cancelled") { resumeCancelled() }
+    }
+
+    private fun resumeCancelled() = WorkManager.getInstance(app).getWorkInfosForUniqueWork(VpnResumeWorker.WORK_NAME).get()
+        .let { work -> work.isNotEmpty() && work.all { it.state == WorkInfo.State.CANCELLED } }
 
     @Test
     fun `restart from RUNNING comes back up on a fresh tunnel`() {
