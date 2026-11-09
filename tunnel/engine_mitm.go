@@ -379,8 +379,9 @@ func (e *Engine) IsDomainBlocked(host string) bool {
 	}
 
 	// ── Custom rule allow/block override ──
-	if e.domainChecker != nil {
-		override := e.domainChecker.HasCustomRule(host)
+	domainChecker := e.domainChecker.Load()
+	if domainChecker != nil {
+		override := domainChecker.HasCustomRule(host)
 		if override == 0 {
 			return false // explicitly allowed
 		}
@@ -402,48 +403,17 @@ func (e *Engine) IsDomainBlocked(host string) bool {
 		}
 	}
 
-	// ── Security trie (Bloom pre-filter → Mmap Trie) ──
-	e.mu.Lock()
-	secBlooms := e.secBlooms
-	secTries := e.secTries
-	adBlooms := e.adBlooms
-	adTries := e.adTries
-	e.mu.Unlock()
-
-	for i, secTrie := range secTries {
-		if secTrie == nil {
-			continue
-		}
-		var secBloom *BloomFilter
-		if i < len(secBlooms) {
-			secBloom = secBlooms[i]
-		}
-		if secBloom == nil || secBloom.MightContainDomainOrParent(host) {
-			if secTrie.ContainsOrParent(host) {
-				return true
-			}
-		}
-	}
-
-	// ── Ad trie (Bloom pre-filter → Mmap Trie) ──
-	for i, adTrie := range adTries {
-		if adTrie == nil {
-			continue
-		}
-		var adBloom *BloomFilter
-		if i < len(adBlooms) {
-			adBloom = adBlooms[i]
-		}
-		if adBloom == nil || adBloom.MightContainDomainOrParent(host) {
-			if adTrie.ContainsOrParent(host) {
-				return true
-			}
-		}
+	// ── Security then ad tries (Bloom pre-filter → Mmap Trie) ──
+	filters := e.acquireFilters()
+	blocked := len(filters.match(host, true)) > 0
+	filters.release()
+	if blocked {
+		return true
 	}
 
 	// ── Kotlin DomainChecker fallback ──
-	if e.domainChecker != nil {
-		if e.domainChecker.IsBlocked(host) {
+	if domainChecker != nil {
+		if domainChecker.IsBlocked(host) {
 			return true
 		}
 	}

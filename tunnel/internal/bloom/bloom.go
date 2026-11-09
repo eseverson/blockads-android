@@ -1,13 +1,16 @@
 package bloom
 
 import (
+	"bufio"
 	"encoding/binary"
 	"fmt"
-	"golang.org/x/sys/unix"
 	"hash/fnv"
 	"math"
 	"os"
 	"strings"
+
+	"github.com/nqmgaming/blockads-tunnel/internal/atomicfile"
+	"golang.org/x/sys/unix"
 )
 
 // Bloom Filter file format constants
@@ -16,6 +19,8 @@ const (
 	bloomVersion = 1
 	// Header: magic(4) + version(4) + bitCount(8) + hashCount(4) + padding(4) = 24 bytes
 	bloomHeaderSize = 24
+	// Far above what OptimalBloomParams yields; bounds per-lookup work on a corrupt header.
+	maxHashCount = 64
 )
 
 // BloomFilter is a memory-mapped, read-only probabilistic data structure.
@@ -95,14 +100,9 @@ func (b *BloomBuilder) MightContain(domain string) bool {
 	return true
 }
 
-// SaveToFile writes the bloom filter to a binary file.
+// SaveToFile writes the bloom filter to a binary file, replacing it
+// atomically so a live mapping of the old file stays valid.
 func (b *BloomBuilder) SaveToFile(path string) error {
-	f, err := os.Create(path)
-	if err != nil {
-		return fmt.Errorf("failed to create bloom file: %w", err)
-	}
-	defer f.Close()
-
 	header := make([]byte, bloomHeaderSize)
 	binary.BigEndian.PutUint32(header[0:4], bloomMagic)
 	binary.BigEndian.PutUint32(header[4:8], bloomVersion)
@@ -110,11 +110,13 @@ func (b *BloomBuilder) SaveToFile(path string) error {
 	binary.BigEndian.PutUint32(header[16:20], b.hashCount)
 	// header[20:24] = padding (zeros)
 
-	if _, err := f.Write(header); err != nil {
-		return fmt.Errorf("failed to write bloom header: %w", err)
-	}
-	if _, err := f.Write(b.bits); err != nil {
-		return fmt.Errorf("failed to write bloom bits: %w", err)
+	err := atomicfile.Write(path, func(w *bufio.Writer) error {
+		w.Write(header)
+		_, err := w.Write(b.bits)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("failed to write bloom file: %w", err)
 	}
 	return nil
 }
@@ -175,6 +177,11 @@ func LoadBloomFilter(path string) (*BloomFilter, error) {
 
 	bitCount := binary.BigEndian.Uint64(data[8:16])
 	hashCount := binary.BigEndian.Uint32(data[16:20])
+	if bitCount == 0 || hashCount == 0 || hashCount > maxHashCount {
+		unix.Munmap(data)
+		f.Close()
+		return nil, fmt.Errorf("invalid bloom params: bitCount=%d hashCount=%d", bitCount, hashCount)
+	}
 
 	expectedSize := int64(bloomHeaderSize) + int64(bitCount/8)
 	if size < expectedSize {

@@ -99,7 +99,16 @@ func parseIPv4Packet(packet []byte, length int) *DNSQueryInfo {
 	}
 
 	ihl := int(packet[0]&0x0F) * 4
-	if length < ihl+udpHeaderSize {
+	if ihl < ipv4HeaderSize {
+		return nil
+	}
+	// Trust the header lengths over n: reject truncation, drop trailing padding.
+	totalLen := int(binary.BigEndian.Uint16(packet[2:4]))
+	if totalLen > length {
+		return nil
+	}
+	length = udpEnd(packet, ihl, totalLen)
+	if length < 0 {
 		return nil
 	}
 
@@ -138,6 +147,14 @@ func parseIPv6Packet(packet []byte, length int) *DNSQueryInfo {
 	if packet[6] != 17 {
 		return nil
 	}
+	payloadLen := int(binary.BigEndian.Uint16(packet[4:6]))
+	if ipv6HeaderSize+payloadLen > length {
+		return nil
+	}
+	length = udpEnd(packet, ipv6HeaderSize, ipv6HeaderSize+payloadLen)
+	if length < 0 {
+		return nil
+	}
 
 	sourceIP := make(net.IP, 16)
 	copy(sourceIP, packet[8:24])
@@ -164,6 +181,19 @@ func parseIPv6Packet(packet []byte, length int) *DNSQueryInfo {
 		RawDNSPayload: dnsPayload,
 		IsIPv6:        true,
 	}
+}
+
+// udpEnd returns the end offset of the UDP datagram at udpStart, or -1 if its
+// length field doesn't fit within ipEnd.
+func udpEnd(packet []byte, udpStart, ipEnd int) int {
+	if udpStart+udpHeaderSize > ipEnd {
+		return -1
+	}
+	udpLen := int(binary.BigEndian.Uint16(packet[udpStart+4 : udpStart+6]))
+	if udpLen < udpHeaderSize || udpStart+udpLen > ipEnd {
+		return -1
+	}
+	return udpStart + udpLen
 }
 
 // BuildBlockedResponse builds a DNS response that returns 0.0.0.0 for a blocked domain.

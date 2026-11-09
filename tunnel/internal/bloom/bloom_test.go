@@ -174,9 +174,6 @@ func FuzzLoadBloomFilter(f *testing.F) {
 			return
 		}
 		defer bf.Close()
-		if bf.bitCount == 0 || bf.hashCount == 0 || bf.hashCount > 64 {
-			t.Skip("known bug: LoadBloomFilter accepts zero bits or an out-of-range hash count")
-		}
 		bf.MightContainDomainOrParent("a.ads.example.com")
 		bf.MightContain("")
 	})

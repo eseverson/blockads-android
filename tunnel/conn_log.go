@@ -25,8 +25,10 @@ import (
 // if it can't be determined. Cheap-ish: one UID lookup + one UID→package
 // lookup (both int-only JNI calls).
 func (e *Engine) appNameForFlow(flow flowID, protocol int) string {
+	e.mu.Lock()
 	uidr := e.uidResolver
-	r := e.appUidResolver
+	e.mu.Unlock()
+	r := e.appUidResolver.Load()
 	if uidr == nil || r == nil {
 		return ""
 	}
@@ -92,7 +94,7 @@ func (e *Engine) logConnection(flow flowID, protocol int) {
 	if !e.connLogEnabled.Load() {
 		return
 	}
-	cb := e.logCallback
+	cb := e.logCallback.Load()
 	if cb == nil {
 		return
 	}
@@ -109,12 +111,15 @@ func (e *Engine) reportConnection(cb LogCallback, flow flowID, protocol int) {
 	// unknown) so no traffic is silently hidden — the whole point is
 	// visibility into what each app connects to.
 	uid := UIDUnknown
-	if e.uidResolver != nil {
-		uid = resolveFlowUID(e.uidResolver, protocol, flow)
+	e.mu.Lock()
+	uidr := e.uidResolver
+	e.mu.Unlock()
+	if uidr != nil {
+		uid = resolveFlowUID(uidr, protocol, flow)
 	}
 	app := ""
-	if uid != UIDUnknown && e.appUidResolver != nil {
-		app = packageForUidCached(e.appUidResolver, uid)
+	if r := e.appUidResolver.Load(); uid != UIDUnknown && r != nil {
+		app = packageForUidCached(r, uid)
 	}
 	if app == "" {
 		if uid != UIDUnknown {

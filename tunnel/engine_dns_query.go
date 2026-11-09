@@ -62,8 +62,8 @@ func (e *Engine) handleDNSQuery(queryInfo *DNSQueryInfo) {
 
 	// Fetch App Name for logging (and firewall)
 	appName := ""
-	if e.appResolver != nil {
-		appName = e.appResolver.ResolveApp(
+	if appResolver := e.appResolver.Load(); appResolver != nil {
+		appName = appResolver.ResolveApp(
 			int(queryInfo.SourcePort),
 			[]byte(queryInfo.SourceIP),
 			[]byte(queryInfo.DestIP),
@@ -72,8 +72,8 @@ func (e *Engine) handleDNSQuery(queryInfo *DNSQueryInfo) {
 	}
 
 	// Firewall check (per-app blocking via Kotlin callback)
-	if e.firewallChecker != nil && appName != "" {
-		if e.firewallChecker.ShouldBlock(appName) {
+	if fw := e.firewallChecker.Load(); fw != nil && appName != "" {
+		if fw.ShouldBlock(appName) {
 			e.handleFirewallBlock(queryInfo, appName, startTime)
 			return
 		}
@@ -120,15 +120,15 @@ func (e *Engine) handleDNSQuery(queryInfo *DNSQueryInfo) {
 	// ── Early Return for Custom Rules Override ──
 	// Checks custom allow/block and whitelist rules in Kotlin BEFORE checking the fast-path Tries.
 	// 1 = Block Override, 0 = Allow Override, -1 = No Custom Rule
-	if e.domainChecker != nil {
-		customOverride := e.domainChecker.HasCustomRule(domain)
+	if domainChecker := e.domainChecker.Load(); domainChecker != nil {
+		customOverride := domainChecker.HasCustomRule(domain)
 		if customOverride == 0 {
 			// Explicitly allowed by user or whitelist, skip trie checks
 			e.handleForward(queryInfo, appName, startTime)
 			return
 		} else if customOverride == 1 {
 			// Explicitly blocked by user custom rules
-			blockedBy := e.domainChecker.GetBlockReason(domain)
+			blockedBy := domainChecker.GetBlockReason(domain)
 			if blockedBy == "" {
 				blockedBy = "custom"
 			}
@@ -158,58 +158,11 @@ func (e *Engine) handleDNSQuery(queryInfo *DNSQueryInfo) {
 	//
 	// This eliminates trie traversal for ~90%+ of clean queries.
 
-	// Snapshot tries under lock to avoid use-after-free when Stop() closes them.
-	e.mu.Lock()
-	secBlooms := e.secBlooms
-	secTries := e.secTries
-	secTrieIDs := e.secTrieIDs
-	adBlooms := e.adBlooms
-	adTries := e.adTries
-	adTrieIDs := e.adTrieIDs
-	e.mu.Unlock()
-
+	// Pinned so a concurrent SetTries/Stop cannot unmap it mid-lookup.
 	// Collect ALL matching filter IDs so every filter gets attribution in statistics
-	var matchedIDs []string
-
-	// Security domains
-	for i, secTrie := range secTries {
-		if secTrie == nil {
-			continue
-		}
-		var secBloom *BloomFilter
-		if i < len(secBlooms) {
-			secBloom = secBlooms[i]
-		}
-		if secBloom == nil || secBloom.MightContainDomainOrParent(domain) {
-			if secTrie.ContainsOrParent(domain) {
-				id := "security"
-				if i < len(secTrieIDs) {
-					id = secTrieIDs[i]
-				}
-				matchedIDs = append(matchedIDs, id)
-			}
-		}
-	}
-
-	// Ad domains
-	for i, adTrie := range adTries {
-		if adTrie == nil {
-			continue
-		}
-		var adBloom *BloomFilter
-		if i < len(adBlooms) {
-			adBloom = adBlooms[i]
-		}
-		if adBloom == nil || adBloom.MightContainDomainOrParent(domain) {
-			if adTrie.ContainsOrParent(domain) {
-				id := "filter_list"
-				if i < len(adTrieIDs) {
-					id = adTrieIDs[i]
-				}
-				matchedIDs = append(matchedIDs, id)
-			}
-		}
-	}
+	filters := e.acquireFilters()
+	matchedIDs := filters.match(domain, false)
+	filters.release()
 
 	if len(matchedIDs) > 0 {
 		e.handleBlockedDomain(queryInfo, strings.Join(matchedIDs, ","), appName, startTime)
@@ -255,7 +208,7 @@ func (e *Engine) handleSafeSearchRedirect(queryInfo *DNSQueryInfo, redirectDomai
 // handleFirewallBlock handles a DNS query blocked by the per-app firewall.
 func (e *Engine) handleFirewallBlock(queryInfo *DNSQueryInfo, appName string, startTime time.Time) {
 	var response []byte
-	switch e.responseType {
+	switch e.responseType.Load() {
 	case ResponseNXDomain:
 		response = BuildNXDomainResponse(queryInfo)
 	case ResponseRefused:
@@ -276,7 +229,7 @@ func (e *Engine) handleFirewallBlock(queryInfo *DNSQueryInfo, appName string, st
 // handleBlockedDomain handles a blocked domain.
 func (e *Engine) handleBlockedDomain(queryInfo *DNSQueryInfo, blockedBy, appName string, startTime time.Time) {
 	var response []byte
-	switch e.responseType {
+	switch e.responseType.Load() {
 	case ResponseNXDomain:
 		response = BuildNXDomainResponse(queryInfo)
 	case ResponseRefused:
@@ -443,7 +396,7 @@ func isUpstreamBlocked(rawResp []byte) bool {
 
 // notifyLog sends a DNS query event to the Kotlin callback.
 func (e *Engine) notifyLog(domain string, blocked bool, queryType uint16, responseTimeMs int64, appName, resolvedIP, blockedBy string) {
-	if e.logCallback != nil {
-		e.logCallback.OnDNSQuery(domain, blocked, int(queryType), responseTimeMs, appName, resolvedIP, blockedBy)
+	if cb := e.logCallback.Load(); cb != nil {
+		cb.OnDNSQuery(domain, blocked, int(queryType), responseTimeMs, appName, resolvedIP, blockedBy)
 	}
 }

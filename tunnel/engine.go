@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -83,23 +82,17 @@ type Engine struct {
 	fallbackDNS     string
 	dohURL          string
 	odohRelayURL    string
-	responseType    ResponseType
-	logCallback     LogCallback
+	responseType    hook[ResponseType]
+	logCallback     hook[LogCallback]
 	resolver        *Resolver
 	safeSearch      *SafeSearch
-	domainChecker   DomainChecker
-	firewallChecker FirewallChecker
-	appResolver     AppResolver
-	appUidResolver  AppUidResolver
+	domainChecker   hook[DomainChecker]
+	firewallChecker hook[FirewallChecker]
+	appResolver     hook[AppResolver]
+	appUidResolver  hook[AppUidResolver]
 
-	adTries    []*MmapTrie
-	adTrieIDs  []string
-	secTries   []*MmapTrie
-	secTrieIDs []string
-
-	// Bloom filters for fast pre-filtering (skip trie if definitely clean)
-	adBlooms  []*BloomFilter
-	secBlooms []*BloomFilter
+	// filters is read lock-free on the lookup hot path; see filterSet.
+	filters atomic.Pointer[filterSet]
 
 	mu         sync.Mutex
 	running    bool
@@ -210,9 +203,8 @@ type Stats struct {
 func NewEngine() *Engine {
 	router := NewRouter()
 	e := &Engine{
-		safeSearch:   NewSafeSearch(),
-		responseType: ResponseCustomIP,
-		router:       router,
+		safeSearch: NewSafeSearch(),
+		router:     router,
 	}
 	e.interceptor = NewDnsInterceptor(e, router)
 	return e
@@ -221,6 +213,19 @@ func NewEngine() *Engine {
 // GetRouter returns the engine's Router for setting outbound adapters.
 func (e *Engine) GetRouter() *Router {
 	return e.router
+}
+
+// hook holds a value that a setter may replace while lookups on other
+// goroutines read it.
+type hook[T any] struct{ p atomic.Pointer[T] }
+
+func (h *hook[T]) Store(v T) { h.p.Store(&v) }
+
+func (h *hook[T]) Load() (v T) {
+	if p := h.p.Load(); p != nil {
+		v = *p
+	}
+	return v
 }
 
 // SetOutboundAdapter sets the active outbound adapter on the router.
@@ -232,132 +237,35 @@ func (e *Engine) SetOutboundAdapter(adapter OutboundAdapter) {
 // SetDomainChecker sets the Kotlin-side domain checker.
 // This is called before Start() to provide the blocking logic for rules not in the trie (like Custom Rules).
 func (e *Engine) SetDomainChecker(checker DomainChecker) {
-	e.domainChecker = checker
+	e.domainChecker.Store(checker)
 }
 
 // SetTries loads the native memory-mapped domain tries and bloom filters for blazing-fast lookups in Go.
 // It accepts the comma-separated absolute paths to the ad/security binary trie files and their corresponding bloom filter files.
 func (e *Engine) SetTries(adTriePathsCsv, secTriePathsCsv, adBloomPathsCsv, secBloomPathsCsv string) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-
-	// Close old tries
-	for _, t := range e.adTries {
-		if t != nil {
-			t.Close()
-		}
-	}
-	e.adTries = nil
-	e.adTrieIDs = nil
-
-	for _, t := range e.secTries {
-		if t != nil {
-			t.Close()
-		}
-	}
-	e.secTries = nil
-	e.secTrieIDs = nil
-
-	// Close old bloom filters
-	for _, bf := range e.adBlooms {
-		if bf != nil {
-			bf.Close()
-		}
-	}
-	e.adBlooms = nil
-
-	for _, bf := range e.secBlooms {
-		if bf != nil {
-			bf.Close()
-		}
-	}
-	e.secBlooms = nil
-
-	// Load ad tries
-	for _, path := range strings.Split(adTriePathsCsv, ",") {
-		path = strings.TrimSpace(path)
-		if path == "" {
-			continue
-		}
-		t, err := LoadMmapTrie(path)
-		if err != nil {
-			logf("Failed to load Ad Trie from %s: %v", path, err)
-		} else {
-			e.adTries = append(e.adTries, t)
-			id := strings.TrimSuffix(filepath.Base(path), ".trie")
-			e.adTrieIDs = append(e.adTrieIDs, id)
-			logf("Loaded Ad Trie from Go native Mmap: %s", path)
-		}
-	}
-
-	// Load security tries
-	for _, path := range strings.Split(secTriePathsCsv, ",") {
-		path = strings.TrimSpace(path)
-		if path == "" {
-			continue
-		}
-		t, err := LoadMmapTrie(path)
-		if err != nil {
-			logf("Failed to load Security Trie from %s: %v", path, err)
-		} else {
-			e.secTries = append(e.secTries, t)
-			id := strings.TrimSuffix(filepath.Base(path), ".trie")
-			e.secTrieIDs = append(e.secTrieIDs, id)
-			logf("Loaded Security Trie from Go native Mmap: %s", path)
-		}
-	}
-
-	// Load ad bloom filter
-	for _, path := range strings.Split(adBloomPathsCsv, ",") {
-		path = strings.TrimSpace(path)
-		if path == "" {
-			continue
-		}
-		bf, err := LoadBloomFilter(path)
-		if err != nil {
-			logf("Failed to load Ad Bloom Filter from %s: %v", path, err)
-		} else {
-			e.adBlooms = append(e.adBlooms, bf)
-			logf("Loaded Ad Bloom Filter for fast pre-filtering: %s", path)
-		}
-	}
-
-	// Load security bloom filter
-	for _, path := range strings.Split(secBloomPathsCsv, ",") {
-		path = strings.TrimSpace(path)
-		if path == "" {
-			continue
-		}
-		bf, err := LoadBloomFilter(path)
-		if err != nil {
-			logf("Failed to load Security Bloom Filter from %s: %v", path, err)
-		} else {
-			e.secBlooms = append(e.secBlooms, bf)
-			logf("Loaded Security Bloom Filter for fast pre-filtering: %s", path)
-		}
-	}
+	e.swapFilters(loadFilterSet(adTriePathsCsv, secTriePathsCsv, adBloomPathsCsv, secBloomPathsCsv))
 }
 
 // SetFirewallChecker sets the Kotlin-side firewall checker.
 // This is called before Start() to enable per-app DNS blocking.
 func (e *Engine) SetFirewallChecker(checker FirewallChecker) {
-	e.firewallChecker = checker
+	e.firewallChecker.Store(checker)
 }
 
 // SetAppResolver sets the Kotlin-side app name resolver for logging who made the request.
 func (e *Engine) SetAppResolver(resolver AppResolver) {
-	e.appResolver = resolver
+	e.appResolver.Store(resolver)
 }
 
 // SetAppUidResolver sets the Kotlin-side UID→package resolver used for
 // full-tunnel per-app DNS attribution and connection logging.
 func (e *Engine) SetAppUidResolver(resolver AppUidResolver) {
-	e.appUidResolver = resolver
+	e.appUidResolver.Store(resolver)
 }
 
 // SetLogCallback sets the callback for DNS query events.
 func (e *Engine) SetLogCallback(cb LogCallback) {
-	e.logCallback = cb
+	e.logCallback.Store(cb)
 }
 
 // SetConnLogEnabled mirrors the app's "record logs" preference into the

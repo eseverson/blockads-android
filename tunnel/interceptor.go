@@ -192,7 +192,7 @@ func isDNSPacket(packet []byte, length int) bool {
 			return false
 		}
 		ihl := int(packet[0]&0x0F) * 4
-		if length < ihl+udpHeaderSize {
+		if ihl < ipv4HeaderSize || length < ihl+udpHeaderSize {
 			return false
 		}
 		destPort := binary.BigEndian.Uint16(packet[ihl+2 : ihl+4])

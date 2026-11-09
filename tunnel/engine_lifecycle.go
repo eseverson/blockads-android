@@ -115,10 +115,10 @@ func (e *Engine) startWireGuard(tunFile *os.File, wgConfigJSON string) error {
 	logf("WireGuard adapter fully initialized and active")
 
 	if len(wgCfg.Interface.DNS) > 0 {
+		e.mu.Lock()
 		if e.splitZones != "" {
 			e.applySplitDNS(wgCfg.Interface.DNS[0])
 		}
-		e.mu.Lock()
 		if e.resolver != nil {
 			primary := wgCfg.Interface.DNS[0]
 			fallback := ""
@@ -190,35 +190,7 @@ func (e *Engine) Stop() {
 
 	e.safeSearch.ClearCache()
 
-	for _, t := range e.adTries {
-		if t != nil {
-			t.Close()
-		}
-	}
-	e.adTries = nil
-	e.adTrieIDs = nil
-
-	for _, t := range e.secTries {
-		if t != nil {
-			t.Close()
-		}
-	}
-	e.secTries = nil
-	e.secTrieIDs = nil
-
-	for _, bf := range e.adBlooms {
-		if bf != nil {
-			bf.Close()
-		}
-	}
-	e.adBlooms = nil
-
-	for _, bf := range e.secBlooms {
-		if bf != nil {
-			bf.Close()
-		}
-	}
-	e.secBlooms = nil
+	e.swapFilters(nil)
 
 	oldUdp := e.standaloneUdp
 	e.standaloneUdp = nil
