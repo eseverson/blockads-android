@@ -5,8 +5,9 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+// Thresholds are where "%.1f" in the smaller unit would round up to 1000.0K / 1024.0 MB
 fun formatCount(count: Int): String = when {
-    count >= 1_000_000 -> String.format(Locale.getDefault(), "%.1fM", count / 1_000_000f)
+    count >= 999_950 -> String.format(Locale.getDefault(), "%.1fM", count / 1_000_000f)
     count >= 1_000 -> String.format(Locale.getDefault(), "%.1fK", count / 1_000f)
     else -> count.toString()
 }
@@ -42,7 +43,7 @@ fun startOfDayMillis(): Long = Calendar.getInstance().apply {
 
 fun formatDataSize(kilobytes: Long): String = when {
     kilobytes < 1024 -> "$kilobytes KB"
-    kilobytes < 1024 * 1024 -> String.format(Locale.getDefault(), "%.1f MB", kilobytes / 1024f)
+    kilobytes < 1_048_525 -> String.format(Locale.getDefault(), "%.1f MB", kilobytes / 1024f)
     else -> String.format(Locale.getDefault(), "%.1f GB", kilobytes / (1024f * 1024f))
 }
 

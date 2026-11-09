@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 
 class CidrBlockTest {
@@ -37,7 +36,6 @@ class CidrBlockTest {
         assertThrows(NumberFormatException::class.java) { CidrBlock.parse("") }
     }
 
-    @Ignore("known bug: CidrBlock.parse masks octets with 0xFF, so 300.1.1.1 silently becomes 44.1.1.1")
     @Test
     fun `parse rejects out-of-range octets`() {
         assertThrows(IllegalArgumentException::class.java) { CidrBlock.parse("300.1.1.1/32") }

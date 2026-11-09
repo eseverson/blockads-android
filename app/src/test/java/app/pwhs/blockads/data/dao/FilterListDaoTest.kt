@@ -10,7 +10,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -45,7 +44,6 @@ class FilterListDaoTest {
         assertEquals(3, dao.count())
     }
 
-    @Ignore("known bug: name ordering uses SQLite BINARY collation, so lowercase custom filters sort after every capitalized one")
     @Test
     fun `name ordering ignores case`() = runTest {
         dao.insert(filter("zeta"))
