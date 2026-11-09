@@ -300,31 +300,22 @@ func (e *Engine) handleForward(queryInfo *DNSQueryInfo, appName string, startTim
 }
 
 // handleSplitDNSForward forwards a DNS query through the WireGuard tunnel
-// for domains matching split-DNS zones. Instead of resolving via our own
-// resolver (which can't reach the WireGuard DNS because the app is excluded
-// from VPN), we forward the original packet through the router/WireGuard adapter.
+// for domains matching split-DNS zones. Our own resolver can't reach the
+// WireGuard DNS (the app is excluded from the VPN), so the query goes through
+// the WireGuard adapter, translated by splitNAT.
 func (e *Engine) handleSplitDNSForward(queryInfo *DNSQueryInfo, appName string, startTime time.Time) {
-	// Build a packet addressed to the WireGuard DNS server
-	// and inject it into the router (WireGuard adapter).
-	// The router will encrypt it and send it through the tunnel.
-	// The response comes back through channelTUN → real TUN → app.
 	e.mu.Lock()
 	router := e.router
 	resolver := e.resolver
+	nat := e.splitNAT
 	e.mu.Unlock()
 
-	if router == nil || resolver == nil {
+	if router == nil || resolver == nil || nat == nil {
 		e.handleForward(queryInfo, appName, startTime)
 		return
 	}
 
 	splitDNS := resolver.SplitDNS()
-	if splitDNS == "" {
-		e.handleForward(queryInfo, appName, startTime)
-		return
-	}
-
-	// Build a new DNS packet destined for the WireGuard DNS server
 	dnsServerIP := net.ParseIP(splitDNS)
 	if dnsServerIP == nil {
 		logf("Split-DNS: invalid DNS server IP: %s", splitDNS)
@@ -332,16 +323,12 @@ func (e *Engine) handleSplitDNSForward(queryInfo *DNSQueryInfo, appName string, 
 		return
 	}
 
-	// Construct IP/UDP packet with the original DNS payload
-	// Source: original source IP/port, Dest: WireGuard DNS:53
-	var packet []byte
-	if queryInfo.IsIPv6 {
-		packet = buildIPv6UDPPacket(queryInfo.SourceIP, dnsServerIP, queryInfo.SourcePort, 53, queryInfo.RawDNSPayload)
-	} else {
-		packet = buildIPv4UDPPacket(queryInfo.SourceIP, dnsServerIP.To4(), queryInfo.SourcePort, 53, queryInfo.RawDNSPayload)
+	packet := nat.outbound(queryInfo, dnsServerIP, time.Now())
+	if packet == nil {
+		logf("Split-DNS: no interface address for %s, resolving upstream", splitDNS)
+		e.handleForward(queryInfo, appName, startTime)
+		return
 	}
-
-	// Forward through the WireGuard tunnel via the router
 	router.RoutePacket(packet, len(packet))
 
 	e.totalQueries.Add(1)

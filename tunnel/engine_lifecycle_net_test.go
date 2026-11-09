@@ -383,6 +383,33 @@ func TestStartFullTunReadErrorEndsSession(t *testing.T) {
 	}
 }
 
+// Zones set after the tunnel is up must still pick up the config's DNS server,
+// and replies need the translation table the WireGuard start installs.
+func TestSplitZonesAfterWireGuardStart(t *testing.T) {
+	e, _ := newNetEngine(t)
+	fd, cf, err := testnet.Socketpair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cf.Close()
+	defer unix.Close(fd)
+	done := make(chan struct{})
+	go func() { e.Start(fd, nil, validWgConfig()); close(done) }()
+	defer func() { e.Stop(); <-done }()
+	waitUntil(t, "interceptor running", e.interceptor.IsRunning)
+
+	e.SetSplitDNSZones("corp")
+	e.mu.Lock()
+	server, nat := e.resolver.SplitDNS(), e.splitNAT
+	e.mu.Unlock()
+	if server != "10.64.0.1" {
+		t.Errorf("split DNS server = %q, want 10.64.0.1", server)
+	}
+	if nat == nil || !nat.srcV4.Equal(netip.MustParseAddr("10.0.0.2").AsSlice()) {
+		t.Errorf("splitNAT = %+v, want source 10.0.0.2", nat)
+	}
+}
+
 // The resolver's upstream sockets are protected (they bypass the tunnel), so it
 // must not be pointed at the profile's DNS server, which usually lives inside the
 // tunnel. Only split-DNS zones go there, through the WireGuard adapter.

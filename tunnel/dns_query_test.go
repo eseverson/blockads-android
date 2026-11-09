@@ -299,6 +299,7 @@ func TestHandleDNSQuerySplitDNS(t *testing.T) {
 	h := newTunHarness(t, up.addr)
 	adapter := &fakeAdapter{}
 	h.e.router.SetAdapter(adapter)
+	h.e.splitNAT = newSplitDNSNAT([]string{"10.13.13.2/32"})
 	h.e.SetSplitDNSZones("corp, Lan")
 	h.e.applySplitDNS("10.8.0.1")
 	// Split zones take precedence over blocking.
@@ -315,8 +316,10 @@ func TestHandleDNSQuerySplitDNS(t *testing.T) {
 		t.Fatalf("adapter got %d packets, want 1", len(pkts))
 	}
 	info := ParseTUNPacket(pkts[0], len(pkts[0]))
-	if info == nil || !info.DestIP.Equal(net.IPv4(10, 8, 0, 1)) || info.DestPort != 53 || info.SourcePort != 40000 || info.Domain != "git.corp" {
-		t.Errorf("routed packet = %+v, want 10.0.0.2:40000 -> 10.8.0.1:53 for git.corp", info)
+	// Sent from the WireGuard address: the server drops sources outside the peer's AllowedIPs.
+	if info == nil || !info.SourceIP.Equal(net.IPv4(10, 13, 13, 2)) || !info.DestIP.Equal(net.IPv4(10, 8, 0, 1)) ||
+		info.DestPort != 53 || info.SourcePort != 40000 || info.Domain != "git.corp" {
+		t.Errorf("routed packet = %+v, want 10.13.13.2:40000 -> 10.8.0.1:53 for git.corp", info)
 	}
 	if logs := h.log.all(); len(logs) != 1 || logs[0].blocked {
 		t.Errorf("logs = %+v, want one unblocked entry", logs)

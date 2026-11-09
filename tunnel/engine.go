@@ -107,6 +107,10 @@ type Engine struct {
 
 	// Split-DNS zones (comma-separated, set from Kotlin)
 	splitZones string
+	// wgDNS is the WireGuard config's first DNS server, kept so a later zone
+	// change can enable split DNS without a new Start.
+	wgDNS    string
+	splitNAT *splitDNSNAT
 
 	// Userspace TCP/IP stack (AdGuard-style model — Phase E).
 	//
