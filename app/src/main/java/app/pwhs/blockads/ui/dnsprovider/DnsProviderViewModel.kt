@@ -10,12 +10,12 @@ import app.pwhs.blockads.data.entities.DnsProtocol
 import app.pwhs.blockads.data.entities.DnsProvider
 import app.pwhs.blockads.data.entities.DnsProviders
 import app.pwhs.blockads.service.ServiceController
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
@@ -28,8 +28,8 @@ class DnsProviderViewModel(
     application: Application
 ) : AndroidViewModel(application) {
 
-    private val _effects = MutableSharedFlow<DnsProviderUiEffect>(extraBufferCapacity = 1)
-    val effects: SharedFlow<DnsProviderUiEffect> = _effects.asSharedFlow()
+    private val _effects = Channel<DnsProviderUiEffect>(Channel.BUFFERED)
+    val effects: Flow<DnsProviderUiEffect> = _effects.receiveAsFlow()
 
     private val _selectedTab = MutableStateFlow(0)
     private val _selectedCategory = MutableStateFlow<DnsCategory?>(null)
@@ -219,7 +219,7 @@ class DnsProviderViewModel(
             val currentFallback = appPrefs.fallbackDns.first().trim()
 
             if (effectiveProtocol == DnsProtocol.PLAIN && currentFallback.equals(parsedHost, ignoreCase = true)) {
-                _effects.emit(DnsProviderUiEffect.ShowToast(R.string.dns_error_duplicate))
+                _effects.send(DnsProviderUiEffect.ShowToast(R.string.dns_error_duplicate))
                 return@launch
             }
 
@@ -271,7 +271,7 @@ class DnsProviderViewModel(
                 val currentProtocol = appPrefs.dnsProtocol.first()
 
                 if (currentProtocol == DnsProtocol.PLAIN && currentUpstream.equals(trimmed, ignoreCase = true)) {
-                    _effects.emit(DnsProviderUiEffect.ShowToast(R.string.dns_error_duplicate))
+                    _effects.send(DnsProviderUiEffect.ShowToast(R.string.dns_error_duplicate))
                     return@launch
                 }
             }

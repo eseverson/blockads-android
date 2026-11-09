@@ -13,12 +13,12 @@ import app.pwhs.blockads.service.AdBlockVpnService
 import app.pwhs.blockads.service.ServiceController
 import app.pwhs.blockads.ui.event.UiEvent
 import app.pwhs.blockads.ui.event.toast
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -65,8 +65,8 @@ class FilterDetailViewModel(
     private val _isSavingEdit = MutableStateFlow(false)
     val isSavingEdit: StateFlow<Boolean> = _isSavingEdit.asStateFlow()
 
-    private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 1)
-    val events: SharedFlow<UiEvent> = _events.asSharedFlow()
+    private val _events = Channel<UiEvent>(Channel.BUFFERED)
+    val events: Flow<UiEvent> = _events.receiveAsFlow()
 
     fun setTestDomainQuery(query: String) {
         _testDomainQuery.value = query
@@ -88,6 +88,7 @@ class FilterDetailViewModel(
         viewModelScope.launch {
             val f = filter.value ?: return@launch
             filterListDao.setEnabled(f.id, !f.isEnabled)
+            filterRepo.loadAllEnabledFilters()
             ServiceController.requestRestart(application.applicationContext)
         }
     }
@@ -158,7 +159,8 @@ class FilterDetailViewModel(
         viewModelScope.launch {
             val f = filter.value ?: return@launch
             if (!f.isBuiltIn) {
-                filterListDao.delete(f)
+                customFilterManager.deleteCustomFilter(f)
+                filterRepo.loadAllEnabledFilters()
                 ServiceController.requestRestart(application.applicationContext)
             }
         }

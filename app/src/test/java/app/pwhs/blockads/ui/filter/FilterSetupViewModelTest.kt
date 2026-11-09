@@ -32,7 +32,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 
@@ -201,7 +200,6 @@ class FilterSetupViewModelTest {
         }
     }
 
-    @Ignore("known bug: events has a 1-slot buffer and toast() uses tryEmit, so the second of two back-to-back toasts is dropped")
     @Test
     fun `update all with local lists reports both the enqueue and the updated count`() = runTest {
         stubMixedUpdate()

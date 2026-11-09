@@ -159,7 +159,6 @@ class LogViewModelTest {
         assertEquals("chrome", vm.appFilter.value)
     }
 
-    @Ignore("known bug: the time-range cutoff is computed once, so 'last hour' never slides")
     @Test
     fun `the last-hour window slides as time passes`() = runTest {
         table.value = listOf(entry(1, "old.com", false, at = now - 30 * 60_000))
@@ -224,11 +223,11 @@ class LogViewModelTest {
         coVerify(exactly = 1) { repo.loadCustomRules() }
     }
 
-    @Ignore("known bug: blocking a domain that is already blocked still toasts 'rule added'")
     @Test
     fun `blocking an already blocked domain does not claim it was added`() = runTest {
-        vm.addToCustomBlockRules("ads.example")
         vm.events.test {
+            vm.addToCustomBlockRules("ads.example")
+            assertEquals(UiEvent.ToastRes(R.string.rule_added), awaitItem())
             vm.addToCustomBlockRules("ads.example")
             assertNotEquals(UiEvent.ToastRes(R.string.rule_added), awaitItem())
         }
@@ -240,7 +239,7 @@ class LogViewModelTest {
             vm.addWildcardWhitelist("Example.com")
             assertEquals(UiEvent.ToastRes(R.string.log_wildcard_whitelisted, listOf("example.com")), awaitItem())
             vm.addWildcardWhitelist("example.com")
-            awaitItem()
+            assertEquals(UiEvent.ToastRes(R.string.log_already_whitelisted), awaitItem())
         }
         assertEquals(
             listOf("@@||example.com^", "@@||*.example.com^"),

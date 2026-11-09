@@ -98,9 +98,10 @@ class BrowserAdBlockerTest {
     }
 
     @Test
-    fun `blocked response fails reads like ERR_BLOCKED_BY_CLIENT`() {
+    fun `blocked response fails before any byte is available`() {
         val response = BrowserAdBlocker.createBlockedResponse()
         assertEquals("text/plain", response.mimeType)
+        assertTrue(runCatching { response.data.available() }.exceptionOrNull() is IOException)
         val error = runCatching { response.data.read() }.exceptionOrNull()
         assertTrue(error is IOException && error.message == "ERR_BLOCKED_BY_CLIENT")
         assertTrue(runCatching { response.data.read(ByteArray(4), 0, 4) }.exceptionOrNull() is IOException)

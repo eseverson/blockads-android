@@ -55,7 +55,10 @@ class TrustedNetworksViewModel(
 
     fun addCurrentNetwork() {
         val ssid = TrustedNetworkManager.currentSsid(getApplication()) ?: return
-        viewModelScope.launch { appPrefs.toggleTrustedSsid(ssid) }
+        viewModelScope.launch {
+            val current = appPrefs.getTrustedSsidsSnapshot()
+            appPrefs.setTrustedSsids(current + ssid)
+        }
     }
 
     fun removeSsid(ssid: String) {

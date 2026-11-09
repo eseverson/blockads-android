@@ -19,12 +19,12 @@ import app.pwhs.blockads.ui.logs.data.TimeRange
 import app.pwhs.blockads.utils.CustomRuleParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -60,8 +60,8 @@ class LogViewModel(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 1)
-    val events: SharedFlow<UiEvent> = _events.asSharedFlow()
+    private val _events = Channel<UiEvent>(Channel.BUFFERED)
+    val events: Flow<UiEvent> = _events.receiveAsFlow()
 
     private val _timeRange = MutableStateFlow(TimeRange.ALL)
     val timeRange: StateFlow<TimeRange> = _timeRange.asStateFlow()
@@ -114,11 +114,13 @@ class LogViewModel(
         .flatMapLatest { (status, range) ->
             val since = if (range == TimeRange.ALL) 0L
             else clock() - range.millis
-            when (status) {
+            val rows = when (status) {
                 LogFilterStatus.ALL -> if (since > 0) dnsLogDao.getAllSince(since) else dnsLogDao.getAll()
                 LogFilterStatus.BLOCKED -> if (since > 0) dnsLogDao.getBlockedOnlySince(since) else dnsLogDao.getBlockedOnly()
                 LogFilterStatus.ALLOWED -> if (since > 0) dnsLogDao.getAllowedOnlySince(since) else dnsLogDao.getAllowedOnly()
             }
+            // Re-apply the cutoff on each emission so the window slides as new entries arrive.
+            if (since > 0) rows.map { list -> list.filter { it.timestamp >= clock() - range.millis } } else rows
         }
         .combine(_searchQuery) { logs, query ->
             if (query.isBlank()) logs
@@ -201,7 +203,7 @@ class LogViewModel(
                     filterListRepository.loadCustomRules()
                     _events.toast(R.string.rule_added)
                 } else {
-                    _events.toast(R.string.rule_added) // Or a different string for "already exists" if desired
+                    _events.toast(R.string.blocklist_domain_already_exists)
                 }
             }
         }
@@ -243,7 +245,7 @@ class LogViewModel(
                 filterListRepository.loadCustomRules()
                 _events.toast(R.string.log_wildcard_whitelisted, listOf(cleanDomain))
             } else {
-                _events.toast(R.string.log_wildcard_whitelisted, listOf(cleanDomain))
+                _events.toast(R.string.log_already_whitelisted)
             }
         }
     }
@@ -258,7 +260,7 @@ class LogViewModel(
                     logs.value
                 }
                 if (currentLogs.isEmpty()) {
-                    _events.tryEmit(UiEvent.ToastRes(R.string.logs_empty))
+                    _events.trySend(UiEvent.ToastRes(R.string.logs_empty))
                     return@launch
                 }
 
@@ -280,10 +282,10 @@ class LogViewModel(
                 val authority = "${context.packageName}.fileprovider"
                 val uri = getUriForFile(context, authority, file)
 
-                _events.tryEmit(UiEvent.ShareFile(uri, "text/csv"))
+                _events.trySend(UiEvent.ShareFile(uri, "text/csv"))
             } catch (e: Exception) {
                 e.printStackTrace()
-                _events.tryEmit(UiEvent.ToastText("Failed to export logs: ${e.message}"))
+                _events.trySend(UiEvent.ToastText("Failed to export logs: ${e.message}"))
             }
         }
     }

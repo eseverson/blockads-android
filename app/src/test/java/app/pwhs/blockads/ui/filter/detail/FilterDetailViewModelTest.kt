@@ -31,7 +31,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 
@@ -96,7 +95,6 @@ class FilterDetailViewModelTest {
         verify { ServiceController.requestRestart(any()) }
     }
 
-    @Ignore("known bug: toggling a filter from its detail screen never reloads the engine")
     @Test
     fun `toggling reloads the filter engine`() = runTest {
         hot()
@@ -115,7 +113,7 @@ class FilterDetailViewModelTest {
         vm.openEditDialog()
         vm.saveEdit()
         coVerify(exactly = 0) { dao.setEnabled(any(), any()) }
-        coVerify(exactly = 0) { dao.delete(any()) }
+        coVerify(exactly = 0) { customFilters.deleteCustomFilter(any()) }
         assertFalse(vm.showEditDialog.value)
     }
 
@@ -187,7 +185,7 @@ class FilterDetailViewModelTest {
         vm.deleteFilter()
         vm.openEditDialog()
         coVerify(exactly = 0) { customFilters.updateCustomFilter(any()) }
-        coVerify(exactly = 0) { dao.delete(any()) }
+        coVerify(exactly = 0) { customFilters.deleteCustomFilter(any()) }
         assertFalse(vm.showEditDialog.value)
     }
 
@@ -195,11 +193,10 @@ class FilterDetailViewModelTest {
     fun `deleting a custom list removes it and restarts`() = runTest {
         hot()
         vm.deleteFilter()
-        coVerify { dao.delete(custom) }
+        coVerify { customFilters.deleteCustomFilter(custom) }
         verify { ServiceController.requestRestart(any()) }
     }
 
-    @Ignore("known bug: detail delete skips the binary cleanup in CustomFilterManager and the engine reload")
     @Test
     fun `deleting a custom list cleans up its binaries and reloads the engine`() = runTest {
         hot()

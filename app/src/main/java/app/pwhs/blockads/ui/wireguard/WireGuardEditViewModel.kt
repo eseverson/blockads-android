@@ -11,11 +11,11 @@ import app.pwhs.blockads.data.entities.WireGuardProfile
 import app.pwhs.blockads.service.ServiceController
 import app.pwhs.blockads.service.vpn.VpnNotificationManager
 import app.pwhs.blockads.utils.WireGuardValidators
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
@@ -75,8 +75,8 @@ class WireGuardEditViewModel(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    private val _events = MutableSharedFlow<EditEvent>()
-    val events: SharedFlow<EditEvent> = _events.asSharedFlow()
+    private val _events = Channel<EditEvent>(Channel.BUFFERED)
+    val events: Flow<EditEvent> = _events.receiveAsFlow()
 
     sealed class EditEvent {
         data class Saved(val name: String) : EditEvent()
@@ -89,7 +89,7 @@ class WireGuardEditViewModel(
             _isLoading.value = true
             val profile = appPrefs.getWgProfilesSnapshot().firstOrNull { it.id == profileId }
             if (profile == null) {
-                _events.emit(EditEvent.Failed("Profile not found"))
+                _events.send(EditEvent.Failed("Profile not found"))
                 _isLoading.value = false
                 return@launch
             }
@@ -129,14 +129,14 @@ class WireGuardEditViewModel(
             val errors = validate(s)
             _errors.value = WireGuardEditErrors(errors)
             if (errors.isNotEmpty()) {
-                _events.emit(EditEvent.Failed("Fix the highlighted fields"))
+                _events.send(EditEvent.Failed("Fix the highlighted fields"))
                 return@launch
             }
 
             val updated = s.toProfile()
             val active = appPrefs.getActiveWgProfileSnapshot()
             appPrefs.addOrUpdateWgProfile(updated)
-            _events.emit(EditEvent.Saved(updated.name))
+            _events.send(EditEvent.Saved(updated.name))
             if (active?.id == updated.id) VpnNotificationManager.cancelWireGuardConfigIssue(getApplication())
 
             // Restart VPN only if this profile is the active one and WG is on.

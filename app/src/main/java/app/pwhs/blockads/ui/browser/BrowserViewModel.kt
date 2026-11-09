@@ -13,6 +13,7 @@ import app.pwhs.blockads.ui.browser.data.SearchEngine
 import app.pwhs.blockads.ui.browser.data.SearchSuggestionRepository
 import app.pwhs.blockads.ui.browser.interceptor.BrowserAdBlocker
 import app.pwhs.blockads.ui.browser.rules.BrowserRuleRepository
+import app.pwhs.blockads.ui.browser.util.isLocalHostInput
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -231,6 +232,7 @@ class BrowserViewModel(
         return when {
             trimmed.startsWith("http://") || trimmed.startsWith("https://") -> trimmed
             trimmed.contains(".") && !trimmed.contains(" ") -> "https://$trimmed"
+            isLocalHostInput(trimmed) -> "http://$trimmed"
             else -> engine.buildSearchUrl(trimmed)
         }
     }

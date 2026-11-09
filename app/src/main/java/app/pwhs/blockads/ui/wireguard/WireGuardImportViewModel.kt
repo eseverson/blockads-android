@@ -14,11 +14,11 @@ import app.pwhs.blockads.utils.WireGuardConfigParser
 import app.pwhs.blockads.utils.configIssue
 import app.pwhs.blockads.utils.describe
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -69,8 +69,8 @@ class WireGuardImportViewModel(
     val allowAppBypass: StateFlow<Boolean> = _allowAppBypass.asStateFlow()
 
     /** One-shot UI events. */
-    private val _events = MutableSharedFlow<WireGuardUiEvent>()
-    val events: SharedFlow<WireGuardUiEvent> = _events.asSharedFlow()
+    private val _events = Channel<WireGuardUiEvent>(Channel.BUFFERED)
+    val events: Flow<WireGuardUiEvent> = _events.receiveAsFlow()
 
     init {
         // Stream profiles + active id so the list reacts to imports/deletes.
@@ -122,7 +122,7 @@ class WireGuardImportViewModel(
                 )
                 val makeActive = appPrefs.getActiveWgProfileSnapshot() == null && profile.configIssue == null
                 appPrefs.addOrUpdateWgProfile(profile, makeActive = makeActive)
-                _events.emit(WireGuardUiEvent.ProfileImported(displayName))
+                _events.send(WireGuardUiEvent.ProfileImported(displayName))
                 if (makeActive && _isWgActive.value) {
                     ServiceController.requestRestart(getApplication())
                 }
@@ -145,7 +145,7 @@ class WireGuardImportViewModel(
                 return@launch
             }
             appPrefs.setActiveWgProfile(id)
-            _events.emit(WireGuardUiEvent.ProfileActivated(profile.name))
+            _events.send(WireGuardUiEvent.ProfileActivated(profile.name))
             if (_isWgActive.value) {
                 ServiceController.requestRestart(getApplication())
             }
@@ -157,7 +157,7 @@ class WireGuardImportViewModel(
         if (name.isEmpty()) return
         viewModelScope.launch {
             appPrefs.renameWgProfile(id, name)
-            _events.emit(WireGuardUiEvent.ProfileRenamed)
+            _events.send(WireGuardUiEvent.ProfileRenamed)
         }
     }
 
@@ -166,7 +166,7 @@ class WireGuardImportViewModel(
             val target = _profiles.value.firstOrNull { it.id == id } ?: return@launch
             val wasActive = _activeProfileId.value == id
             appPrefs.removeWgProfile(id)
-            _events.emit(WireGuardUiEvent.ProfileDeleted(target.name))
+            _events.send(WireGuardUiEvent.ProfileDeleted(target.name))
             if (wasActive) VpnNotificationManager.cancelWireGuardConfigIssue(getApplication())
 
             // If the active profile was deleted and WG was on, either:
@@ -176,7 +176,7 @@ class WireGuardImportViewModel(
                 if (appPrefs.getActiveWgProfileSnapshot() == null) {
                     appPrefs.setRoutingMode(AppPreferences.ROUTING_MODE_DIRECT)
                     _isWgActive.value = false
-                    _events.emit(WireGuardUiEvent.WireGuardToggled(false))
+                    _events.send(WireGuardUiEvent.WireGuardToggled(false))
                 }
                 ServiceController.requestRestart(getApplication())
             }
@@ -205,7 +205,7 @@ class WireGuardImportViewModel(
                 // HTTPS filtering off so WG actually carries traffic.
                 if (appPrefs.getHttpsFilteringEnabledSnapshot()) {
                     appPrefs.setHttpsFilteringEnabled(false)
-                    _events.emit(WireGuardUiEvent.HttpsFilteringDisabledForWg)
+                    _events.send(WireGuardUiEvent.HttpsFilteringDisabledForWg)
                 }
                 appPrefs.setRoutingMode(AppPreferences.ROUTING_MODE_WIREGUARD)
             } else {
@@ -213,7 +213,7 @@ class WireGuardImportViewModel(
             }
             _isWgActive.value = newActive
             ServiceController.requestRestart(getApplication())
-            _events.emit(WireGuardUiEvent.WireGuardToggled(newActive))
+            _events.send(WireGuardUiEvent.WireGuardToggled(newActive))
         }
     }
 

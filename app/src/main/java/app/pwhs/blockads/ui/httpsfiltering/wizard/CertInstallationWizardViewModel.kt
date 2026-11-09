@@ -15,11 +15,11 @@ import app.pwhs.blockads.ui.httpsfiltering.CertStatus
 import app.pwhs.blockads.utils.CaCertHelper
 import app.pwhs.blockads.utils.DeviceManager
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -44,8 +44,8 @@ class CertInstallationWizardViewModel(
     )
     val uiState: StateFlow<CertInstallationWizardUiState> = _uiState.asStateFlow()
 
-    private val _uiEffect = MutableSharedFlow<CertInstallationWizardUiEffect>()
-    val uiEffect: SharedFlow<CertInstallationWizardUiEffect> = _uiEffect.asSharedFlow()
+    private val _uiEffect = Channel<CertInstallationWizardUiEffect>(Channel.BUFFERED)
+    val uiEffect: Flow<CertInstallationWizardUiEffect> = _uiEffect.receiveAsFlow()
 
     init {
         initCertAndCheckStatus()
@@ -114,7 +114,7 @@ class CertInstallationWizardViewModel(
         viewModelScope.launch {
             val pem = ensureCaPem()
             if (pem.isEmpty()) {
-                _uiEffect.emit(CertInstallationWizardUiEffect.ShowSnackbar("Error: could not generate CA certificate"))
+                _uiEffect.send(CertInstallationWizardUiEffect.ShowSnackbar("Error: could not generate CA certificate"))
                 return@launch
             }
 
@@ -146,14 +146,14 @@ class CertInstallationWizardViewModel(
                 }
                 _uiState.update { it.copy(isCertExported = true) }
                 val context = getApplication<Application>()
-                _uiEffect.emit(
+                _uiEffect.send(
                     CertInstallationWizardUiEffect.ShowSnackbar(
                         context.getString(R.string.https_filtering_cert_saved_downloads, _uiState.value.fileName)
                     )
                 )
             } catch (e: Exception) {
                 Timber.e(e, "Failed to export CA cert in wizard")
-                _uiEffect.emit(CertInstallationWizardUiEffect.ShowSnackbar("Export failed: ${e.message}"))
+                _uiEffect.send(CertInstallationWizardUiEffect.ShowSnackbar("Export failed: ${e.message}"))
             }
         }
     }
@@ -161,7 +161,7 @@ class CertInstallationWizardViewModel(
     private fun openSecuritySettings() {
         val intent = CaCertHelper.createSecuritySettingsIntent()
         viewModelScope.launch {
-            _uiEffect.emit(CertInstallationWizardUiEffect.OpenSettings(intent))
+            _uiEffect.send(CertInstallationWizardUiEffect.OpenSettings(intent))
         }
     }
 
@@ -187,7 +187,7 @@ class CertInstallationWizardViewModel(
                 appPrefs.setHttpsFilteringEnabled(true)
                 ServiceController.requestRestart(getApplication())
             }
-            _uiEffect.emit(CertInstallationWizardUiEffect.FinishAndNavigateBack)
+            _uiEffect.send(CertInstallationWizardUiEffect.FinishAndNavigateBack)
         }
     }
 }

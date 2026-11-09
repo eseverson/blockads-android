@@ -6,8 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 
 @Composable
 fun UiEventEffect(
@@ -48,10 +48,10 @@ fun UiEventEffect(
     }
 }
 
-fun MutableSharedFlow<UiEvent>.toast(
+fun SendChannel<UiEvent>.toast(
     @StringRes resId: Int,
     args: List<Any> = emptyList()
 ) {
-    tryEmit(UiEvent.ToastRes(resId, args))
+    trySend(UiEvent.ToastRes(resId, args))
 }
 
