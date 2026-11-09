@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"io"
 	"net"
+	"slices"
 	"strings"
 	"time"
 
@@ -34,9 +35,9 @@ import (
 // ─────────────────────────────────────────────────────────────────────────────
 
 const (
-	// peekSize must be large enough to contain a full TLS ClientHello
-	// including any SNI extension. 4 KB is the modern ceiling.
-	peekSize = 4 * 1024
+	// peekSize bounds the peek. A ClientHello may span several TLS
+	// records; 64 KiB covers any real one.
+	peekSize = 64 * 1024
 
 	// peekTimeout bounds how long we wait for the client's first bytes
 	// before giving up and closing the flow. Browsers typically send
@@ -216,34 +217,65 @@ const (
 	classHTTP
 )
 
-// peekFlow reads the first batch of client data (up to maxBytes) and
-// returns both those bytes for classification and a Reader that
-// replays them followed by anything the client sends next.
+// peekFlow reads the client's opening bytes until peekComplete (bounded by
+// maxBytes and timeout) and returns them plus a Reader that replays them
+// followed by anything the client sends next.
 func peekFlow(conn net.Conn, maxBytes int, timeout time.Duration) ([]byte, io.Reader, error) {
 	conn.SetReadDeadline(time.Now().Add(timeout))
 	defer conn.SetReadDeadline(time.Time{})
 
-	buf := make([]byte, maxBytes)
-	n, err := conn.Read(buf)
-	if n == 0 {
-		return nil, nil, err
+	buf := make([]byte, 0, min(maxBytes, 4096))
+	for len(buf) < maxBytes && !peekComplete(buf) {
+		if len(buf) == cap(buf) {
+			buf = slices.Grow(buf, min(cap(buf), maxBytes-len(buf)))
+		}
+		n, err := conn.Read(buf[len(buf):min(cap(buf), maxBytes)])
+		buf = buf[:len(buf)+n]
+		if err != nil {
+			if len(buf) == 0 {
+				return nil, nil, err
+			}
+			break
+		}
 	}
-	peeked := buf[:n]
-	return peeked, io.MultiReader(bytes.NewReader(peeked), conn), nil
+	return buf, io.MultiReader(bytes.NewReader(buf), conn), nil
+}
+
+// peekComplete reports whether b holds enough to classify the flow. A
+// ClientHello or HTTP header block can span several TCP segments.
+func peekComplete(b []byte) bool {
+	switch {
+	case len(b) == 0:
+		return false
+	case b[0] == 0x16:
+		hs, done := tlsHandshakePrefix(b)
+		return done || len(hs) >= 4 && len(hs) >= 4+(int(hs[1])<<16|int(hs[2])<<8|int(hs[3]))
+	case looksLikeHTTPRequest(b):
+		return parseHTTPHost(b) != "" || bytes.Contains(b, []byte("\n\r\n")) || bytes.Contains(b, []byte("\n\n"))
+	}
+	return true
+}
+
+// tlsHandshakePrefix joins the payloads of the leading handshake records in
+// b, the last one possibly partial. done reports that a non-handshake record
+// follows them, so no more of the handshake message will arrive.
+func tlsHandshakePrefix(b []byte) (hs []byte, done bool) {
+	for len(b) >= 5 && b[0] == 0x16 {
+		n := min(int(binary.BigEndian.Uint16(b[3:5])), len(b)-5)
+		hs = append(hs, b[5:5+n]...)
+		b = b[5+n:]
+	}
+	return hs, len(b) > 0 && b[0] != 0x16
 }
 
 // parseClientHelloSNI extracts the server_name extension from a TLS
-// ClientHello record. Returns "" if the bytes aren't a ClientHello or
-// the SNI extension is absent.
+// ClientHello, which may span several records. Returns "" if the bytes
+// aren't a ClientHello or the SNI extension is absent.
 func parseClientHelloSNI(record []byte) string {
 	if len(record) < 5 || record[0] != 0x16 {
 		return ""
 	}
-	recLen := int(binary.BigEndian.Uint16(record[3:5]))
-	if recLen > len(record)-5 {
-		recLen = len(record) - 5
-	}
-	body := record[5 : 5+recLen]
+	body, _ := tlsHandshakePrefix(record)
 
 	if len(body) < 4 || body[0] != 0x01 {
 		return ""
@@ -315,7 +347,7 @@ func looksLikeHTTPRequest(b []byte) bool {
 	}
 	for i := 0; i < len(b) && i < 16; i++ {
 		if b[i] == ' ' {
-			if i+2 < len(b) && b[i+1] == '/' {
+			if i > 0 && i+2 < len(b) && b[i+1] == '/' {
 				return true
 			}
 			return false
@@ -329,46 +361,44 @@ func looksLikeHTTPRequest(b []byte) bool {
 }
 
 // parseHTTPHost extracts the Host header value from a raw HTTP request.
+// Lines end in LF with an optional CR, as net/http accepts.
 func parseHTTPHost(b []byte) string {
-	idx := 0
-	for idx < len(b) {
-		nl := -1
-		for j := idx; j < len(b)-1; j++ {
-			if b[j] == '\r' && b[j+1] == '\n' {
-				nl = j
-				break
-			}
-		}
+	for {
+		nl := bytes.IndexByte(b, '\n')
 		if nl < 0 {
 			return ""
 		}
-		line := b[idx:nl]
-		idx = nl + 2
+		line := bytes.TrimSuffix(b[:nl], []byte("\r"))
+		b = b[nl+1:]
 
 		if len(line) == 0 {
 			return ""
 		}
 
-		colon := -1
-		for j := 0; j < len(line); j++ {
-			if line[j] == ':' {
-				colon = j
-				break
-			}
-		}
-		if colon <= 0 {
+		colon := bytes.IndexByte(line, ':')
+		if colon <= 0 || !strings.EqualFold(string(line[:colon]), "Host") {
 			continue
 		}
-		name := line[:colon]
-		if strings.EqualFold(string(name), "Host") {
-			value := strings.TrimSpace(string(line[colon+1:]))
-			if i := strings.IndexByte(value, ':'); i >= 0 {
-				value = value[:i]
-			}
-			return value
+		value := strings.TrimSpace(string(line[colon+1:]))
+		if strings.IndexByte(value, '\r') >= 0 {
+			return ""
 		}
+		return hostWithoutPort(value)
 	}
-	return ""
+}
+
+// hostWithoutPort drops a Host value's port and IPv6 brackets. A colon left in
+// anything but an IP literal makes the value unusable.
+func hostWithoutPort(v string) string {
+	if h, _, err := net.SplitHostPort(v); err == nil {
+		v = h
+	} else if len(v) > 1 && v[0] == '[' && v[len(v)-1] == ']' {
+		v = v[1 : len(v)-1]
+	}
+	if strings.IndexByte(v, ':') >= 0 && net.ParseIP(v) == nil {
+		return ""
+	}
+	return v
 }
 
 // dialUpstream dials the flow's destination with socket protection.

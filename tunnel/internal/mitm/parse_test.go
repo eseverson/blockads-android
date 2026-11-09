@@ -33,7 +33,7 @@ func captureClientHello(t testing.TB, cfg *tls.Config) []byte {
 	return append(hdr, body...)
 }
 
-// bigHelloConfig inflates the ClientHello past peekSize with ALPN entries.
+// bigHelloConfig inflates the ClientHello past 4 KiB with ALPN entries.
 func bigHelloConfig(sni string) *tls.Config {
 	protos := make([]string, 0, 64)
 	for i := 0; len(protos) < 64; i++ {
@@ -52,7 +52,7 @@ func TestParseClientHelloSNI(t *testing.T) {
 	}
 
 	big := captureClientHello(t, bigHelloConfig("big.example.com"))
-	if len(big) <= peekSize {
+	if len(big) <= 4*1024 {
 		t.Fatalf("big hello is only %d bytes", len(big))
 	}
 	if got := parseClientHelloSNI(big); got != "big.example.com" {
@@ -81,26 +81,105 @@ func TestParseClientHelloSNI(t *testing.T) {
 	}
 }
 
-// The handler reads the ClientHello with a single Read. When the hello
-// arrives in more than one TCP segment the SNI is lost, so the domain block
-// check fails open.
+// A ClientHello split over several TCP segments must still yield its SNI,
+// and the peek must stop at the record end rather than wait for the timeout.
 func TestPeekFlowMultiSegmentClientHello(t *testing.T) {
-	t.Skip("known bug: peekFlow does a single Read, so a multi-segment ClientHello loses its SNI")
-	hello := captureClientHello(t, &tls.Config{ServerName: "split.example.com"})
+	for name, cfg := range map[string]*tls.Config{
+		"small": {ServerName: "split.example.com"},
+		"big":   bigHelloConfig("split.example.com"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			hello := captureClientHello(t, cfg)
+			c, s := net.Pipe()
+			defer c.Close()
+			defer s.Close()
+			go func() {
+				c.Write(hello[:40])
+				time.Sleep(10 * time.Millisecond)
+				c.Write(hello[40:])
+			}()
+			start := time.Now()
+			peeked, _, err := peekFlow(s, peekSize, 5*time.Second)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if time.Since(start) > 2*time.Second {
+				t.Fatalf("peek waited past the record end")
+			}
+			if got := parseClientHelloSNI(peeked); got != "split.example.com" {
+				t.Fatalf("SNI from peeked bytes = %q", got)
+			}
+		})
+	}
+}
+
+// fragmentHello re-frames a single-record ClientHello as records of at most
+// size payload bytes, as a client may legally send it.
+func fragmentHello(hello []byte, size int) []byte {
+	var out []byte
+	for body := hello[5:]; len(body) > 0; {
+		n := min(size, len(body))
+		out = append(out, hello[0], hello[1], hello[2], byte(n>>8), byte(n))
+		out = append(out, body[:n]...)
+		body = body[n:]
+	}
+	return out
+}
+
+// A ClientHello split across several TLS records must still yield its SNI,
+// and the peek must stop once the handshake message is complete.
+func TestPeekFlowMultiRecordClientHello(t *testing.T) {
+	for name, cfg := range map[string]*tls.Config{
+		"small": {ServerName: "split.example.com"},
+		"big":   bigHelloConfig("split.example.com"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			hello := fragmentHello(captureClientHello(t, cfg), 64)
+			if got := parseClientHelloSNI(hello); got != "split.example.com" {
+				t.Fatalf("SNI from fragmented hello = %q", got)
+			}
+			c, s := net.Pipe()
+			defer c.Close()
+			defer s.Close()
+			go func() {
+				c.Write(hello[:100])
+				time.Sleep(10 * time.Millisecond)
+				c.Write(hello[100:])
+			}()
+			start := time.Now()
+			peeked, _, err := peekFlow(s, peekSize, 5*time.Second)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if time.Since(start) > 2*time.Second {
+				t.Fatalf("peek waited past the handshake end")
+			}
+			if !bytes.Equal(peeked, hello) {
+				t.Fatalf("peeked %d of %d bytes", len(peeked), len(hello))
+			}
+			if got := parseClientHelloSNI(peeked); got != "split.example.com" {
+				t.Fatalf("SNI from peeked bytes = %q", got)
+			}
+		})
+	}
+}
+
+// A handshake record followed by a non-handshake record ends the peek early
+// instead of waiting for a ClientHello that will never complete.
+func TestPeekFlowStopsAtNonHandshakeRecord(t *testing.T) {
+	hello := captureClientHello(t, &tls.Config{ServerName: "a.example"})
+	in := append(fragmentHello(hello, 64)[:5+64], 0x17, 0x03, 0x03, 0x00, 0x01, 0x00)
 	c, s := net.Pipe()
 	defer c.Close()
 	defer s.Close()
-	go func() {
-		c.Write(hello[:40])
-		time.Sleep(10 * time.Millisecond)
-		c.Write(hello[40:])
-	}()
-	peeked, _, err := peekFlow(s, peekSize, time.Second)
+	go c.Write(in)
+	start := time.Now()
+	peeked, _, err := peekFlow(s, peekSize, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := parseClientHelloSNI(peeked); got != "split.example.com" {
-		t.Fatalf("SNI from peeked bytes = %q", got)
+	if time.Since(start) > 2*time.Second || !bytes.Equal(peeked, in) {
+		t.Fatalf("peeked %d of %d bytes after %v", len(peeked), len(in), time.Since(start))
 	}
 }
 
@@ -116,7 +195,7 @@ func TestPeekFlowReplaysBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(peeked) != "GET / HTTP/1.1\r\n" {
+	if parseHTTPHost(peeked) != "a" {
 		t.Fatalf("peeked %q", peeked)
 	}
 	all, _ := io.ReadAll(r)
@@ -162,6 +241,8 @@ func TestParseHTTPHost(t *testing.T) {
 		"GET / HTTP/1.1\r\nAccept: */*\r\n\r\nHost: body.example\r\n":    "",
 		"GET / HTTP/1.1\r\nHost: no-crlf-yet":                            "",
 		"GET / HTTP/1.1\r\n:bad\r\nX-Host: nope\r\nHost: ok.example\r\n": "ok.example",
+		"GET / HTTP/1.1\nHost: lf.example\n\n":                           "lf.example",
+		"GET / HTTP/1.1\r\nHost: a\rb.example\r\n\r\n":                   "",
 		"": "",
 	} {
 		if got := parseHTTPHost([]byte(in)); got != want {
@@ -170,20 +251,20 @@ func TestParseHTTPHost(t *testing.T) {
 	}
 }
 
-// An IPv6 literal Host header is cut at its first colon, so the handler
+// An IPv6 literal Host must not be cut at its first colon, or the handler
 // treats "[2001" as a hostname and may intercept it.
 func TestParseHTTPHostIPv6Literal(t *testing.T) {
-	t.Skip("known bug: parseHTTPHost truncates an IPv6 literal Host at the first colon")
-	got := parseHTTPHost([]byte("GET / HTTP/1.1\r\nHost: [2001:db8::1]:443\r\n\r\n"))
-	if got != "2001:db8::1" && got != "[2001:db8::1]" {
-		t.Fatalf("host = %q", got)
+	for _, h := range []string{"[2001:db8::1]:443", "[2001:db8::1]"} {
+		got := parseHTTPHost([]byte("GET / HTTP/1.1\r\nHost: " + h + "\r\n\r\n"))
+		if got != "2001:db8::1" {
+			t.Fatalf("host %q = %q", h, got)
+		}
 	}
 }
 
-// A request line with an empty method is classified as HTTP, so the flow is
-// MITM'd and then dropped by http.ReadRequest instead of passed through.
+// A request line with an empty method is not HTTP; classifying it as such
+// would MITM a flow that http.ReadRequest then drops instead of passing through.
 func TestLooksLikeHTTPRequestEmptyMethod(t *testing.T) {
-	t.Skip("known bug: looksLikeHTTPRequest accepts a request line with an empty method")
 	if looksLikeHTTPRequest([]byte(" /index.html HTTP/1.1")) {
 		t.Fatal("empty method accepted")
 	}
@@ -212,10 +293,10 @@ func FuzzParseHTTPHost(f *testing.F) {
 	f.Fuzz(func(t *testing.T, b []byte) {
 		host := parseHTTPHost(b)
 		if strings.ContainsAny(host, "\r\n") {
-			t.Skip("known bug: a bare CR/LF inside the Host line is kept in the value")
+			t.Fatalf("host %q contains a line break", host)
 		}
-		if strings.Contains(host, ":") {
-			t.Fatalf("host %q contains a port or line break", host)
+		if strings.Contains(host, ":") && net.ParseIP(host) == nil {
+			t.Fatalf("host %q contains a port", host)
 		}
 	})
 }
@@ -227,9 +308,6 @@ func FuzzLooksLikeHTTPRequest(f *testing.F) {
 	f.Fuzz(func(t *testing.T, b []byte) {
 		if !looksLikeHTTPRequest(b) {
 			return
-		}
-		if b[0] == ' ' {
-			t.Skip("known bug: an empty method (leading space) is accepted")
 		}
 		sp := bytes.IndexByte(b, ' ')
 		if len(b) < 7 || sp <= 0 || sp >= 16 || sp+1 >= len(b) || b[sp+1] != '/' {
