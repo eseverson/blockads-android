@@ -293,10 +293,9 @@ func TestLeafCertProperties(t *testing.T) {
 	}
 }
 
-// When SNI is missing the handler falls back to the server IP, which
-// lands in DNSNames instead of IPAddresses, so browsers reject the leaf.
+// When SNI is missing the handler falls back to the server IP, which must
+// land in IPAddresses (not DNSNames) for clients to accept the leaf.
 func TestLeafCertForIPUsesIPSAN(t *testing.T) {
-	t.Skip("known bug: IP hostnames are minted as DNSNames, not IPAddresses")
 	cm, _ := newTestCertManager(t)
 	tlsCert, err := cm.getCertForHost("93.184.216.34")
 	if err != nil {

@@ -2,11 +2,15 @@ package mitm
 
 import (
 	"bufio"
+	"bytes"
+	"context"
 	"crypto/tls"
+	"errors"
 	"io"
 	"net"
 	"net/http"
 	"strings"
+	"time"
 )
 
 // ── Local asset server over flow ─────────────────────────────────────────────
@@ -61,6 +65,12 @@ func serveLocalAssetPlaintext(conn net.Conn, clientReader io.Reader) {
 
 // ── MITM TLS flow ────────────────────────────────────────────────────────────
 
+// upstreamHandshakeTimeout bounds the upstream TLS handshake so a server that
+// accepts and then stays silent can't park the flow. A var so tests can shorten it.
+var upstreamHandshakeTimeout = 10 * time.Second
+
+const maxBufferedDuringHandshake = 64 * 1024
+
 // mitmTLSFlow performs the TLS handshake with the client using our
 // dynamic cert, dials the real server with TLS validation, and relays
 // HTTP request/response pairs — injecting cosmetic CSS into HTML bodies
@@ -82,7 +92,12 @@ func mitmTLSFlow(
 
 	clientCertRequested := false
 	serverConn := tls.Client(rawServer, upstreamTLSConfig(hostname, &clientCertRequested))
-	if err := serverConn.Handshake(); err != nil {
+	clientReader, clientGone, err := handshakeUpstream(serverConn, clientConn, clientReader)
+	if clientGone {
+		rawServer.Close()
+		return
+	}
+	if err != nil {
 		rawServer.Close()
 		relayDirectPeeked(clientConn, clientReader, flow, hostname, blocker, protectFn)
 		return
@@ -107,12 +122,7 @@ func mitmTLSFlow(
 	tlsCfg := certMgr.GetDynamicTLSConfigForHost(hostname)
 	clientTLS := tls.Server(&peekReplayConn{Conn: clientConn, r: clientReader}, tlsCfg)
 	if err := clientTLS.Handshake(); err != nil {
-		errStr := err.Error()
-		if strings.Contains(errStr, "unknown certificate") ||
-			strings.Contains(errStr, "handshake failure") ||
-			strings.Contains(errStr, "certificate unknown") ||
-			strings.Contains(errStr, "bad certificate") ||
-			strings.Contains(errStr, "tls:") {
+		if clientRejectedCert(err) || isALPNMismatch(err) {
 			filter.BlacklistDomain(hostname)
 		}
 		return
@@ -124,6 +134,60 @@ func mitmTLSFlow(
 	}
 
 	relayHTTPFlow(clientTLS, serverConn, hostname, filter, blocker)
+}
+
+// handshakeUpstream bounds the upstream handshake and aborts it if the client
+// hangs up meanwhile (Stop included); client bytes read while watching are replayed.
+func handshakeUpstream(server *tls.Conn, client net.Conn, clientReader io.Reader) (io.Reader, bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), upstreamHandshakeTimeout)
+	defer cancel()
+
+	var buffered bytes.Buffer
+	gone := make(chan bool, 1)
+	go func() {
+		buf := make([]byte, 4096)
+		for buffered.Len() < maxBufferedDuringHandshake {
+			n, err := clientReader.Read(buf)
+			buffered.Write(buf[:n])
+			if err != nil {
+				var ne net.Error
+				timedOut := errors.As(err, &ne) && ne.Timeout()
+				if !timedOut {
+					cancel()
+				}
+				gone <- !timedOut
+				return
+			}
+		}
+		gone <- false
+	}()
+
+	err := server.HandshakeContext(ctx)
+	client.SetReadDeadline(time.Now())
+	clientGone := <-gone
+	client.SetReadDeadline(time.Time{})
+	return io.MultiReader(&buffered, clientReader), clientGone, err
+}
+
+// clientRejectedCert reports whether the client refused our certificate (CA
+// not installed, pinning); other handshake failures are transient.
+func clientRejectedCert(err error) bool {
+	var opErr *net.OpError
+	if !errors.As(err, &opErr) || opErr.Op != "remote error" || opErr.Err == nil {
+		return false
+	}
+	switch strings.TrimPrefix(opErr.Err.Error(), "tls: ") {
+	case "bad certificate", "unsupported certificate", "revoked certificate",
+		"expired certificate", "unknown certificate", "unknown certificate authority":
+		return true
+	}
+	return false
+}
+
+// isALPNMismatch reports a client offering no protocol we serve (an h2-only
+// gRPC client); our http/1.1-only MITM can never serve it, so it needs passthrough.
+func isALPNMismatch(err error) bool {
+	return strings.Contains(err.Error(), "tls: client requested unsupported application protocols")
 }
 
 // mitmHTTPFlow handles plaintext HTTP (port 80) flows. Same gates
