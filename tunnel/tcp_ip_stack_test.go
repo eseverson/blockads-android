@@ -14,6 +14,7 @@ import (
 
 	"github.com/miekg/dns"
 	"github.com/nqmgaming/blockads-tunnel/internal/testnet"
+	"github.com/xjasonlyu/tun2socks/v2/core/adapter"
 	"golang.org/x/sys/unix"
 	gstack "gvisor.dev/gvisor/pkg/tcpip/stack"
 )
@@ -104,6 +105,42 @@ func TestTcpIpStackWithoutHandlers(t *testing.T) {
 }
 
 // The protected TCP handler gives up on flows it can't or mustn't dial.
+// A panicking flow handler drops only that flow; the stack keeps serving.
+func TestTcpIpStackRecoversHandlerPanic(t *testing.T) {
+	s := NewTcpIpStack()
+	s.SetTcpHandler(func(adapter.TCPConn) { panic("tcp handler") })
+	s.SetUdpHandler(func(adapter.UDPConn) { panic("udp handler") })
+	c := stackPair(t, s)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	for i := 1; i <= 2; i++ {
+		conn, err := c.DialTCP(ctx, netip.MustParseAddrPort("192.0.2.10:80"))
+		if err == nil {
+			_ = conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+			if _, err := conn.Read(make([]byte, 1)); err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
+				t.Errorf("flow %d: TCP flow with a panicking handler was not closed: %v", i, err)
+			}
+			conn.Close()
+		}
+		waitUntil(t, "TCP flow counted", func() bool { return s.TcpFlowCount() == int64(i) })
+	}
+
+	u, err := c.DialUDP(netip.MustParseAddrPort("192.0.2.10:9"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	if _, err := u.Write([]byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, "UDP flow counted", func() bool { return s.UdpFlowCount() == 1 })
+	time.Sleep(100 * time.Millisecond) // let the UDP handler goroutine run
+	if !s.IsRunning() {
+		t.Fatal("stack stopped after a handler panic")
+	}
+}
+
 func TestProtectedTcpHandlerGates(t *testing.T) {
 	ip := testnet.HostIPv4(t)
 	s := NewTcpIpStack()

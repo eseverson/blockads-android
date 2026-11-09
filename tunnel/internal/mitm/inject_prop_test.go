@@ -89,10 +89,9 @@ func TestInjectorProperties(t *testing.T) {
 	}
 }
 
-// The injector's known defects, one subtest each.
+// Regressions for past injector defects, one subtest each.
 func TestInjectorKnownBugs(t *testing.T) {
 	t.Run("carry dropped at EOF", func(t *testing.T) {
-		t.Skip("known bug: a trailing partial \"<head\" is dropped at EOF")
 		for _, in := range []string{"text ending in <he", "a<b<"} {
 			out := readInjected(t, iotest.OneByteReader(strings.NewReader(in)), 64)
 			if string(out) != in {
@@ -101,7 +100,6 @@ func TestInjectorKnownBugs(t *testing.T) {
 		}
 	})
 	t.Run("unclosed head dropped at EOF", func(t *testing.T) {
-		t.Skip("known bug: an unclosed \"<head\" tail is dropped at EOF")
 		in := "<html><head lang=en"
 		out := readInjected(t, strings.NewReader(in), 64)
 		if string(out) != in {
@@ -109,7 +107,6 @@ func TestInjectorKnownBugs(t *testing.T) {
 		}
 	})
 	t.Run("unbounded buffering without >", func(t *testing.T) {
-		t.Skip("known bug: \"<head\" with no '>' buffers the whole body in carry")
 		ir := NewInjectingReader(strings.NewReader("<head" + strings.Repeat("a", 4*scanLimit))).(*injectingReader)
 		buf := make([]byte, 512)
 		for i := 0; i < 8*scanLimit/512; i++ {
@@ -122,14 +119,12 @@ func TestInjectorKnownBugs(t *testing.T) {
 		}
 	})
 	t.Run("header matches head", func(t *testing.T) {
-		t.Skip("known bug: <header> is treated as <head>")
 		out := readInjected(t, strings.NewReader("<html><body><header>x</header>"), 4096)
 		if bytes.Contains(out, []byte(injectionTags)) {
 			t.Fatalf("injected after <header>: %q", out)
 		}
 	})
 	t.Run("non-ASCII shifts offsets", func(t *testing.T) {
-		t.Skip("known bug: bytes.ToLower changes length on non-ASCII input, misplacing tags or panicking")
 		for _, in := range []string{"Ⱥ<head>X", "\xff\xff<head>X"} {
 			func() {
 				defer func() {
@@ -161,47 +156,21 @@ func TestShouldInjectHTML(t *testing.T) {
 	}
 }
 
-// knownInjectBug reports inputs that hit a known injector defect so the fuzzer keeps
-// looking for new ones.
-func knownInjectBug(in, out []byte) bool {
-	lower := bytes.ToLower(in)
-	if bytes.Contains(lower, []byte("<head")) {
-		i := bytes.Index(lower, []byte("<head"))
-		if i+5 < len(lower) && lower[i+5] != '>' && lower[i+5] != ' ' && lower[i+5] != '\t' && lower[i+5] != '\n' {
-			return true // <header and friends
-		}
-	}
-	if bytes.HasPrefix(in, out) {
-		tail := bytes.ToLower(in[len(out):])
-		if bytes.HasPrefix(tail, []byte("<head")) || bytes.HasPrefix([]byte("<head"), tail) {
-			return true // carry dropped at EOF
-		}
-	}
-	return false
-}
-
 func FuzzInjectingReader(f *testing.F) {
 	f.Add([]byte("<html><head><title>t</title></head></html>"), uint8(0), uint8(7))
 	f.Add([]byte("<HEAD>"), uint8(1), uint8(1))
 	f.Add([]byte("a<he"), uint8(2), uint8(3))
 	f.Add([]byte("<header>"), uint8(3), uint8(200))
+	f.Add([]byte("\xff\xff<head>X"), uint8(0), uint8(63))
 	f.Fuzz(func(t *testing.T, in []byte, which, bufSize uint8) {
 		if bytes.Contains(in, []byte(injectionTags)) {
 			t.Skip("input already contains the tags")
 		}
 		names := []string{"whole", "onebyte", "half", "dataerr"}
-		for _, c := range in {
-			if c >= 0x80 {
-				t.Skip("known bug: non-ASCII input shifts offsets (may panic)")
-			}
-		}
 		mk := injectReaders[names[int(which)%len(names)]]
 		out := readInjected(t, mk(in), int(bufSize)+1)
 		stripped, injected := stripInjection(out)
 		if !bytes.Equal(stripped, in) {
-			if knownInjectBug(in, stripped) {
-				t.Skip("known injector bug")
-			}
 			t.Fatalf("output minus tags != input\n in: %q\nout: %q", in, out)
 		}
 		if injected {

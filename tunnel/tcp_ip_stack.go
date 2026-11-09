@@ -3,6 +3,7 @@ package tunnel
 import (
 	"fmt"
 	"io"
+	"runtime/debug"
 	"sync"
 	"sync/atomic"
 
@@ -200,6 +201,7 @@ func (s *TcpIpStack) HandleTCP(conn adapter.TCPConn) {
 		_ = conn.Close()
 		return
 	}
+	defer recoverFlow("TCP", conn)
 	h(conn)
 }
 
@@ -231,7 +233,19 @@ func (s *TcpIpStack) HandleUDP(conn adapter.UDPConn) {
 	// The TCP forwarder already dispatches its handler on a fresh goroutine;
 	// UDP does not, so we must. The conn (a gonet UDPConn backed by a
 	// registered endpoint) stays valid after the callback returns.
-	go h(conn)
+	go func() {
+		defer recoverFlow("UDP", conn)
+		h(conn)
+	}()
+}
+
+// recoverFlow stops a panicking flow handler (e.g. on hostile page content)
+// from killing the tunnel: log it and close only that flow.
+func recoverFlow(proto string, conn io.Closer) {
+	if r := recover(); r != nil {
+		logf("TcpIpStack: %s handler panic: %v\n%s", proto, r, debug.Stack())
+		_ = conn.Close()
+	}
 }
 
 // Compile-time assertion that TcpIpStack implements the tun2socks
