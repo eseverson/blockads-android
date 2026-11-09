@@ -457,21 +457,5 @@ func relayDirectPeeked(clientConn net.Conn, clientReader io.Reader, flow flowID,
 	}
 	defer remote.Close()
 
-	done := make(chan struct{}, 2)
-	go func() {
-		io.Copy(remote, clientReader)
-		if cw, ok := remote.(interface{ CloseWrite() error }); ok {
-			cw.CloseWrite()
-		}
-		done <- struct{}{}
-	}()
-	go func() {
-		io.Copy(clientConn, remote)
-		if cw, ok := clientConn.(interface{ CloseWrite() error }); ok {
-			cw.CloseWrite()
-		}
-		done <- struct{}{}
-	}()
-	<-done
-	<-done
+	bidiCopyFlowFrom(clientConn, clientReader, remote)
 }

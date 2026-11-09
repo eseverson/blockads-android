@@ -243,7 +243,7 @@ func newFullTunnelUdpHandler(engine *Engine, filter *MitmFilter, uidr UIDResolve
 				return
 			}
 			defer udpRemote.Close()
-			bidiCopyFlow(conn, udpRemote)
+			relayUDPFlow(conn, udpRemote, udpRelayIdleTimeout)
 			return
 		}
 

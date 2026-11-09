@@ -26,6 +26,13 @@ const (
 	flowDialTimeout = 10 * time.Second
 )
 
+// udpRelayIdleTimeout ends a relayed UDP flow after this long with no
+// datagram in either direction; the app's next datagram opens a new flow.
+// 60s matches tun2socks' own UDP session default and is twice the 30s NAT
+// timeouts QUIC and other UDP keepalives are sized for, so live flows
+// survive. A var so tests can shorten it.
+var udpRelayIdleTimeout = 60 * time.Second
+
 // newProtectedTcpHandler returns a TcpFlowHandler that forwards the
 // TCP flow to its real destination with socket protection. protectFn
 // may be nil in standalone / non-VPN scenarios.
@@ -81,6 +88,7 @@ func newProtectedTcpHandler(uidr UIDResolver, protectFn func(fd int) bool) TcpFl
 // per-app or full proxying with DTLS termination); Phase C just
 // forwards everything to keep parity with the legacy pipeline.
 func newProtectedUdpHandler(uidr UIDResolver, protectFn func(fd int) bool) UdpFlowHandler {
+	idle := udpRelayIdleTimeout
 	return func(conn adapter.UDPConn) {
 		defer conn.Close()
 
@@ -105,10 +113,7 @@ func newProtectedUdpHandler(uidr UIDResolver, protectFn func(fd int) bool) UdpFl
 
 		logf("[TcpStack] UDP uid=%d %s ↔ %s", uid, flow.appIP, dst)
 
-		// No absolute deadline — rely on tun2socks' TCP keepalive
-		// (60s idle / 30s interval / 9 probes) to clean up stuck
-		// connections. Hard deadlines killed long-lived streams.
-		bidiCopyFlow(conn, remote)
+		relayUDPFlow(conn, remote, idle)
 	}
 }
 
@@ -131,29 +136,58 @@ func protectedControl(protectFn func(fd int) bool) func(network, address string,
 // and returns when both directions have finished. Uses TCP half-close
 // semantics where available so a FIN on one direction does not abort
 // the opposite direction mid-stream (same bug H1 fixed for the legacy
-// proxy's bidirectionalCopy).
+// proxy's bidirectionalCopy). An error (a reset, or the stack conn
+// aborted by Stop) closes both conns so the other direction can't stay
+// parked on a peer that never closes.
 func bidiCopyFlow(a, b net.Conn) {
 	var wg sync.WaitGroup
 	wg.Add(2)
 
-	go func() {
+	pipe := func(dst, src net.Conn) {
 		defer wg.Done()
-		io.Copy(b, a)
-		if cw, ok := b.(interface{ CloseWrite() error }); ok {
-			cw.CloseWrite()
-		} else {
-			b.Close()
-		}
-	}()
-	go func() {
-		defer wg.Done()
-		io.Copy(a, b)
-		if cw, ok := a.(interface{ CloseWrite() error }); ok {
-			cw.CloseWrite()
-		} else {
+		if _, err := io.Copy(dst, src); err != nil {
 			a.Close()
+			b.Close()
+			return
 		}
-	}()
+		if cw, ok := dst.(interface{ CloseWrite() error }); ok {
+			cw.CloseWrite()
+		} else {
+			dst.Close()
+		}
+	}
+	go pipe(b, a)
+	go pipe(a, b)
+
+	wg.Wait()
+}
+
+// relayUDPFlow copies datagrams both ways until the flow has been idle
+// for idle or either side fails (including the stack conn aborted by
+// Stop), then closes both conns. Traffic in either direction keeps it alive.
+func relayUDPFlow(app, remote net.Conn, idle time.Duration) {
+	var wg sync.WaitGroup
+	wg.Add(2)
+
+	pipe := func(dst, src net.Conn) {
+		defer wg.Done()
+		defer app.Close()
+		defer remote.Close()
+		buf := make([]byte, 32*1024)
+		for {
+			src.SetReadDeadline(time.Now().Add(idle))
+			n, err := src.Read(buf)
+			if err != nil {
+				return
+			}
+			if _, err := dst.Write(buf[:n]); err != nil {
+				return
+			}
+			dst.SetReadDeadline(time.Now().Add(idle))
+		}
+	}
+	go pipe(remote, app)
+	go pipe(app, remote)
 
 	wg.Wait()
 }

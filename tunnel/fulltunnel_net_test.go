@@ -4,7 +4,11 @@ package tunnel
 
 import (
 	"context"
+	"io"
+	"net"
 	"net/netip"
+	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -273,6 +277,89 @@ func TestStartFullStopWithOpenFlows(t *testing.T) {
 	}
 	h2 := runEngine(t, e, true)
 	h2.mustQuery(t, "ok.example.com", dns.TypeA)
+}
+
+// A relayed UDP flow with traffic outlives the idle timeout: it stays one
+// flow (one protected socket) instead of being torn down and redialed.
+func TestStartFullUDPFlowKeptAliveByTraffic(t *testing.T) {
+	old := udpRelayIdleTimeout
+	udpRelayIdleTimeout = 500 * time.Millisecond
+	t.Cleanup(func() { udpRelayIdleTimeout = old })
+	echo := testnet.UDPEcho(t, testnet.HostIPv4(t))
+	e, _ := newNetEngine(t)
+	p := &countingProtector{}
+	h := runEngineProtected(t, e, true, p)
+	conn, err := h.c.DialUDP(echo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	for i := 0; i < 6; i++ {
+		if got, err := roundTrip(conn, "live"); err != nil || got != "live" {
+			t.Fatalf("round trip %d: %q, %v", i, got, err)
+		}
+		time.Sleep(300 * time.Millisecond)
+	}
+	if n := p.calls.Load(); n != 1 {
+		t.Errorf("Protect called %d times, want 1 (flow redialed while live)", n)
+	}
+}
+
+// Stop ends passthrough TCP flows even when the server ignores the FIN the
+// relay sends it, instead of leaving them parked on the upstream read.
+func TestStartFullStopReleasesTCPFlows(t *testing.T) {
+	ip := testnet.HostIPv4(t)
+	ln, err := net.Listen("tcp", netip.AddrPortFrom(ip, 0).String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := make(chan net.Conn, 4)
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			held <- c
+			go io.Copy(io.Discard, c) // read to EOF, never close
+		}
+	}()
+	t.Cleanup(func() {
+		ln.Close()
+		for len(held) > 0 {
+			(<-held).Close()
+		}
+	})
+	srv := netip.MustParseAddrPort(ln.Addr().String())
+	for _, mitm := range []bool{false, true} {
+		t.Run(map[bool]string{false: "passthrough", true: "mitm"}[mitm], func(t *testing.T) {
+			if mitm && !ip.IsPrivate() {
+				t.Skip("MITM passthrough to the test server needs a private host address")
+			}
+			e, _ := newNetEngine(t)
+			if mitm {
+				e.StartStackMitm(t.TempDir())
+			}
+			accepted := len(held)
+			h := runEngine(t, e, true)
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			conn, err := h.c.DialTCP(ctx, srv)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			if _, err := conn.Write([]byte("hi")); err != nil {
+				t.Fatal(err)
+			}
+			waitUntil(t, "upstream accepted", func() bool { return len(held) > accepted })
+			h.stop()
+			waitUntil(t, "relay goroutines to exit", func() bool {
+				buf := make([]byte, 1<<20)
+				return !strings.Contains(string(buf[:runtime.Stack(buf, true)]), "bidiCopyFlow")
+			})
+		})
+	}
 }
 
 func hasLogDomain(l *entryLog, domain string) bool {
