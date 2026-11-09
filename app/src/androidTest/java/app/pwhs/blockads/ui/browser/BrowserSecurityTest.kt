@@ -38,7 +38,6 @@ class BrowserSecurityTest {
         assertEquals(emptyList<String>(), runBlocking { elementRules.getSelectorsForDomain(VICTIM) })
     }
 
-    @Ignore("known bug: the exported singleTask browser runs a javascript: URL from another app's EXTRA_URL in the open page")
     @Test
     fun javascriptUrlFromAnotherAppDoesNotRunInTheOpenPage() {
         browser.launch("/")
@@ -48,7 +47,6 @@ class BrowserSecurityTest {
         assertFalse(browser.sawRequestWithin("/pwned-extra"))
     }
 
-    @Ignore("known bug: the exported singleTask browser runs a javascript: URL from another app's intent data in the open page")
     @Test
     fun javascriptDataUriFromAnotherAppDoesNotRunInTheOpenPage() {
         browser.launch("/")
