@@ -124,10 +124,9 @@ func TestServePerHostScriptlets(t *testing.T) {
 	}
 }
 
-// The host in /sl-<host>.js is echoed into a JS comment unescaped, so a
-// path containing "*/" closes the comment and the rest runs as script.
+// The host in /sl-<host>.js is echoed into a JS comment, so a path
+// containing "*/" must not close the comment early.
 func TestServePerHostScriptletsCommentEscape(t *testing.T) {
-	t.Skip("known bug: /sl-<host>.js echoes the host into a /* */ comment unescaped, so \"*/\" breaks out")
 	saveLocalServerGlobals(t)
 	SetScriptletStore(nil)
 	req := httptest.NewRequest("GET", "https://local.pwhs.app/", nil)

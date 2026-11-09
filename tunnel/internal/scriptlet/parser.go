@@ -112,6 +112,10 @@ func splitArgs(s string) []string {
 		case c == '\'' || c == '"':
 			inQuote = true
 			quoteCh = c
+		case c == '\\' && i+1 < len(s) && s[i+1] == ',':
+			// uBlock writes a literal comma inside an argument as "\,".
+			cur.WriteByte(',')
+			i++
 		case c == ',':
 			out = append(out, cur.String())
 			cur.Reset()
@@ -142,12 +146,34 @@ func BuildStore(rules []Rule) *Store {
 	return s
 }
 
+// positiveDomains returns the rule's non-negated domains, skipping duplicates
+// and subdomains of another listed domain so Matches yields the rule once.
 func positiveDomains(r Rule) []string {
-	var out []string
+	listed := make(map[string]bool, len(r.Domains))
 	for _, d := range r.Domains {
 		if !strings.HasPrefix(d, "~") {
+			listed[d] = true
+		}
+	}
+	var out []string
+	for _, d := range r.Domains {
+		if listed[d] && !hasListedParent(d, listed) {
 			out = append(out, d)
+			listed[d] = false
 		}
 	}
 	return out
+}
+
+func hasListedParent(d string, listed map[string]bool) bool {
+	for {
+		i := strings.IndexByte(d, '.')
+		if i < 0 {
+			return false
+		}
+		d = d[i+1:]
+		if _, ok := listed[d]; ok {
+			return true
+		}
+	}
 }

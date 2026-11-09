@@ -84,10 +84,8 @@ func TestParseOneScriptletRule(t *testing.T) {
 	}
 }
 
-// uBlock lets a literal comma inside an argument be written as "\,". The
-// splitter treats every unquoted comma as a separator.
+// uBlock lets a literal comma inside an argument be written as "\,".
 func TestParseEscapedComma(t *testing.T) {
-	t.Skip("known bug: splitArgs ignores the \\, escape and splits the argument")
 	got, ok := parseOneScriptletRule(`example.com##+js(set-constant, a\,b, 1)`)
 	if !ok {
 		t.Fatal("rule did not parse")
@@ -142,6 +140,9 @@ func TestSplitArgs(t *testing.T) {
 		{`'a"b'`, []string{`a"b`}},
 		{"'unterminated, x", []string{"unterminated, x"}},
 		{"a'b'c", []string{"abc"}},
+		{`a\,b,c`, []string{"a,b", "c"}},
+		{`a\b`, []string{`a\b`}},
+		{`a\`, []string{`a\`}},
 	}
 	for _, tt := range tests {
 		if got := splitArgs(tt.in); !reflect.DeepEqual(got, tt.want) {
