@@ -2,9 +2,12 @@ package app.pwhs.blockads.ui.browser.rules
 
 import app.pwhs.blockads.ui.browser.interceptor.BrowserAdBlocker
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.request.get
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.request
+import io.ktor.http.URLProtocol
+import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,9 +65,22 @@ class BrowserRuleRepositoryImpl(
         val targetUrl = customUrl ?: DEFAULT_RULES_URL
         _updateStatus.value = BrowserRuleUpdateStatus.Checking
 
+        if (!isHttps(targetUrl)) {
+            val err = "Rule source must use https"
+            Timber.w("Refusing browser rules from %s: %s", targetUrl, err)
+            _updateStatus.value = BrowserRuleUpdateStatus.Error(err)
+            return@withContext Result.failure(IllegalArgumentException(err))
+        }
+
         try {
             Timber.d("Checking for browser rule updates from: %s", targetUrl)
             val response = client.get(targetUrl)
+            if (!response.isHttps()) {
+                val err = "Rule source redirected off https"
+                Timber.w("Failed to fetch browser rules: %s", err)
+                _updateStatus.value = BrowserRuleUpdateStatus.Error(err)
+                return@withContext Result.failure(IllegalStateException(err))
+            }
             if (response.status.value !in 200..299) {
                 val err = "Server returned HTTP ${response.status.value}"
                 Timber.w("Failed to fetch browser rules: %s", err)
@@ -88,28 +104,10 @@ class BrowserRuleRepositoryImpl(
                 return@withContext Result.success(false)
             }
 
-            var finalPackage = remotePackage
-
-            // Support remote URL resolution for CSS and JS if provided as HTTP/HTTPS URLs
-            val remoteCss = remotePackage.cosmeticCss?.trim()
-            if (remoteCss != null && (remoteCss.startsWith("http://") || remoteCss.startsWith("https://"))) {
-                runCatching {
-                    val cssRes = client.get(remoteCss)
-                    if (cssRes.status.value in 200..299) {
-                        finalPackage = finalPackage.copy(cosmeticCss = cssRes.bodyAsText())
-                    }
-                }.onFailure { Timber.w(it, "Failed to resolve remote cosmeticCss URL: %s", remoteCss) }
-            }
-
-            val remoteJs = remotePackage.scriptletsJs?.trim()
-            if (remoteJs != null && (remoteJs.startsWith("http://") || remoteJs.startsWith("https://"))) {
-                runCatching {
-                    val jsRes = client.get(remoteJs)
-                    if (jsRes.status.value in 200..299) {
-                        finalPackage = finalPackage.copy(scriptletsJs = jsRes.bodyAsText())
-                    }
-                }.onFailure { Timber.w(it, "Failed to resolve remote scriptletsJs URL: %s", remoteJs) }
-            }
+            val finalPackage = remotePackage.copy(
+                cosmeticCss = resolveRemote("cosmeticCss", remotePackage.cosmeticCss),
+                scriptletsJs = resolveRemote("scriptletsJs", remotePackage.scriptletsJs),
+            )
 
             // Save and hot-reload in-memory rules
             val saved = storage.savePackage(finalPackage)
@@ -157,6 +155,31 @@ class BrowserRuleRepositoryImpl(
             Result.failure(e)
         }
     }
+
+    /**
+     * Returns inline CSS/JS as-is, or fetches it when given as a URL. The result is injected into
+     * every page, so only https is accepted (including after redirects); a URL that can't be
+     * fetched that way yields null so the bundled asset is used instead of the URL text.
+     */
+    private suspend fun resolveRemote(field: String, value: String?): String? {
+        val trimmed = value?.trim() ?: return null
+        if (!trimmed.startsWith("http://", ignoreCase = true) && !trimmed.startsWith("https://", ignoreCase = true)) {
+            return value
+        }
+        if (!isHttps(trimmed)) {
+            Timber.w("Refusing non-https %s URL: %s", field, trimmed)
+            return null
+        }
+        return runCatching {
+            val res = client.get(trimmed)
+            if (res.isHttps() && res.status.value in 200..299) res.bodyAsText() else null
+        }.onFailure { Timber.w(it, "Failed to resolve remote %s URL: %s", field, trimmed) }.getOrNull()
+    }
+
+    private fun isHttps(url: String): Boolean =
+        runCatching { Url(url.trim()).protocol == URLProtocol.HTTPS }.getOrDefault(false)
+
+    private fun HttpResponse.isHttps(): Boolean = request.url.protocol == URLProtocol.HTTPS
 
     override suspend fun resetToDefaults(): Unit = withContext(ioDispatcher) {
         val defaults = storage.resetToDefaults()
