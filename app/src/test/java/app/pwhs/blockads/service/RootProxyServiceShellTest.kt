@@ -34,7 +34,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.startKoin
@@ -47,6 +46,8 @@ import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import tunnel.Engine
 import tunnel.Tunnel
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** RootProxyService end to end over [FakeRootShell] and a mocked Go engine. */
 @RunWith(RobolectricTestRunner::class)
@@ -177,7 +178,6 @@ class RootProxyServiceShellTest {
 
     private fun resumeWork() = WorkManager.getInstance(app).getWorkInfosForUniqueWork(RootProxyResumeWorker.WORK_NAME).get()
 
-    @Ignore("known bug: stop during STARTING does not cancel the start job, which then ends RUNNING")
     @Test
     fun `stop during STARTING ends STOPPED`() {
         val gate = CompletableDeferred<Unit>()
@@ -189,12 +189,66 @@ class RootProxyServiceShellTest {
         assertEquals(VpnState.STOPPED, RootProxyService.state.value)
     }
 
-    @Ignore("known bug: onTaskRemoved removes the iptables rules but the state stays RUNNING")
+    @Test
+    fun `a stop while the rules go in removes them once they land`() {
+        val inSetup = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val respond = shell.respond
+        shell.respond = { cmd ->
+            if (cmd == "settings put global private_dns_mode off") {
+                inSetup.countDown()
+                release.await(5, TimeUnit.SECONDS)
+            }
+            respond(cmd)
+        }
+        command(RootProxyService.ACTION_START)
+        assertTrue(inSetup.await(5, TimeUnit.SECONDS))
+        command(RootProxyService.ACTION_STOP)
+        release.countDown()
+        awaitTrue(message = "engine stopped again") { runCatching { verify(atLeast = 2) { engine.stop() } }.isSuccess }
+        assertEquals(IptablesManager.teardownCommands(), shell.batches.last())
+        assertEquals(VpnState.STOPPED, RootProxyService.state.value)
+    }
+
+    @Test
+    fun `stop during a restart's cleanup delay ends STOPPED`() {
+        startRunning()
+        command(RootProxyService.ACTION_RESTART)
+        command(RootProxyService.ACTION_STOP)
+        runCatching { awaitTrue(timeoutMs = 3_000) { RootProxyService.isRunning } }
+        assertEquals(VpnState.STOPPED, RootProxyService.state.value)
+    }
+
+    @Test
+    fun `a stop during the start's vpnEnabled write still leaves it false`() {
+        val writes = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        val inWrite = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        coEvery { prefs.setVpnEnabled(any()) } answers {
+            // A DataStore write in flight lands even if its caller is cancelled.
+            if (firstArg()) {
+                inWrite.countDown()
+                release.await(5, TimeUnit.SECONDS)
+            }
+            writes += firstArg<Boolean>()
+        }
+        command(RootProxyService.ACTION_START)
+        assertTrue(inWrite.await(5, TimeUnit.SECONDS))
+        command(RootProxyService.ACTION_STOP)
+        // stopSelf leads to onDestroy, which cancels the service scope.
+        controller.get().onDestroy()
+        Thread.sleep(200)
+        release.countDown()
+        awaitTrue(message = "both writes") { writes.size == 2 }
+        assertEquals(listOf(true, false), writes)
+    }
+
     @Test
     fun `task removal does not leave a RUNNING state without rules`() {
         startRunning()
+        val batches = shell.batches.size
         controller.get().onTaskRemoved(null)
-        assertEquals(IptablesManager.teardownCommands(), shell.batches.last())
-        assertTrue(RootProxyService.state.value != VpnState.RUNNING)
+        assertEquals("rules touched on task removal", batches, shell.batches.size)
+        assertEquals(VpnState.RUNNING, RootProxyService.state.value)
     }
 }
