@@ -129,7 +129,7 @@ func (r *Resolver) queryDoT(rawQuery []byte, server string) ([]byte, error) {
 		return nil, fmt.Errorf("DoT read length: %w", err)
 	}
 	respLen := binary.BigEndian.Uint16(lenBuf)
-	if respLen == 0 || respLen > 4096 {
+	if respLen == 0 {
 		return nil, fmt.Errorf("DoT invalid response length: %d", respLen)
 	}
 

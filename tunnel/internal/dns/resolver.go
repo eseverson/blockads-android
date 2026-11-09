@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	miekgdns "github.com/miekg/dns"
@@ -248,13 +249,28 @@ func (r *Resolver) queryPlainUnprotected(rawQuery []byte, server string) ([]byte
 		return nil, fmt.Errorf("unprotected write: %w", err)
 	}
 
-	buf := make([]byte, 4096)
-	n, err := conn.Read(buf)
+	resp, err := readReply(conn, rawQuery)
 	if err != nil {
 		return nil, fmt.Errorf("unprotected read: %w", err)
 	}
+	return resp, nil
+}
 
-	return buf[:n], nil
+// readReply reads datagrams until one answers rawQuery's ID, skipping stray
+// or spoofed ones, until conn's deadline. conn must be connected so only the
+// server's address can reach it.
+func readReply(conn net.Conn, rawQuery []byte) ([]byte, error) {
+	buf := make([]byte, 4096)
+	for {
+		n, err := conn.Read(buf)
+		if err != nil {
+			return nil, err
+		}
+		// Header is 12 bytes; same ID and the QR (response) bit set.
+		if n >= 12 && len(rawQuery) >= 2 && buf[0] == rawQuery[0] && buf[1] == rawQuery[1] && buf[2]&0x80 != 0 {
+			return buf[:n], nil
+		}
+	}
 }
 
 // Resolve sends a raw DNS query to the configured upstream server.
@@ -332,34 +348,31 @@ func (r *Resolver) queryPlain(rawQuery []byte, server string) ([]byte, error) {
 		return nil, fmt.Errorf("plain resolve: %w", err)
 	}
 
-	conn, err := net.ListenUDP("udp", nil)
+	// Connected, so the kernel drops datagrams from any other address;
+	// protected before connect so the route is chosen outside the VPN.
+	dialer := &net.Dialer{}
+	if protect := r.protectSocketFn; protect != nil {
+		dialer.Control = func(_, _ string, c syscall.RawConn) error {
+			return c.Control(func(fd uintptr) { protect(int(fd)) })
+		}
+	}
+	conn, err := dialer.Dial("udp", udpAddr.String())
 	if err != nil {
-		return nil, fmt.Errorf("plain listen: %w", err)
+		return nil, fmt.Errorf("plain dial: %w", err)
 	}
 	defer conn.Close()
 
-	if r.protectSocketFn != nil {
-		rawConn, err := conn.SyscallConn()
-		if err == nil {
-			rawConn.Control(func(fd uintptr) {
-				r.protectSocketFn(int(fd))
-			})
-		}
-	}
-
 	conn.SetDeadline(time.Now().Add(queryTimeoutUDP))
 
-	if _, err := conn.WriteTo(rawQuery, udpAddr); err != nil {
+	if _, err := conn.Write(rawQuery); err != nil {
 		return nil, fmt.Errorf("plain write: %w", err)
 	}
 
-	buf := make([]byte, 4096)
-	n, _, err := conn.ReadFrom(buf)
+	resp, err := readReply(conn, rawQuery)
 	if err != nil {
 		return nil, fmt.Errorf("plain read: %w", err)
 	}
-
-	return buf[:n], nil
+	return resp, nil
 }
 
 // Shutdown cleans up resolver resources.

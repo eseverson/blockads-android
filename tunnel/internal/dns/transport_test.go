@@ -248,7 +248,6 @@ func TestDoTLengthChecks(t *testing.T) {
 
 	for name, resp := range map[string][]byte{
 		"zero length": {0, 0},
-		"over cap":    framed(make([]byte, 4097)),
 	} {
 		addr := startDoT(t, testCert, func([]byte) []byte { return resp })
 		if _, err := r.queryDoT(raw, addr); err == nil || !strings.Contains(err.Error(), "invalid response length") {
@@ -269,7 +268,6 @@ func TestDoTLengthChecks(t *testing.T) {
 // DNS over TCP/TLS carries up to 65535 bytes; large DNSSEC or TXT answers
 // exceed 4096 and are legitimate.
 func TestDoTAcceptsLargeResponse(t *testing.T) {
-	t.Skip("known bug: DoT rejects valid responses larger than 4096 bytes")
 	requireTrustedRoot(t)
 	addr := startDoT(t, testCert, func([]byte) []byte { return framed(make([]byte, 8000)) })
 	r := NewResolver(nil)

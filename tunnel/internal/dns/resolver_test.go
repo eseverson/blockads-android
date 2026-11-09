@@ -222,10 +222,8 @@ func TestPlainTruncatedPassedThrough(t *testing.T) {
 }
 
 // An off-path answer (wrong source port or wrong transaction ID) must not be
-// accepted. queryPlain reads from an unconnected socket and never checks the
-// ID, so either spoof is taken as the answer.
+// accepted.
 func TestPlainRejectsSpoofedAnswers(t *testing.T) {
-	t.Skip("known bug: queryPlain accepts answers from any source address and with any DNS ID")
 	spoofer, err := net.ListenPacket("udp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
