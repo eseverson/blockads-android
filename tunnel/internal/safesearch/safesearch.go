@@ -140,25 +140,26 @@ func (s *SafeSearch) ClearCache() {
 // Pattern "google." matches google.com, www.google.com, google.co.uk, www.google.co.uk.
 // Pattern "bing.com" matches bing.com and www.bing.com.
 func matchesDomain(domain, pattern string) bool {
+	domain = strings.TrimSuffix(domain, ".")
 	if strings.HasSuffix(pattern, ".") {
 		// Pattern like "google." — match only search hostnames
-		baseLabel := strings.TrimSuffix(pattern, ".")
-		parts := strings.Split(domain, ".")
-		if len(parts) == 0 {
-			return false
-		}
-		idx := -1
-		for i, p := range parts {
-			if p == baseLabel {
-				idx = i
-				break
-			}
-		}
-		if idx == -1 {
-			return false
-		}
-		return idx == 0 || (idx == 1 && parts[0] == "www")
+		rest, ok := strings.CutPrefix(strings.TrimPrefix(domain, "www."), pattern)
+		return ok && isSearchSuffix(rest)
 	}
 	// Exact domain or subdomain match
 	return domain == pattern || strings.HasSuffix(domain, "."+pattern)
+}
+
+// isSearchSuffix reports whether s has the shape of a Google search domain
+// suffix (com, cat, cc, com.cc, co.cc), so private names like google.lan don't match.
+func isSearchSuffix(s string) bool {
+	if s == "com" || s == "cat" || isCountryCode(s) {
+		return true
+	}
+	sld, cc, ok := strings.Cut(s, ".")
+	return ok && (sld == "com" || sld == "co") && isCountryCode(cc)
+}
+
+func isCountryCode(s string) bool {
+	return len(s) == 2 && s[0] >= 'a' && s[0] <= 'z' && s[1] >= 'a' && s[1] <= 'z'
 }

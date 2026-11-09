@@ -186,6 +186,7 @@ func TestIsDomainBlocked(t *testing.T) {
 		"custom.example.com":      true,
 		"sub.malware.example.net": true,
 		"ADS.example.com ":        true,
+		"ads.example.com.":        true,
 		"kotlin.example.com":      true,
 		"clean.example.com":       false,
 	} {

@@ -369,7 +369,7 @@ func (e *Engine) SetAdPathPatterns(patternsCsv string) {
 // proxy.  It replicates the exact same blocking pipeline used for DNS queries:
 //   CustomRule(allow override) → SecurityTrie → AdTrie → Kotlin DomainChecker.
 func (e *Engine) IsDomainBlocked(host string) bool {
-	host = strings.ToLower(strings.TrimSpace(host))
+	host = normalizeDomain(host)
 	if host == "" {
 		return false
 	}

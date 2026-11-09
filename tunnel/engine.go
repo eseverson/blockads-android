@@ -360,6 +360,7 @@ func ResolveHostForProtection(hostname string) string {
 // CheckDomainInTrieFile allows Kotlin to individually query a specific pre-compiled
 // .trie file to see if it blocks a domain. Used for the "find blocking filter" feature.
 func CheckDomainInTrieFile(filePath, domain string) bool {
+	domain = normalizeDomain(domain)
 	if filePath == "" || domain == "" {
 		return false
 	}

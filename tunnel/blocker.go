@@ -141,7 +141,7 @@ func (b *Blocker) IsBlocked(domain string) BlockResult {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 
-	domain = strings.ToLower(domain)
+	domain = normalizeDomain(domain)
 
 	// Priority 1: Custom allow rules
 	if b.checkDomainAndParents(domain, b.customAllowDomains) || b.matchesWildcard(domain, b.wildcardAllows) {
@@ -169,6 +169,12 @@ func (b *Blocker) IsBlocked(domain string) BlockResult {
 	}
 
 	return BlockResult{Blocked: false}
+}
+
+// normalizeDomain lowercases and trims a hostname and drops its root dot so
+// user- or wire-supplied names match the lowercase, dotless list entries.
+func normalizeDomain(domain string) string {
+	return strings.TrimSuffix(strings.ToLower(strings.TrimSpace(domain)), ".")
 }
 
 // checkDomainAndParents checks if a domain or any of its parent domains

@@ -392,9 +392,8 @@ func TestGetCertificateWithDedupWaiterFailure(t *testing.T) {
 	}
 }
 
-// certCache has no size bound, so one leaf per visited host lives for 24h.
+// certCache must stay bounded however many hosts a session visits.
 func TestCertCacheIsBounded(t *testing.T) {
-	t.Skip("known bug: certCache grows without bound")
 	if testing.Short() {
 		t.Skip("slow")
 	}
@@ -404,9 +403,7 @@ func TestCertCacheIsBounded(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	n := 0
-	cm.certCache.Range(func(_, _ any) bool { n++; return true })
-	if n > 1024 {
+	if n := cm.certCache.Len(); n > maxCachedCerts {
 		t.Errorf("certCache holds %d entries", n)
 	}
 }
