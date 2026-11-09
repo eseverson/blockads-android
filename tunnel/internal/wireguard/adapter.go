@@ -16,6 +16,8 @@ type WgOutbound struct {
 	dev    *device.Device
 	tunDev tun.Device
 	chTun  *ChannelTUN
+	// endpointReset re-applies each peer's configured endpoint (UAPI), undoing roaming.
+	endpointReset string
 
 	running bool
 }
@@ -42,9 +44,10 @@ func NewWgOutbound(tunDev tun.Device, ipcConfig string, protectFn func(fd int) b
 	chTun, _ := tunDev.(*ChannelTUN)
 
 	return &WgOutbound{
-		dev:    dev,
-		tunDev: tunDev,
-		chTun:  chTun,
+		dev:           dev,
+		tunDev:        tunDev,
+		chTun:         chTun,
+		endpointReset: configuredEndpoints(ipcConfig),
 	}, nil
 }
 

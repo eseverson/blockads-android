@@ -23,7 +23,7 @@ class WireGuardLivenessMonitor(
     private val context: Context,
     private val scope: CoroutineScope,
     private val lastHandshakeSec: () -> Long,
-    private val bump: (forceHandshake: Boolean) -> Boolean,
+    private val bump: (forceHandshake: Boolean, resetEndpoints: Boolean) -> Boolean,
     private val isNetworkAvailable: () -> Boolean,
     private val onStalled: () -> Unit,
     private val policy: WireGuardLivenessPolicy = WireGuardLivenessPolicy(),
@@ -63,15 +63,19 @@ class WireGuardLivenessMonitor(
         unregisterWakeReceiver()
     }
 
-    /** Screen on, Doze exit, or a new default network: rebind before the user's first packet finds a dead socket. */
-    fun onWake(reason: String) {
+    /**
+     * Screen on, Doze exit, or a new default network: rebind before the user's first packet finds a dead socket.
+     * [resetEndpoints] (network changes) also drops a roamed peer address, such as a LAN address learned over
+     * Wi-Fi that cellular can't reach; it skips the debounce so a wake bump just before can't swallow it.
+     */
+    fun onWake(reason: String, resetEndpoints: Boolean = false) {
         if (session?.isActive != true) return
         val now = nowSec()
-        if (now - lastWakeBumpSec < WAKE_DEBOUNCE_SEC) return
+        if (!resetEndpoints && now - lastWakeBumpSec < WAKE_DEBOUNCE_SEC) return
         lastWakeBumpSec = now
         val force = policy.shouldForceHandshake(now, lastHandshakeSec())
-        Timber.d("WireGuard: bump on $reason (forceHandshake=$force)")
-        bump(force)
+        Timber.d("WireGuard: bump on $reason (forceHandshake=$force, resetEndpoints=$resetEndpoints)")
+        bump(force, resetEndpoints)
     }
 
     private fun probe() {
@@ -81,7 +85,7 @@ class WireGuardLivenessMonitor(
             WireGuardLivenessPolicy.Action.NONE -> Unit
             WireGuardLivenessPolicy.Action.BUMP -> {
                 Timber.w("WireGuard: no handshake since $last, bumping")
-                bump(true)
+                bump(true, true)
             }
             WireGuardLivenessPolicy.Action.RESTART -> {
                 Timber.w("WireGuard: still no handshake since $last after a bump, restarting")

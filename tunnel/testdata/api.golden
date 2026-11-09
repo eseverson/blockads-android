@@ -60,7 +60,7 @@ type DomainChecker interface
 	method DomainChecker.IsBlocked(domain string) bool
 type Engine struct
 	method Engine.AppendRemoteFilterRules(tag string, content string) (int, error)
-	method Engine.BumpWireGuard(forceHandshake bool) bool
+	method Engine.BumpWireGuard(forceHandshake bool, resetEndpoints bool) bool
 	method Engine.ClearQuanXConfig()
 	method Engine.ClearRulesetConfig()
 	method Engine.ConfigureTailscale(stateJSON string, controlURL string, authKey string) string
@@ -372,7 +372,7 @@ type WgInterface = internal/wireguard.WgInterface
 	field WgInterface.I4 *string
 	field WgInterface.I5 *string
 type WgOutbound = internal/wireguard.WgOutbound
-	method WgOutbound.Bump(forceHandshake bool) error
+	method WgOutbound.Bump(forceHandshake bool, resetEndpoints bool) error
 	method WgOutbound.HandlePacket(packet []byte, length int)
 	method WgOutbound.IsRunning() bool
 	method WgOutbound.LastHandshakeUnix() int64

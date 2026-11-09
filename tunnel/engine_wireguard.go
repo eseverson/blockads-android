@@ -12,14 +12,15 @@ func (e *Engine) WireGuardLastHandshake() int64 {
 }
 
 // BumpWireGuard rebinds the WireGuard socket and sends a keepalive, plus a fresh
-// handshake when forceHandshake is set. Returns false if no adapter is running
-// or the rebind failed.
-func (e *Engine) BumpWireGuard(forceHandshake bool) bool {
+// handshake when forceHandshake is set. resetEndpoints first restores each peer's
+// configured endpoint, undoing roaming. Returns false if no adapter is running or
+// the rebind failed.
+func (e *Engine) BumpWireGuard(forceHandshake, resetEndpoints bool) bool {
 	wg := e.wireGuardAdapter()
 	if wg == nil {
 		return false
 	}
-	if err := wg.Bump(forceHandshake); err != nil {
+	if err := wg.Bump(forceHandshake, resetEndpoints); err != nil {
 		logf("WireGuard bump failed: %v", err)
 		return false
 	}

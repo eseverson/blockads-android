@@ -163,7 +163,7 @@ class AdBlockVpnService : VpnService() {
             context = this,
             scope = serviceScope,
             lastHandshakeSec = { goTunnelAdapter.wireGuardLastHandshake() },
-            bump = { force -> goTunnelAdapter.bumpWireGuard(force) },
+            bump = { force, reset -> goTunnelAdapter.bumpWireGuard(force, reset) },
             isNetworkAvailable = { connectionSupervisor.isNetworkAvailable() },
             onStalled = { requestRestart(this@AdBlockVpnService) },
         )
@@ -219,7 +219,7 @@ class AdBlockVpnService : VpnService() {
                     Timber.w(e, "Failed to set underlying network")
                 }
                 wgEndpointWatcher.checkSoon()
-                if (network != null) wgLivenessMonitor.onWake("network change")
+                if (network != null) wgLivenessMonitor.onWake("network change", resetEndpoints = true)
             },
             onRequestRestart = { requestRestart(this@AdBlockVpnService) }
         )
