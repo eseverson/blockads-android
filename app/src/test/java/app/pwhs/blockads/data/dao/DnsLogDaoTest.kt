@@ -10,7 +10,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -41,7 +40,6 @@ class DnsLogDaoTest {
     }.timeInMillis
 
     // Only discriminating when the JVM and SQLite run in a zone offset from UTC.
-    @Ignore("known bug: daily stats bucket by UTC day")
     @Test
     fun `daily stats bucket by local day like weekly and monthly stats`() = runTest {
         val midnight = localMidnight(daysAgo = 2)
@@ -51,6 +49,39 @@ class DnsLogDaoTest {
         val days = dao.getDailyStats(since = 0).first().map { it.day }
 
         assertEquals(listOf(localMidnight(daysAgo = 3), midnight), days)
+    }
+
+    // Only discriminating in a zone whose offset is not a whole hour (e.g. TZ=Asia/Kolkata).
+    @Test
+    fun `hourly stats bucket by local hour`() = runTest {
+        val hour = Calendar.getInstance().apply {
+            add(Calendar.HOUR_OF_DAY, -3)
+            set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        log("", at = hour - 10 * 60_000)
+        log("", at = hour + 10 * 60_000)
+
+        assertEquals(listOf(hour - 3_600_000, hour), dao.getHourlyStats(since = 0).first().map { it.hour })
+        assertEquals(listOf(hour - 3_600_000, hour), dao.getHourlyStatsForWidget(since = 0).map { it.hour })
+    }
+
+    // The ViewModels build these flows once and re-collect them for as long as they live.
+    @Test
+    fun `default stats windows slide with the clock`() = runTest {
+        val hourly = dao.getHourlyStats()
+        val daily = dao.getDailyStats()
+        val weekly = dao.getWeeklyStats()
+        val monthly = dao.getMonthlyStats()
+        val now = System.currentTimeMillis()
+        for (days in listOf(1L, 7L, 28L, 365L)) log("", at = now - days * 86_400_000 + 500)
+        log("", at = now)
+
+        Thread.sleep(2_500)
+
+        assertEquals(1, hourly.first().sumOf { it.total })
+        assertEquals(2, daily.first().sumOf { it.total })
+        assertEquals(3, weekly.first().sumOf { it.total })
+        assertEquals(4, monthly.first().sumOf { it.total })
     }
 
     @Test
@@ -63,7 +94,6 @@ class DnsLogDaoTest {
         assertEquals(2, dao.getBlockedCountByReason("11").first())
     }
 
-    @Ignore("known bug: category reason misses entries blocked by several filters")
     @Test
     fun `category reason counts entries attributed to several filters`() = runTest {
         val sec = db.filterListDao().insert(FilterList(name = "Phish", url = "s", category = FilterList.CATEGORY_SECURITY))

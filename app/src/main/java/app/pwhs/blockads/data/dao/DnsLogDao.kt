@@ -61,7 +61,8 @@ interface DnsLogDao {
 
     @Query(
         """
-        SELECT (timestamp / 3600000) * 3600000 AS hour,
+        SELECT CAST(strftime('%s', strftime('%Y-%m-%d %H:00', timestamp / 1000, 'unixepoch', 'localtime'), 'utc')
+                   AS INTEGER) * 1000 AS hour,
                COUNT(*) AS total,
                SUM(CASE WHEN isBlocked = 1 THEN 1 ELSE 0 END) AS blocked
         FROM dns_logs
@@ -95,31 +96,32 @@ interface DnsLogDao {
 
     @Query(
         """
-        SELECT (timestamp / 3600000) * 3600000 AS hour,
+        SELECT CAST(strftime('%s', strftime('%Y-%m-%d %H:00', timestamp / 1000, 'unixepoch', 'localtime'), 'utc')
+                   AS INTEGER) * 1000 AS hour,
                COUNT(*) AS total,
                SUM(CASE WHEN isBlocked = 1 THEN 1 ELSE 0 END) AS blocked
         FROM dns_logs
-        WHERE timestamp > :since
+        WHERE timestamp > COALESCE(:since, strftime('%s', 'now') * 1000 - 86400000)
         GROUP BY hour
         ORDER BY hour ASC
     """
     )
-    fun getHourlyStats(since: Long = System.currentTimeMillis() - 86400000): Flow<List<HourlyStat>>
+    // A null since takes the window from SQLite's 'now' on every re-query; a Kotlin default is fixed per Flow.
+    fun getHourlyStats(since: Long? = null): Flow<List<HourlyStat>>
 
     @Query(
         """
-        SELECT (timestamp / 86400000) * 86400000 AS day,
+        SELECT CAST(strftime('%s', timestamp / 1000, 'unixepoch', 'localtime', 'start of day', 'utc') AS INTEGER)
+                   * 1000 AS day,
                COUNT(*) AS total,
                SUM(CASE WHEN isBlocked = 1 THEN 1 ELSE 0 END) AS blocked
         FROM dns_logs
-        WHERE timestamp > :since
+        WHERE timestamp > COALESCE(:since, strftime('%s', 'now') * 1000 - 7 * 86400000)
         GROUP BY day
         ORDER BY day ASC
     """
     )
-    fun getDailyStats(
-        since: Long = System.currentTimeMillis() - 7 * 86_400_000L // 7 days in ms
-    ): Flow<List<DailyStat>>
+    fun getDailyStats(since: Long? = null): Flow<List<DailyStat>>
 
     @Query(
         """
@@ -150,14 +152,12 @@ interface DnsLogDao {
                COUNT(*) AS total,
                SUM(CASE WHEN isBlocked = 1 THEN 1 ELSE 0 END) AS blocked
         FROM dns_logs
-        WHERE timestamp > :since
+        WHERE timestamp > COALESCE(:since, strftime('%s', 'now') * 1000 - 28 * 86400000)
         GROUP BY week
         ORDER BY week ASC
     """
     )
-    fun getWeeklyStats(
-        since: Long = System.currentTimeMillis() - 28 * 86_400_000L
-    ): Flow<List<WeeklyStat>>
+    fun getWeeklyStats(since: Long? = null): Flow<List<WeeklyStat>>
 
     @Query(
         """
@@ -165,14 +165,12 @@ interface DnsLogDao {
                COUNT(*) AS total,
                SUM(CASE WHEN isBlocked = 1 THEN 1 ELSE 0 END) AS blocked
         FROM dns_logs
-        WHERE timestamp > :since
+        WHERE timestamp > COALESCE(:since, strftime('%s', 'now') * 1000 - 365 * 86400000)
         GROUP BY month
         ORDER BY month ASC
     """
     )
-    fun getMonthlyStats(
-        since: Long = System.currentTimeMillis() - 365 * 86_400_000L
-    ): Flow<List<MonthlyStat>>
+    fun getMonthlyStats(since: Long? = null): Flow<List<MonthlyStat>>
 
     @Query(
         """
@@ -202,7 +200,8 @@ interface DnsLogDao {
         """
         SELECT COUNT(*) FROM dns_logs WHERE isBlocked = 1
         AND (INSTR(',' || blockedBy || ',', ',' || :reason || ',') > 0
-             OR blockedBy IN (SELECT CAST(id AS TEXT) FROM filter_lists WHERE category = :reason))
+             OR EXISTS (SELECT 1 FROM filter_lists WHERE category = :reason
+                        AND INSTR(',' || blockedBy || ',', ',' || id || ',') > 0))
         """
     )
     fun getBlockedCountByReason(reason: String): Flow<Int>
@@ -211,7 +210,8 @@ interface DnsLogDao {
         """
         SELECT COUNT(*) FROM dns_logs WHERE isBlocked = 1 AND timestamp > :since
         AND (INSTR(',' || blockedBy || ',', ',' || :reason || ',') > 0
-             OR blockedBy IN (SELECT CAST(id AS TEXT) FROM filter_lists WHERE category = :reason))
+             OR EXISTS (SELECT 1 FROM filter_lists WHERE category = :reason
+                        AND INSTR(',' || blockedBy || ',', ',' || id || ',') > 0))
         """
     )
     fun getBlockedCountByReasonSince(reason: String, since: Long): Flow<Int>
@@ -220,7 +220,8 @@ interface DnsLogDao {
         """
         SELECT * FROM dns_logs WHERE isBlocked = 1
         AND (INSTR(',' || blockedBy || ',', ',' || :reason || ',') > 0
-             OR blockedBy IN (SELECT CAST(id AS TEXT) FROM filter_lists WHERE category = :reason))
+             OR EXISTS (SELECT 1 FROM filter_lists WHERE category = :reason
+                        AND INSTR(',' || blockedBy || ',', ',' || id || ',') > 0))
         ORDER BY timestamp DESC
         """
     )
@@ -230,7 +231,8 @@ interface DnsLogDao {
         """
         SELECT * FROM dns_logs WHERE isBlocked = 1 AND timestamp > :since
         AND (INSTR(',' || blockedBy || ',', ',' || :reason || ',') > 0
-             OR blockedBy IN (SELECT CAST(id AS TEXT) FROM filter_lists WHERE category = :reason))
+             OR EXISTS (SELECT 1 FROM filter_lists WHERE category = :reason
+                        AND INSTR(',' || blockedBy || ',', ',' || id || ',') > 0))
         ORDER BY timestamp DESC
         """
     )
