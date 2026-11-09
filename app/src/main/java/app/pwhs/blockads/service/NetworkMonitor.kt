@@ -7,7 +7,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
 import android.os.Handler
-import android.os.HandlerThread
+import android.os.Looper
 import timber.log.Timber
 
 /**
@@ -32,7 +32,6 @@ class NetworkMonitor(
     private val connectivityManager =
         context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private var isRegistered = false
-    private var callbackThread: HandlerThread? = null
 
     private val tracker = DefaultNetworkTracker<Network>(
         onAvailable = { network ->
@@ -85,9 +84,9 @@ class NetworkMonitor(
                     .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                     .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
                     .build()
-                val thread = HandlerThread("NetworkMonitor").also { it.start() }
-                callbackThread = thread
-                connectivityManager.registerBestMatchingNetworkCallback(request, networkCallback, Handler(thread.looper))
+                connectivityManager.registerBestMatchingNetworkCallback(
+                    request, networkCallback, Handler(Looper.getMainLooper())
+                )
             } else {
                 connectivityManager.registerDefaultNetworkCallback(networkCallback)
             }
@@ -95,7 +94,6 @@ class NetworkMonitor(
             Timber.d("Network monitoring started")
         } catch (e: Exception) {
             Timber.e("Failed to register network callback: $e")
-            quitCallbackThread()
         }
     }
 
@@ -112,12 +110,6 @@ class NetworkMonitor(
         } catch (e: Exception) {
             Timber.d("Failed to unregister network callback: $e")
         }
-        quitCallbackThread()
-    }
-
-    private fun quitCallbackThread() {
-        callbackThread?.quitSafely()
-        callbackThread = null
     }
 
     /**

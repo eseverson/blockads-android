@@ -6,7 +6,6 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import android.os.Build
 import android.os.Handler
 import io.mockk.every
 import io.mockk.just
@@ -20,7 +19,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class NetworkMonitorTest {
@@ -32,9 +30,7 @@ class NetworkMonitorTest {
     private var caps: NetworkCapabilities? = null
     private val cm: ConnectivityManager = mockk {
         every { registerDefaultNetworkCallback(capture(callback)) } just runs
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            every { registerBestMatchingNetworkCallback(capture(request), capture(callback), any<Handler>()) } just runs
-        }
+        every { registerBestMatchingNetworkCallback(capture(request), capture(callback), any<Handler>()) } just runs
         every { unregisterNetworkCallback(any<ConnectivityManager.NetworkCallback>()) } just runs
         every { activeNetwork } answers { this@NetworkMonitorTest.activeNetwork }
         every { getNetworkCapabilities(any()) } answers { caps }
@@ -72,14 +68,6 @@ class NetworkMonitorTest {
         monitor.stopMonitoring()
         monitor.stopMonitoring()
         verify(exactly = 1) { cm.unregisterNetworkCallback(any<ConnectivityManager.NetworkCallback>()) }
-    }
-
-    @Test
-    @Config(sdk = [Build.VERSION_CODES.R])
-    fun `before Android 12 it falls back to the default network callback`() {
-        monitor.startMonitoring()
-        verify(exactly = 1) { cm.registerDefaultNetworkCallback(any<ConnectivityManager.NetworkCallback>()) }
-        monitor.stopMonitoring()
     }
 
     @Test

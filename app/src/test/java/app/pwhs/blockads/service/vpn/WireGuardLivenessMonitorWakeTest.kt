@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.pwhs.blockads.data.entities.WireGuardConfig
 import app.pwhs.blockads.data.entities.WireGuardInterface
 import app.pwhs.blockads.data.entities.WireGuardPeer
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -30,6 +31,7 @@ class WireGuardLivenessMonitorWakeTest {
             isNetworkAvailable = { true },
             onStalled = {},
             nowSec = { 1_010L },
+            bumpDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
         monitor.start(config)
 

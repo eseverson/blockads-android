@@ -7,7 +7,9 @@ import android.content.IntentFilter
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import app.pwhs.blockads.data.entities.WireGuardConfig
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -28,6 +30,7 @@ class WireGuardLivenessMonitor(
     private val onStalled: () -> Unit,
     private val policy: WireGuardLivenessPolicy = WireGuardLivenessPolicy(),
     private val nowSec: () -> Long = { System.currentTimeMillis() / 1000 },
+    private val bumpDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : VpnEndpointWatch {
     @Volatile private var session: Job? = null
     @Volatile private var sessionStartSec = 0L
@@ -75,7 +78,8 @@ class WireGuardLivenessMonitor(
         lastWakeBumpSec = now
         val force = policy.shouldForceHandshake(now, lastHandshakeSec())
         Timber.d("WireGuard: bump on $reason (forceHandshake=$force, resetEndpoints=$resetEndpoints)")
-        bump(force, resetEndpoints)
+        // Callers are main-thread callbacks; the rebind and handshake are Go socket work.
+        session?.let { CoroutineScope(scope.coroutineContext + it + bumpDispatcher).launch { bump(force, resetEndpoints) } }
     }
 
     private fun probe() {
