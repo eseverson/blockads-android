@@ -61,7 +61,6 @@ class BrowserBlockingTest {
         assertFalse(browser.sawRequestWithin("/js/ads.js", 500))
     }
 
-    @Ignore("known bug: WebView callbacks capture adBlockEnabled from the first composition, so turning ad blocking off has no effect")
     @Test
     fun turningAdBlockingOffTakesEffectAfterReload() {
         browser.launch("/")

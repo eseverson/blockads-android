@@ -40,7 +40,8 @@ import java.util.Locale
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun BrowserWebView(
-    uiState: BrowserUiState,
+    // Read at call time: the WebView callbacks are created once and outlive the first composition.
+    uiState: () -> BrowserUiState,
     initialUrl: String,
     onIntent: (BrowserUiIntent) -> Unit,
     onWebViewReady: (WebView) -> Unit,
@@ -169,10 +170,10 @@ fun BrowserWebView(
                             durationSec: Double
                         ) {
                             webView.post {
-                                val host = runCatching { Uri.parse(webView.url ?: uiState.displayUrl).host }.getOrNull().orEmpty()
+                                val host = runCatching { Uri.parse(webView.url ?: uiState().displayUrl).host }.getOrNull().orEmpty()
                                 app.pwhs.blockads.ui.browser.media.BrowserMediaCoordinator.updateMediaState(
                                     context = context,
-                                    title = title.ifBlank { uiState.displayUrl },
+                                    title = title.ifBlank { uiState().displayUrl },
                                     artist = artist.ifBlank { host },
                                     artworkUrl = artworkUrl,
                                     playing = isPlaying,
@@ -190,7 +191,7 @@ fun BrowserWebView(
                         view: WebView?,
                         request: WebResourceRequest?
                     ): WebResourceResponse? {
-                        if (request != null && uiState.adBlockEnabled) {
+                        if (request != null && uiState().adBlockEnabled) {
                             val fullUrl = request.url?.toString()?.lowercase(Locale.US) ?: ""
                             val surrogate = if (request.isForMainFrame) null else BrowserAdBlocker.getSurrogateResponse(fullUrl)
                             if (surrogate != null) {
@@ -209,7 +210,7 @@ fun BrowserWebView(
                         view: WebView?,
                         request: WebResourceRequest?
                     ): Boolean {
-                        if (uiState.isElementPickerActive) return true
+                        if (uiState().isElementPickerActive) return true
                         val reqUrl = request?.url ?: return false
                         val scheme = reqUrl.scheme?.lowercase(Locale.US) ?: return false
 
@@ -223,7 +224,7 @@ fun BrowserWebView(
                             }.getOrDefault(true)
                         }
 
-                        if (uiState.adBlockEnabled && BrowserAdBlocker.shouldBlockNavigation(request, view?.url)) {
+                        if (uiState().adBlockEnabled && BrowserAdBlocker.shouldBlockNavigation(request, view?.url)) {
                             onIntent(BrowserUiIntent.AdBlocked)
                             return true
                         }
@@ -236,7 +237,7 @@ fun BrowserWebView(
                         onVideoPlaybackChanged(false)
                         onVideoBoundsChanged(null, Rational(16, 9), false)
                         url?.let { onIntent(BrowserUiIntent.PageStarted(it)) }
-                        if (uiState.adBlockEnabled) {
+                        if (uiState().adBlockEnabled) {
                             BrowserAdBlocker.injectEarlyScripts(context, view, url)
                         }
                     }
@@ -245,7 +246,7 @@ fun BrowserWebView(
                         super.onPageFinished(view, url)
                         val currentTitle = view?.title ?: ""
                         url?.let { onIntent(BrowserUiIntent.PageFinished(it, currentTitle)) }
-                        if (uiState.adBlockEnabled) {
+                        if (uiState().adBlockEnabled) {
                             BrowserAdBlocker.injectLateScripts(context, view, url)
                         }
                         view?.evaluateJavascript(
@@ -403,8 +404,8 @@ fun BrowserWebView(
                         isUserGesture: Boolean,
                         resultMsg: android.os.Message?
                     ): Boolean {
-                        if (uiState.isElementPickerActive) return false
-                        if (uiState.popupBlockEnabled && !isUserGesture) {
+                        if (uiState().isElementPickerActive) return false
+                        if (uiState().popupBlockEnabled && !isUserGesture) {
                             onIntent(BrowserUiIntent.AdBlocked)
                             return false
                         }
@@ -416,11 +417,11 @@ fun BrowserWebView(
                                 request: WebResourceRequest?
                             ): Boolean {
                                 val targetUrl = request?.url?.toString() ?: return false
-                                if (uiState.adBlockEnabled && (BrowserAdBlocker.shouldBlock(request) || BrowserAdBlocker.shouldBlockNavigation(request, view?.url))) {
+                                if (uiState().adBlockEnabled && (BrowserAdBlocker.shouldBlock(request) || BrowserAdBlocker.shouldBlockNavigation(request, view?.url))) {
                                     onIntent(BrowserUiIntent.AdBlocked)
                                     return true
                                 }
-                                if (uiState.popupBlockEnabled && isBlockedPopupUrl(targetUrl)) {
+                                if (uiState().popupBlockEnabled && isBlockedPopupUrl(targetUrl)) {
                                     onIntent(BrowserUiIntent.AdBlocked)
                                     return true
                                 }
@@ -436,7 +437,7 @@ fun BrowserWebView(
                     override fun onProgressChanged(view: WebView?, newProgress: Int) {
                         super.onProgressChanged(view, newProgress)
                         onIntent(BrowserUiIntent.UpdateProgress(newProgress))
-                        if (newProgress in 15..25 && uiState.adBlockEnabled) {
+                        if (newProgress in 15..25 && uiState().adBlockEnabled) {
                             BrowserAdBlocker.injectEarlyScripts(context, view, view?.url)
                         }
                     }
@@ -476,7 +477,7 @@ fun BrowserWebView(
                     }
                 }
 
-                val startUrl = if (initialUrl.isNotBlank()) initialUrl else uiState.currentUrl
+                val startUrl = if (initialUrl.isNotBlank()) initialUrl else uiState().currentUrl
                 loadUrl(startUrl)
                 onWebViewReady(this)
             }
