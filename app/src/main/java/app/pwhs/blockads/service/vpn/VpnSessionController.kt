@@ -34,6 +34,7 @@ class VpnSessionController(
     private val host: VpnSessionHost,
     private val engine: VpnSessionEngine,
     private val network: VpnNetworkWatch,
+    private val endpointWatch: VpnEndpointWatch,
     private val appPrefs: AppPreferences,
     private val dnsLogDao: DnsLogDao,
     private val nextMilestoneThreshold: (Long) -> Long?,
@@ -205,6 +206,8 @@ class VpnSessionController(
                 engine.configure(config)
                 engine.startFilterUpdateWatcher(this)
 
+                // startTunnel holds until the engine stops, so anything that runs during the session starts first.
+                if (resolvedWgConfigJson.isNotEmpty()) endpointWatch.start(resolvedWgConfigJson)
                 vpnInterface?.let { pfd ->
                     engine.startTunnel(pfd, resolvedWgConfigJson, httpsFilteringEnabled)
                 }
@@ -238,6 +241,7 @@ class VpnSessionController(
         host.updateNotification()
         network.stopNetworkMonitoring()
         network.stopPeriodicMonitoring()
+        endpointWatch.stop()
 
         scope.launch(ioDispatcher) {
             appPrefs.setVpnEnabled(false)
@@ -293,6 +297,7 @@ class VpnSessionController(
 
         network.stopNetworkMonitoring()
         network.stopPeriodicMonitoring()
+        endpointWatch.stop()
 
         startJob?.cancel()
         startJob = null
@@ -335,6 +340,7 @@ class VpnSessionController(
 
         network.stopNetworkMonitoring()
         network.stopPeriodicMonitoring()
+        endpointWatch.stop()
 
         startJob?.cancel()
         startJob = null
@@ -355,6 +361,7 @@ class VpnSessionController(
 
         network.stopNetworkMonitoring()
         network.stopPeriodicMonitoring()
+        endpointWatch.stop()
         engine.stop()
         try {
             vpnInterface?.close()

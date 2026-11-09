@@ -51,3 +51,9 @@ interface VpnNetworkWatch {
     fun startPeriodicMonitoring()
     fun stopPeriodicMonitoring()
 }
+
+/** Re-resolution of the running WireGuard endpoints while a session is up. */
+interface VpnEndpointWatch {
+    fun start(resolvedWgConfigJson: String)
+    fun stop()
+}

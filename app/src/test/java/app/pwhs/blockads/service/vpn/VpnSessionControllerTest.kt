@@ -235,6 +235,52 @@ class VpnSessionControllerTest {
     }
 
     @Test
+    fun `the endpoint watcher runs while the engine holds the tunnel`() = session { f ->
+        f.engineBlocks = true
+        f.tunnelResults += f.success("{wg}")
+        f.controller.start()
+        advanceUntilIdle()
+        assertEquals("startTunnel(0,{wg})", f.events.last())
+        assertEquals("watcher not started while the engine runs", listOf("start({wg})"), f.endpointWatch)
+
+        f.controller.stop()
+        advanceUntilIdle()
+        assertEquals(listOf("start({wg})", "stop"), f.endpointWatch)
+    }
+
+    @Test
+    fun `a restart moves the endpoint watcher to the new session`() = session { f ->
+        f.engineBlocks = true
+        f.tunnelResults += f.success("{wg}")
+        f.controller.start()
+        advanceUntilIdle()
+        f.controller.restart()
+        advanceUntilIdle()
+        assertEquals(VpnState.RUNNING, f.state)
+        assertEquals(listOf("start({wg})", "stop", "start({wg})"), f.endpointWatch)
+    }
+
+    @Test
+    fun `revoke stops the endpoint watcher`() = session { f ->
+        f.engineBlocks = true
+        f.tunnelResults += f.success("{wg}")
+        f.controller.start()
+        advanceUntilIdle()
+        f.controller.onRevoke()
+        advanceUntilIdle()
+        assertEquals(listOf("start({wg})", "stop"), f.endpointWatch)
+    }
+
+    @Test
+    fun `direct mode has no endpoints to watch`() = session { f ->
+        f.engineBlocks = true
+        f.controller.start()
+        advanceUntilIdle()
+        assertEquals(VpnState.RUNNING, f.state)
+        assertFalse(f.endpointWatch.any { it.startsWith("start") })
+    }
+
+    @Test
     fun `physical network loss only renotifies on change`() = session { f ->
         f.controller.onPhysicalNetworkLostChanged(true)
         f.controller.onPhysicalNetworkLostChanged(true)
