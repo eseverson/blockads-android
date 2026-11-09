@@ -232,17 +232,9 @@ func (e *Engine) handleSafeSearchRedirect(queryInfo *DNSQueryInfo, redirectDomai
 	// Check cache first
 	ip := e.safeSearch.GetCachedIP(redirectDomain)
 	if ip == nil {
-		// Grab resolver snapshot under lock to avoid nil dereference during shutdown
-		e.mu.Lock()
-		resolver := e.resolver
-		e.mu.Unlock()
-		if resolver == nil {
-			return false
-		}
-
-		// Lazy resolve
+		// Lazy resolve over the configured protocol
 		var err error
-		ip, err = resolver.ResolveARecord(redirectDomain, e.primaryDNS)
+		ip, err = e.lookupIP(redirectDomain)
 		if err != nil {
 			logf("SafeSearch resolve failed for %s: %v", redirectDomain, err)
 			return false

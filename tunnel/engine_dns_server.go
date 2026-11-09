@@ -325,12 +325,9 @@ func (e *Engine) domainHasAAAA(domain string) bool {
 // It is used by the MITM proxy to bypass Android's problematic system DNS resolver
 // when the app itself is excluded from the VPN.
 // Uses the full Resolve() pipeline (DoH/DoT/DoQ/Plain + fallback) so it works
-// regardless of the user's chosen DNS protocol. If the configured upstream is
-// unreachable (transport failure), falls back to direct UDP queries against
-// well-known public resolvers so browser passthrough still works when the
-// user's DNS provider is temporarily down. A successful DNS response with
-// no A record (NXDOMAIN / empty answer) is NOT retried — that's treated as
-// intentional filtering by the user's configured DNS.
+// regardless of the user's chosen DNS protocol. A failure is returned as-is:
+// retrying against unconfigured public resolvers would leak the query in
+// plaintext and bypass the user's filtering DNS.
 func (e *Engine) lookupIP(domain string) (net.IP, error) {
 	if ip := e.resolveTailscaleMagicDNS(domain); ip != nil {
 		return ip, nil

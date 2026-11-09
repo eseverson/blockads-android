@@ -18,6 +18,19 @@ func defaultUpstream(r *dns.Msg) *dns.Msg {
 	return answerWith("A 192.0.2.1")(r)
 }
 
+// noAFor answers name with no records and everything else like
+// defaultUpstream, so a redirect lookup for name fails while forwarding works.
+func noAFor(name string) func(*dns.Msg) *dns.Msg {
+	return func(r *dns.Msg) *dns.Msg {
+		if r.Question[0].Name == dns.Fqdn(name) {
+			m := new(dns.Msg)
+			m.SetReply(r)
+			return m
+		}
+		return defaultUpstream(r)
+	}
+}
+
 type pipelineCase struct {
 	name     string
 	domain   string
@@ -153,11 +166,9 @@ func TestHandleDNSQueryPipeline(t *testing.T) {
 			},
 			wantLog: true, wantResolved: "216.239.38.120"},
 		{name: "safesearch resolve failure falls through to forward", domain: "www.google.com", qtype: dns.TypeA,
-			setup: func(t *testing.T, h *tunHarness, _ *upstream) {
-				h.e.SetSafeSearch(true)
-				h.e.primaryDNS = deadUpstream
-			},
-			wantIPs: "192.0.2.1", wantLog: true, wantUpstream: 1},
+			setup:    func(t *testing.T, h *tunHarness, _ *upstream) { h.e.SetSafeSearch(true) },
+			upstream: noAFor("forcesafesearch.google.com"),
+			wantIPs:  "192.0.2.1", wantLog: true, wantUpstream: 2},
 		{name: "youtube restricted redirect", domain: "m.youtube.com", qtype: dns.TypeA,
 			setup: func(t *testing.T, h *tunHarness, _ *upstream) {
 				h.e.SetYouTubeRestricted(true)
@@ -165,11 +176,9 @@ func TestHandleDNSQueryPipeline(t *testing.T) {
 			},
 			wantIPs: "216.239.38.120", wantLog: true, wantResolved: "216.239.38.120"},
 		{name: "youtube resolve failure falls through", domain: "m.youtube.com", qtype: dns.TypeA,
-			setup: func(t *testing.T, h *tunHarness, _ *upstream) {
-				h.e.SetYouTubeRestricted(true)
-				h.e.primaryDNS = deadUpstream
-			},
-			wantIPs: "192.0.2.1", wantLog: true, wantUpstream: 1},
+			setup:    func(t *testing.T, h *tunHarness, _ *upstream) { h.e.SetYouTubeRestricted(true) },
+			upstream: noAFor("restrict.youtube.com"),
+			wantIPs:  "192.0.2.1", wantLog: true, wantUpstream: 2},
 	}
 
 	for _, tc := range cases {
@@ -216,6 +225,21 @@ func TestHandleDNSQueryPipeline(t *testing.T) {
 				t.Errorf("log = %+v, want domain=%s blocked=%v by=%q resolved=%q", l, tc.domain, tc.wantBlocked, tc.wantBy, tc.wantResolved)
 			}
 		})
+	}
+}
+
+// With encrypted DNS configured, the SafeSearch redirect lookup must use that
+// transport, not plaintext UDP to the primary server.
+func TestSafeSearchRedirectStaysEncrypted(t *testing.T) {
+	up := startUpstream(t, defaultUpstream)
+	h := newTunHarness(t, up.addr)
+	h.e.SetSafeSearch(true)
+	h.e.resolver.Configure(ProtocolDoH, up.addr, "", "https://"+deadUpstream+"/dns-query")
+
+	h.e.handleDNSQuery(queryInfo(t, "www.google.com", dns.TypeA))
+	h.mustRead(t)
+	if n := up.count.Load(); n != 0 {
+		t.Errorf("plaintext upstream got %d queries, want 0", n)
 	}
 }
 

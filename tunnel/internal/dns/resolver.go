@@ -368,33 +368,3 @@ func (r *Resolver) Shutdown() {
 		r.h3Client.CloseIdleConnections()
 	}
 }
-
-// ResolveARecord resolves a domain's A record via a protected plain DNS query.
-func (r *Resolver) ResolveARecord(domain, dnsServer string) (net.IP, error) {
-	msg := new(miekgdns.Msg)
-	msg.SetQuestion(miekgdns.Fqdn(domain), miekgdns.TypeA)
-	msg.RecursionDesired = true
-
-	rawQuery, err := msg.Pack()
-	if err != nil {
-		return nil, fmt.Errorf("pack query: %w", err)
-	}
-
-	resp, err := r.queryPlain(rawQuery, dnsServer)
-	if err != nil {
-		return nil, err
-	}
-
-	var respMsg miekgdns.Msg
-	if err := respMsg.Unpack(resp); err != nil {
-		return nil, fmt.Errorf("unpack response: %w", err)
-	}
-
-	for _, rr := range respMsg.Answer {
-		if a, ok := rr.(*miekgdns.A); ok {
-			return a.A.To4(), nil
-		}
-	}
-
-	return nil, fmt.Errorf("no A record for %s", domain)
-}
