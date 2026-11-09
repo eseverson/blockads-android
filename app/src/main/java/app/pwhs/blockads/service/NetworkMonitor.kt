@@ -4,15 +4,18 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
+import android.os.Build
 import timber.log.Timber
 
 /**
- * Monitors network connectivity changes and notifies when network is available or lost.
+ * Monitors the system default network and notifies when it becomes available or is lost.
  *
- * Note: This monitor requires NET_CAPABILITY_VALIDATED, which means it waits for the network
- * to be fully validated before triggering onNetworkAvailable(). This ensures the network is
- * actually usable but may delay reconnection by a few seconds on networks with slow validation.
+ * Only the default network counts: a listen callback also fires for background networks such as
+ * cellular kept up by "Mobile data always active", which the tunnel's traffic never uses.
+ *
+ * Note: This monitor waits for NET_CAPABILITY_VALIDATED before triggering onNetworkAvailable().
+ * This ensures the network is actually usable but may delay reconnection by a few seconds on
+ * networks with slow validation.
  */
 class NetworkMonitor(
     context: Context,
@@ -25,25 +28,33 @@ class NetworkMonitor(
         context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private var isRegistered = false
 
-    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) {
-            Timber.d("Network available: $network")
+    private val tracker = DefaultNetworkTracker<Network>(
+        onAvailable = { network ->
             onNetworkActiveChanged?.invoke(network)
             onNetworkAvailable()
+        },
+        onLost = {
+            onNetworkActiveChanged?.invoke(null)
+            onNetworkLost()
+        }
+    )
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            Timber.d("Default network: $network")
+            // From O on, onCapabilitiesChanged always follows and carries the validation state.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                tracker.update(network, connectivityManager.getNetworkCapabilities(network).isValidated())
+            }
         }
 
         override fun onLost(network: Network) {
-            Timber.d("Network lost: $network")
-            onNetworkActiveChanged?.invoke(connectivityManager.activeNetwork)
-            onNetworkLost()
+            Timber.d("Default network lost: $network")
+            tracker.lost(network)
         }
 
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-            val hasInternet =
-                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            val hasValidated =
-                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-            Timber.d("Network capabilities changed: hasInternet=$hasInternet, validated=$hasValidated")
+            tracker.update(network, capabilities.isValidated())
         }
 
         override fun onLinkPropertiesChanged(network: Network, linkProperties: android.net.LinkProperties) {
@@ -62,12 +73,8 @@ class NetworkMonitor(
         }
 
         try {
-            val networkRequest = NetworkRequest.Builder()
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-                .build()
-
-            connectivityManager.registerNetworkCallback(networkRequest, networkCallback)
+            tracker.reset()
+            connectivityManager.registerDefaultNetworkCallback(networkCallback)
             isRegistered = true
             Timber.d("Network monitoring started")
         } catch (e: Exception) {
@@ -95,8 +102,11 @@ class NetworkMonitor(
      */
     fun isNetworkAvailable(): Boolean {
         val network = connectivityManager.activeNetwork ?: return false
-        val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
-        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        return connectivityManager.getNetworkCapabilities(network).isValidated()
     }
 }
+
+private fun NetworkCapabilities?.isValidated(): Boolean =
+    this != null &&
+        hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
