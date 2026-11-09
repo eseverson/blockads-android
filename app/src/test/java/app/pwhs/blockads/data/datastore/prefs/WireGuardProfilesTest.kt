@@ -22,7 +22,7 @@ class WireGuardProfilesTest {
     val tempFolder = TemporaryFolder()
 
     private val store by lazy { tempFolder.newPreferencesDataStore() }
-    private val prefs by lazy { WireGuardPreferences(store) }
+    private val prefs by lazy { WireGuardPreferences(tempFolder.newPreferencesDataStore(), store) }
 
     private fun config(key: String) = WireGuardConfig(
         interfaceConfig = WireGuardInterface(privateKey = key, address = listOf("10.0.0.2/32")),
@@ -65,10 +65,17 @@ class WireGuardProfilesTest {
     }
 
     @Test
-    fun `active profile falls back to the first when the id is stale`() = runTest {
+    fun `a stale active id gives no active profile rather than another one`() = runTest {
         prefs.addOrUpdateWgProfile(profile("a"))
         prefs.addOrUpdateWgProfile(profile("b"))
         prefs.setActiveWgProfile("gone")
+        assertNull(prefs.getActiveWgProfileSnapshot())
+    }
+
+    @Test
+    fun `with no active id the first profile is used`() = runTest {
+        prefs.addOrUpdateWgProfile(profile("a"))
+        prefs.addOrUpdateWgProfile(profile("b"))
         assertEquals("a", prefs.getActiveWgProfileSnapshot()?.id)
     }
 

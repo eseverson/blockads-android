@@ -9,7 +9,6 @@ import app.pwhs.blockads.R
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.xmlpull.v1.XmlPullParser
@@ -42,13 +41,11 @@ class CaKeyStorageTest {
         assertTrue(context.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP != 0)
     }
 
-    @Ignore("known bug: allowBackup=true with template rules backs up filesDir/ca.key, the MITM CA private key")
     @Test
     fun caKeyIsExcludedFromFullBackup() {
         assertTrue(excludesCaKey(sections(R.xml.backup_rules, "full-backup-content").single()))
     }
 
-    @Ignore("known bug: allowBackup=true with template rules backs up filesDir/ca.key, the MITM CA private key")
     @Test
     fun caKeyIsExcludedFromCloudBackupAndDeviceTransfer() {
         val cloud = sections(R.xml.data_extraction_rules, "cloud-backup")
