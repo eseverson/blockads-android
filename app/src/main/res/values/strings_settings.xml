@@ -211,6 +211,7 @@
     <string name="custom_color_title">Custom Color</string>
     <string name="split_dns_title">Split DNS Zones</string>
     <string name="split_dns_description">Comma-separated domain zones to resolve via WireGuard DNS instead of upstream (e.g., internal,local,lan)</string>
+    <string name="split_dns_missing_server">The active profile has no DNS server, so these zones resolve upstream. Add one to the profile\'s DNS field.</string>
     <string name="exclude_lan_title">Exclude LAN Traffic</string>
     <string name="exclude_lan_description">Allow access to local network devices (printers, NAS, local servers) while WireGuard is active. Only applies to full-tunnel configs (AllowedIPs = 0.0.0.0/0).</string>
     <string name="allow_app_bypass_title">Allow Apps to Bypass VPN</string>

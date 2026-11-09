@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
@@ -59,6 +61,12 @@ class WireGuardImportViewModel(
     /** Split-DNS zones for routing internal domains via WireGuard DNS. */
     private val _splitDnsZones = MutableStateFlow("")
     val splitDnsZones: StateFlow<String> = _splitDnsZones.asStateFlow()
+
+    /** Zones are set but the active profile has no DNS server, so the engine has nowhere to send them. */
+    val splitDnsMissingServer: StateFlow<Boolean> =
+        combine(_splitDnsZones, _profiles, _activeProfileId) { zones, list, active ->
+            zones.isNotBlank() && list.firstOrNull { it.id == active }?.config?.interfaceConfig?.dns.isNullOrEmpty()
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /** Exclude LAN/private IPs from WireGuard tunnel. */
     private val _excludeLan = MutableStateFlow(false)
