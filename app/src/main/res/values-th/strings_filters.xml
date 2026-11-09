@@ -62,6 +62,7 @@
     <string name="blocklist_domain_added">บล็อกโดเมนแล้ว: %s</string>
     <string name="blocklist_domain_removed">ลบโดเมนออกจากรายการบล็อกแล้ว</string>
     <string name="blocklist_domain_already_exists">โดเมนนี้ถูกบล็อกอยู่แล้ว</string>
+    <string name="domain_rule_invalid">โดเมนไม่ถูกต้อง: %s</string>
     <string name="import_from_file">นำเข้าจากไฟล์</string>
     <string name="https_filtering_title">การกรอง HTTPS</string>
     <string name="https_filtering_toggle_label">ตัวกรองโฆษณา HTTPS</string>

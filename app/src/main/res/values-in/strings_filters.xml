@@ -16,6 +16,7 @@
     <string name="blocklist_domain_added">Domain masuk daftar blokir: %s</string>
     <string name="blocklist_domain_removed">Domain dihapus dari daftar blokir</string>
     <string name="blocklist_domain_already_exists">Domain sudah ada di daftar blokir</string>
+    <string name="domain_rule_invalid">Bukan domain yang valid: %s</string>
     <string name="domain_rules_title">Aturan Domain</string>
     <string name="domain_rules_tab_whitelist">Daftar Putih</string>
     <string name="domain_rules_tab_blocklist">Daftar Blokir</string>

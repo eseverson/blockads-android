@@ -62,6 +62,7 @@
     <string name="blocklist_domain_added">تم حظر النطاق: %s</string>
     <string name="blocklist_domain_removed">تم إزالة النطاق من قائمة الحظر</string>
     <string name="blocklist_domain_already_exists">النطاق محظور بالفعل</string>
+    <string name="domain_rule_invalid">ليس نطاقًا صالحًا: %s</string>
     <string name="import_from_file">استيراد من ملف</string>
     <string name="https_filtering_title">تصفية HTTPS</string>
     <string name="https_filtering_toggle_label">فلتر الإعلانات HTTPS</string>

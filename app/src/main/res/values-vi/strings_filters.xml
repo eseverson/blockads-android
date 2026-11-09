@@ -78,6 +78,7 @@
     <string name="blocklist_domain_added">Đã chặn tên miền: %s</string>
     <string name="blocklist_domain_removed">Đã gỡ tên miền khỏi danh sách chặn</string>
     <string name="blocklist_domain_already_exists">Tên miền đã có trong danh sách chặn</string>
+    <string name="domain_rule_invalid">Tên miền không hợp lệ: %s</string>
     <string name="import_from_file">Nhập từ tệp</string>
     <string name="https_filtering_title">Lọc HTTPS</string>
     <string name="https_filtering_proxy_vpn_conflict">Không thể bật Lọc HTTPS khi chế độ Proxy &amp; VPN đang hoạt động</string>

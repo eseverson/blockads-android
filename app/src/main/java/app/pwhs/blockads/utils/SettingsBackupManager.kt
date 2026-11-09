@@ -239,7 +239,7 @@ class SettingsBackupManager(
 
         backup.whitelistDomains.forEach { domain ->
             val clean = domain.trim().lowercase()
-            if (clean.isNotBlank() && whitelistDomainDao.exists(clean) == 0) {
+            if (CustomRuleParser.isValidDomain(clean) && whitelistDomainDao.exists(clean) == 0) {
                 whitelistDomainDao.insert(WhitelistDomain(domain = clean))
             }
         }
@@ -247,7 +247,7 @@ class SettingsBackupManager(
         val existingRules = customDnsRuleDao.getAll().map { it.rule }.toSet()
         backup.blocklistDomains.forEach { domain ->
             val clean = domain.trim().lowercase()
-            if (clean.isNotBlank()) {
+            if (CustomRuleParser.isValidDomain(clean)) {
                 val ruleText = "||$clean^"
                 if (ruleText !in existingRules && customDnsRuleDao.exists(ruleText) == 0) {
                     customDnsRuleDao.insert(

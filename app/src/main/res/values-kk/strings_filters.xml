@@ -16,6 +16,7 @@
     <string name="blocklist_domain_added">Домен қара тізімге қосылды: %s</string>
     <string name="blocklist_domain_removed">Домен қара тізімнен өшірілді</string>
     <string name="blocklist_domain_already_exists">Домен қара тізімде бұрыннан бар</string>
+    <string name="domain_rule_invalid">Жарамсыз домен: %s</string>
     <string name="domain_rules_title">Домен ережелері</string>
     <string name="domain_rules_tab_whitelist">Ақ тізім</string>
     <string name="domain_rules_tab_blocklist">Қара тізім</string>

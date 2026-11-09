@@ -16,6 +16,7 @@
     <string name="blocklist_domain_added">Doména zablokována: %s</string>
     <string name="blocklist_domain_removed">Doména odstraněna ze seznamu blokovaných</string>
     <string name="blocklist_domain_already_exists">Doména již je na seznamu blokovaných</string>
+    <string name="domain_rule_invalid">Neplatná doména: %s</string>
     <string name="domain_rules_title">Pravidla domén</string>
     <string name="domain_rules_tab_whitelist">Povolené</string>
     <string name="domain_rules_tab_blocklist">Blokované</string>

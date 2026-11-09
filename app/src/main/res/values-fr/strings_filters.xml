@@ -16,6 +16,7 @@
     <string name="blocklist_domain_added">Domaine ajouté à la liste noire : %s</string>
     <string name="blocklist_domain_removed">Domaine retiré de la liste noire</string>
     <string name="blocklist_domain_already_exists">Le domaine figure déjà sur la liste noire</string>
+    <string name="domain_rule_invalid">Domaine non valide : %s</string>
     <string name="domain_rules_title">Règles relatives aux domaines</string>
     <string name="domain_rules_tab_whitelist">Liste blanche</string>
     <string name="domain_rules_tab_blocklist">Liste noire</string>

@@ -13,6 +13,7 @@ import app.pwhs.blockads.data.repository.FilterListRepository
 import app.pwhs.blockads.service.ServiceController
 import app.pwhs.blockads.ui.event.UiEvent
 import app.pwhs.blockads.ui.event.toast
+import app.pwhs.blockads.utils.CustomRuleParser
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -56,6 +57,10 @@ class DomainRulesViewModel(
         viewModelScope.launch {
             val cleanDomain = sanitizeDomain(domain)
             if (cleanDomain.isNotBlank()) {
+                if (!CustomRuleParser.isValidDomain(cleanDomain)) {
+                    _events.toast(R.string.domain_rule_invalid, listOf(cleanDomain))
+                    return@launch
+                }
                 val exists = whitelistDomainDao.exists(cleanDomain)
                 if (exists == 0) {
                     whitelistDomainDao.insert(WhitelistDomain(domain = cleanDomain))
@@ -73,6 +78,10 @@ class DomainRulesViewModel(
         viewModelScope.launch {
             val clean = sanitizeDomain(newDomain)
             if (clean.isNotBlank() && clean != oldDomain.domain.lowercase()) {
+                if (!CustomRuleParser.isValidDomain(clean)) {
+                    _events.toast(R.string.domain_rule_invalid, listOf(clean))
+                    return@launch
+                }
                 val exists = whitelistDomainDao.exists(clean)
                 if (exists == 0) {
                     whitelistDomainDao.update(oldDomain.copy(domain = clean))
@@ -109,6 +118,10 @@ class DomainRulesViewModel(
         viewModelScope.launch {
             val cleanDomain = sanitizeDomain(domain)
             if (cleanDomain.isNotBlank()) {
+                if (!CustomRuleParser.isValidDomain(cleanDomain)) {
+                    _events.toast(R.string.domain_rule_invalid, listOf(cleanDomain))
+                    return@launch
+                }
                 val allRules = customDnsRuleDao.getAll()
                 val exists = allRules.any {
                     it.ruleType == RuleType.BLOCK && it.domain.equals(cleanDomain, ignoreCase = true)
@@ -135,6 +148,10 @@ class DomainRulesViewModel(
         viewModelScope.launch {
             val clean = sanitizeDomain(newDomain)
             if (clean.isNotBlank() && clean != oldRule.domain.lowercase()) {
+                if (!CustomRuleParser.isValidDomain(clean)) {
+                    _events.toast(R.string.domain_rule_invalid, listOf(clean))
+                    return@launch
+                }
                 val allRules = customDnsRuleDao.getAll()
                 val exists = allRules.any {
                     it.ruleType == RuleType.BLOCK && it.domain.equals(clean, ignoreCase = true) && it.id != oldRule.id
@@ -181,7 +198,7 @@ class DomainRulesViewModel(
             if (isAllow) {
                 val existing = whitelistDomainDao.getAllDomains().map { it.lowercase() }.toSet()
                 val newDomains = domains.map { sanitizeDomain(it) }
-                    .filter { it.isNotBlank() && !existing.contains(it) }
+                    .filter { CustomRuleParser.isValidDomain(it) && !existing.contains(it) }
                     .distinct()
                 if (newDomains.isNotEmpty()) {
                     whitelistDomainDao.insertAll(newDomains.map { WhitelistDomain(domain = it) })
@@ -195,7 +212,7 @@ class DomainRulesViewModel(
                     .map { it.domain.lowercase() }
                     .toSet()
                 val newDomains = domains.map { sanitizeDomain(it) }
-                    .filter { it.isNotBlank() && !existing.contains(it) }
+                    .filter { CustomRuleParser.isValidDomain(it) && !existing.contains(it) }
                     .distinct()
                 if (newDomains.isNotEmpty()) {
                     customDnsRuleDao.insertAll(

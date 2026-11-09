@@ -16,6 +16,7 @@
     <string name="blocklist_domain_added">Domain zur Sperrliste hinzugefügt: %s</string>
     <string name="blocklist_domain_removed">Domain von der Sperrliste entfernt</string>
     <string name="blocklist_domain_already_exists">Domain ist bereits auf der Sperrliste</string>
+    <string name="domain_rule_invalid">Keine gültige Domain: %s</string>
     <string name="domain_rules_title">Domain-Regeln</string>
     <string name="domain_rules_tab_whitelist">Whitelist</string>
     <string name="domain_rules_tab_blocklist">Sperrliste</string>

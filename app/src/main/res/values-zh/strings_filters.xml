@@ -62,6 +62,7 @@
     <string name="blocklist_domain_added">已拦截域名：%s</string>
     <string name="blocklist_domain_removed">域名已从拦截列表中移除</string>
     <string name="blocklist_domain_already_exists">域名已在拦截列表中</string>
+    <string name="domain_rule_invalid">无效的域名：%s</string>
     <string name="import_from_file">从文件导入</string>
     <string name="https_filtering_title">HTTPS 过滤</string>
     <string name="https_filtering_toggle_label">HTTPS 化妆品过滤器</string>

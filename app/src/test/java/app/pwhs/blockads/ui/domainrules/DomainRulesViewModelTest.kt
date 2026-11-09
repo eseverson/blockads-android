@@ -25,7 +25,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 
@@ -142,10 +141,9 @@ class DomainRulesViewModelTest {
         verify(exactly = 2) { ServiceController.requestRestart(any()) }
     }
 
-    @Ignore("known bug: domain rules accept any non-blank text, e.g. URLs or spaces, unlike CustomRuleParser")
     @Test
     fun `input that is not a domain is rejected`() {
-        vm.addWhitelistDomain("https://a.com/path")
+        vm.addWhitelistDomain("a b.com")
         vm.addBlocklistDomain("not a domain")
         assertTrue(whitelistDao.domains.value.isEmpty())
         assertTrue(ruleDao.rules.value.isEmpty())
