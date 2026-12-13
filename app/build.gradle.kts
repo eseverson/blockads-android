@@ -69,6 +69,11 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // English only: also keeps library translations (AndroidX, Material) out of the APK.
+    androidResources {
+        localeFilters += "en"
+    }
+
     flavorDimensions += "distribution"
     productFlavors {
         create("fdroid") {
