@@ -43,7 +43,6 @@ fun HomeAppBar(
     isLoading: Boolean,
     filterLoadFailed: Boolean,
     viewModel: HomeViewModel,
-    onNavigateToStatisticsScreen: () -> Unit,
     onNavigateToLogScreen: () -> Unit,
     onNavigateToBrowser: (String) -> Unit = {}
 ) {
@@ -130,14 +129,6 @@ fun HomeAppBar(
                 Icon(
                     painter = painterResource(R.drawable.ic_browser),
                     contentDescription = stringResource(R.string.nav_browser),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            IconButton(onClick = onNavigateToStatisticsScreen) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_chart_bar),
-                    contentDescription = stringResource(R.string.nav_statistics),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(24.dp)
                 )

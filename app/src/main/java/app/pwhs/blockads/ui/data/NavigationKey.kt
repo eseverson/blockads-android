@@ -29,9 +29,6 @@ data object DnsProviderKey : NavKey
 data object SettingsKey : NavKey
 
 @Serializable
-data object StatisticsKey : NavKey
-
-@Serializable
 data class LogsKey(
     val filterStatus: LogFilterStatus = LogFilterStatus.ALL,
     val searchQuery: String = ""

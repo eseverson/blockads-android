@@ -19,14 +19,10 @@
     <string name="home_protection_uptime">Uptime</string>
     <string name="home_downloaded">Downloaded</string>
     <string name="home_uploaded">Uploaded</string>
-    <string name="home_chart_24h">24 Hours</string>
-    <string name="home_chart_7d">7 Days</string>
     <string name="home_top_blocked">Top Blocked Domains</string>
-    <string name="home_chart_no_data">No data available</string>
     <string name="home_paused_trusted_short">Paused on a trusted network</string>
     <string name="cancel">Cancel</string>
     <string name="ok" translatable="false">OK</string>
-    <string name="nav_statistics">Stats</string>
     <string name="nav_browser">Browser</string>
     <string name="open_settings">Open Settings</string>
     <string name="accessibility_stat_card">%1$s: %2$s</string>

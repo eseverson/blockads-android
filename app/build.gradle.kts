@@ -269,7 +269,6 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
 
     // ComposeCharts
-    implementation(libs.compose.charts)
 
     // libsu — root shell access for iptables mode
     implementation(libs.core)

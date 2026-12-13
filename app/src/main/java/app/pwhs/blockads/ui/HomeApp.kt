@@ -70,7 +70,6 @@ import app.pwhs.blockads.ui.httpsfiltering.wizard.CertInstallationWizardScreen
 import app.pwhs.blockads.ui.settings.geoip.GeoIpScreen
 import app.pwhs.blockads.ui.data.LogsKey
 import app.pwhs.blockads.ui.data.SettingsKey
-import app.pwhs.blockads.ui.data.StatisticsKey
 import app.pwhs.blockads.ui.data.TrustedNetworksKey
 import app.pwhs.blockads.ui.data.WireGuardEditKey
 import app.pwhs.blockads.ui.data.ProxyVpnKey
@@ -90,7 +89,6 @@ import app.pwhs.blockads.ui.home.component.HomeFeatureTipType
 import app.pwhs.blockads.ui.httpsfiltering.HttpsFilteringScreen
 import app.pwhs.blockads.ui.logs.LogsScreen
 import app.pwhs.blockads.ui.settings.SettingsScreen
-import app.pwhs.blockads.ui.statistics.StatisticsScreen
 import app.pwhs.blockads.ui.wireguard.WireGuardEditScreen
 import app.pwhs.blockads.ui.proxyvpn.ProxyVpnScreen
 import app.pwhs.blockads.ui.vpnsettings.VpnSettingsScreen
@@ -228,10 +226,6 @@ fun HomeApp(
                             showBottomBar = false
                             homeStack.add(LogsKey(searchQuery = domain))
                         },
-                        onNavigateToStatisticsScreen = {
-                            showBottomBar = false
-                            homeStack.add(StatisticsKey)
-                        },
                         onNavigateToBrowser = { url ->
                             context.startActivity(BrowserActivity.createIntent(context, url))
                         },
@@ -307,17 +301,6 @@ fun HomeApp(
                         onNavigateToTailscale = {
                             showBottomBar = false
                             settingsStack.add(TailscaleKey)
-                        }
-                    )
-                }
-                entry<StatisticsKey> {
-                    StatisticsScreen(
-                        onNavigateBack = {
-                            safePop(homeStack)
-                        },
-                        onNavigateToFilterDetail = { filterId ->
-                            showBottomBar = false
-                            homeStack.add(FilterDetailKey(filterId))
                         }
                     )
                 }

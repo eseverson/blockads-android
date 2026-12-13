@@ -74,7 +74,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import app.pwhs.blockads.ui.event.UiEventEffect
 import app.pwhs.blockads.ui.home.component.HomeActiveTipCard
-import app.pwhs.blockads.ui.home.component.HomeActivityChart
 import app.pwhs.blockads.ui.home.component.HomeAmbientBackground
 import app.pwhs.blockads.ui.home.component.HomeAppBar
 import app.pwhs.blockads.ui.home.component.HomeBlockRateCard
@@ -111,7 +110,6 @@ fun HomeScreen(
     onShowVpnConflictDialog: () -> Unit = {},
     onRequestVpnPermission: () -> Unit,
     viewModel: HomeViewModel = koinViewModel(),
-    onNavigateToStatisticsScreen: () -> Unit = {},
     onNavigateToLogScreen: (LogFilterStatus) -> Unit = {},
     onNavigateToLogsWithQuery: (String) -> Unit = {},
     onNavigateToBrowser: (String) -> Unit = {},
@@ -128,7 +126,6 @@ fun HomeScreen(
     val recentBlocked by viewModel.recentBlocked.collectAsStateWithLifecycle()
     val recentFilter by viewModel.recentFilter.collectAsStateWithLifecycle()
     val hourlyStats by viewModel.hourlyStats.collectAsStateWithLifecycle()
-    val dailyStats by viewModel.dailyStats.collectAsStateWithLifecycle()
     val networkSpeed by viewModel.networkSpeed.collectAsStateWithLifecycle()
     val milestoneReached by viewModel.milestoneReached.collectAsStateWithLifecycle()
     val topBlockedDomains by viewModel.topBlockedDomains.collectAsStateWithLifecycle()
@@ -172,7 +169,6 @@ fun HomeScreen(
                     isLoading = isLoading,
                     filterLoadFailed = filterLoadFailed,
                     viewModel = viewModel,
-                    onNavigateToStatisticsScreen = onNavigateToStatisticsScreen,
                     onNavigateToLogScreen = { onNavigateToLogScreen(LogFilterStatus.ALL) },
                     onNavigateToBrowser = onNavigateToBrowser
                 )
@@ -336,12 +332,6 @@ fun HomeScreen(
                     color = AccentBlue
                 )
             }
-
-            // Activity Chart with time range selector
-            HomeActivityChart(
-                hourlyStats = hourlyStats,
-                dailyStats = dailyStats
-            )
 
             // Top blocked domains
             TopBlockedSection(

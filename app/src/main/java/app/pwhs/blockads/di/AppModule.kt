@@ -16,7 +16,6 @@ import app.pwhs.blockads.ui.logs.LogViewModel
 import app.pwhs.blockads.ui.onboarding.OnboardingViewModel
 import app.pwhs.blockads.ui.appearance.AppearanceViewModel
 import app.pwhs.blockads.ui.settings.SettingsViewModel
-import app.pwhs.blockads.ui.statistics.StatisticsViewModel
 import app.pwhs.blockads.ui.appmanagement.AppManagementViewModel
 import app.pwhs.blockads.ui.domainrules.DomainRulesViewModel
 import app.pwhs.blockads.ui.firewall.FirewallViewModel
@@ -142,7 +141,6 @@ val appModule = module {
             customDnsRuleDao = get()
         )
     }
-    viewModel { StatisticsViewModel(dnsLogDao = get(), filterListDao = get()) }
     viewModel {
         LogViewModel(
             dnsLogDao = get(),
