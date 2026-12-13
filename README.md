@@ -3,14 +3,6 @@
   <h1>BlockAds</h1>
   <p><strong>BlockAds</strong> is a free, open-source ad blocker for Android.</p>
 <p>It blocks ads, trackers, and malware system-wide using local VPN-based DNS filtering — no root required, no data collection.</p>
-<p>Built with Jetpack Compose and Material 3 for a modern, premium experience.</p>
-  <br><br>
-  <a href="https://github.com/pass-with-high-score/blockads-android/releases">
-    <img src="https://img.shields.io/github/v/release/pass-with-high-score/blockads-android?filter=v*">
-  </a>
-  <a href="https://github.com/pass-with-high-score/blockads-android/releases">
-    <img src="https://img.shields.io/github/downloads/pass-with-high-score/blockads-android/total">
-  </a>
 </div> 
 
 ---  
@@ -30,28 +22,24 @@
 
 ## Features
 
-* Dual Routing Modes: System-wide ad blocking via VPN (no root needed) OR Root Proxy Mode (via iptables)
-* Privacy-first Optional Crash Reporting & Manual Local Logs Export
-* Comprehensive Onboarding Flow (Permissions, Battery Optimization, Opt-in telemetry)
-* WireGuard Profile Import
-* HTTPS Filtering with userspace TCP/IP stack — per-app MITM, cosmetic CSS, JS scriptlets
-* CA cert install verification (auto-refresh after returning from Settings)
-* 284-domain curated passthrough list keeps banking, payments and gov apps working
-* Multiple built-in filter lists (StevenBlack, AdGuard DNS, EasyList, and more)
-* Region-aware defaults — auto-enables filters for your language
-* Real-time DNS query logs with search & filtering
-* Security protection — blocks phishing, malware, and malvertising domains
-* Dark / Light / System theme with Material 3 dynamic colors
-* 7 accent color options + Material You dynamic theming
-* Quick Settings tile & home screen widget
-* Custom block/allow rules and whitelisting
-* Per-app filtering (bypass VPN for selected apps)
-* DNS-over-HTTPS (DoH) support with multiple providers
-* Auto-update filter lists on schedule (6h / 12h / 24h / 48h)
-* Export / Import settings backup
-* Auto-reconnect on boot
-* Multi-language support (English, Vietnamese, Japanese, Korean, Chinese, Thai, Spanish)
-* 100% local — all data stays on your device
+**Blocking**
+* DNS filtering through a local VpnService, or through iptables redirection on rooted devices
+* Built-in filter lists (StevenBlack, AdGuard DNS, EasyList, and others) plus custom list URLs, updated every 6 to 48 hours
+* Custom block and allow rules, per-app bypass, and Safe Search enforcement
+* Per-app firewall that cuts Wi-Fi or mobile access for chosen apps, optionally on a schedule
+* Optional HTTPS filtering for selected browsers: per-app MITM with cosmetic CSS and scriptlet injection, with a curated passthrough list (`app/src/main/assets/https_passthrough.txt`) for banking, payment and government apps
+
+**DNS and tunneling**
+* Upstream DNS over plain UDP, DoH, DoH3, DoT, DoQ and ODoH, with a DNS leak test
+* WireGuard and AmneziaWG profile import with split tunneling
+* Proxy outbound over Shadowsocks, Trojan, VLESS, VMess, Hysteria 2, TUIC and MASQUE
+* Trusted networks that pause filtering on chosen Wi-Fi networks
+
+**Everything else**
+* Searchable live DNS query log
+* Settings backup and restore
+* Quick Settings tile, and start on boot
+* No accounts or telemetry; logs and settings stay on the device
 
 ---  
 
@@ -59,35 +47,18 @@
 
 ### Requirements
 
-* [Android Studio](https://developer.android.com/studio) Ladybug or newer
-* JDK 17 or higher
-* Android SDK 36 (min SDK 24)
-* Android NDK 26.1.10909125
-* [Go](https://go.dev/doc/install) and [gomobile](https://github.com/sagernet/gomobile) (`go install github.com/sagernet/gomobile/cmd/gomobile@v0.1.12 && gomobile init`), to build the Go tunnel
+* JDK 17 to run Gradle, plus JDK 21 for unit tests (resolved through Gradle toolchains)
+* Android SDK with NDK `26.1.10909125`; compileSdk 37.1, minSdk 24
+* Go 1.26+ and [sagernet/gomobile](https://github.com/sagernet/gomobile) (`gomobile init` once) for the tunnel in `tunnel/`, which every build compiles from source. See [docs/TUNNEL.md](docs/TUNNEL.md).
 
-### Steps
+### Building
 
-> [!TIP]
-> Historical versions of the Go binary (`tunnel.aar`) were committed in the past. To avoid downloading ~1.2GB of old binaries, **use blobless clone (`--filter=blob:limit=1m`)** to download only ~20MB.
-
-1. Clone the repository:
-   ```bash
-   git clone --filter=blob:limit=1m https://github.com/pass-with-high-score/blockads-android.git
-   cd blockads-android
-   ```
-   *(Or for a shallow clone: `git clone --depth=1 https://github.com/pass-with-high-score/blockads-android.git`)*
-
-2. The Go tunnel (`tunnel.aar`) is built from `tunnel/` with gomobile as part of every Gradle build; `./gradlew buildGoTunnel` builds just the aar. See [docs/TUNNEL.md](docs/TUNNEL.md).
-
-3. Open the project in Android Studio
-
-4. Sync Gradle and run the app on a device or emulator
-
-5. Build from command line:
-   ```bash
-   ./gradlew assembleDebug
-   ./gradlew bundleRelease   # requires signing key
-   ```
+```bash
+./gradlew :app:assembleDebug          # debug APK, including the Go tunnel
+./gradlew :app:testDebugUnitTest      # unit tests
+./gradlew buildGoTunnel               # just tunnel.aar
+./gradlew :app:bundleRelease          # needs a signing key in key.properties
+```
 
 ---  
 
@@ -110,4 +81,3 @@ See the full [LICENSE](LICENSE) file for details.
 ## Credits
 
 * Developed and maintained by [Nguyen Quang Minh](https://github.com/nqmgaming)
-* Built with [Jetpack Compose](https://developer.android.com/jetpack/compose), [Koin](https://insert-koin.io/), and [Compose Destinations](https://github.com/raamcosta/compose-destinations)
