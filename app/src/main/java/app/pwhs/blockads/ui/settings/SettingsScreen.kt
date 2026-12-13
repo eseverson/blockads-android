@@ -33,7 +33,6 @@ import app.pwhs.blockads.ui.event.UiEventEffect
 import app.pwhs.blockads.ui.logs.dialog.ConfirmClearLogDialog
 import app.pwhs.blockads.ui.settings.component.AdvancedSection
 import app.pwhs.blockads.ui.settings.component.ApplicationsSection
-import app.pwhs.blockads.ui.settings.component.CommunitySection
 import app.pwhs.blockads.ui.settings.component.ConfirmResetSettingsDialog
 import app.pwhs.blockads.ui.settings.component.DataSection
 import app.pwhs.blockads.ui.settings.component.DnsResponseTypeDialog
@@ -183,10 +182,6 @@ fun SettingsScreen(
             // ── Information ──────────────────────────────────────
             InformationSection(onNavigateToAbout = onNavigateToAbout)
 
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // ── Community ────────────────────────────────────────
-            CommunitySection()
 
             Spacer(modifier = Modifier.height(28.dp))
 

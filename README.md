@@ -55,19 +55,6 @@
 
 ---  
 
-## Community
-
-Join our community:  
-[![Reddit](https://img.shields.io/badge/Reddit-Join%20Community-orange?logo=reddit)](https://www.reddit.com/r/BlockAds/)
-[![Telegram](https://img.shields.io/badge/Telegram-Join%20Chat-blue?logo=telegram)](https://t.me/blockads_android)
-
-## Sponsor
-
-If you enjoy BlockAds, consider supporting the project! Your sponsorship helps us maintain and
-improve the app.
-
-[![Sponsor](https://img.shields.io/badge/Sponsor-❤️-red?logo=github-sponsors)](https://github.com/sponsors/pass-with-high-score)
-
 ## Build Instructions
 
 ### Requirements
@@ -124,21 +111,3 @@ See the full [LICENSE](LICENSE) file for details.
 
 * Developed and maintained by [Nguyen Quang Minh](https://github.com/nqmgaming)
 * Built with [Jetpack Compose](https://developer.android.com/jetpack/compose), [Koin](https://insert-koin.io/), and [Compose Destinations](https://github.com/raamcosta/compose-destinations)
-
----  
-
-## Contributing
-
-Pull requests and issue reports are welcome.  
-Help us improve BlockAds!
-
-### Help us translate BlockAds
-
-Want to see BlockAds in your language?  
-Open an issue or submit a PR with your translations.
-
----
-
-## Star History
-
-[![Star History Chart](https://star-history.dera.page/svg?repos=pass-with-high-score/blockads-android&type=Date)](https://star-history.dera.page/#pass-with-high-score/blockads-android&Date)

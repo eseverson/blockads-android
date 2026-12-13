@@ -1,5 +1,10 @@
 package app.pwhs.blockads.ui.component
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,18 +16,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,20 +37,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.pwhs.blockads.BuildConfig
 import app.pwhs.blockads.R
 import app.pwhs.blockads.ui.common.SupportErrorInfo
-import app.pwhs.blockads.utils.SupportIntentHelper
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -136,7 +132,7 @@ fun ErrorSupportBottomSheet(
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
-                                    .clickable { SupportIntentHelper.copyDiagnostics(context, errorInfo) }
+                                    .clickable { copyDiagnostics(context, errorInfo) }
                                     .padding(horizontal = 6.dp, vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -171,50 +167,6 @@ fun ErrorSupportBottomSheet(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Support Channel Options
-            Text(
-                text = stringResource(R.string.support_bottom_sheet_title),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.align(Alignment.Start)
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Telegram
-            SupportChannelCard(
-                title = stringResource(R.string.support_channel_telegram_title),
-                description = stringResource(R.string.support_channel_telegram_desc),
-                iconPainter = painterResource(R.drawable.ic_telegram),
-                iconTint = Color(0xFF229ED9),
-                onClick = { SupportIntentHelper.openTelegram(context) }
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // GitHub Issues
-            SupportChannelCard(
-                title = stringResource(R.string.support_channel_github_title),
-                description = stringResource(R.string.support_channel_github_desc),
-                iconVector = Icons.Filled.Code,
-                iconTint = MaterialTheme.colorScheme.primary,
-                onClick = { SupportIntentHelper.openGitHubIssue(context, errorInfo) }
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Email
-            SupportChannelCard(
-                title = stringResource(R.string.support_channel_email_title),
-                description = stringResource(R.string.support_channel_email_desc),
-                iconVector = Icons.Filled.Email,
-                iconTint = Color(0xFFEA580C),
-                onClick = { SupportIntentHelper.sendEmail(context, errorInfo) }
-            )
-
-            Spacer(modifier = Modifier.height(20.dp))
-
             // Dismiss Button
             OutlinedButton(
                 onClick = onDismiss,
@@ -229,82 +181,24 @@ fun ErrorSupportBottomSheet(
     }
 }
 
-@Composable
-private fun SupportChannelCard(
-    title: String,
-    description: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    iconVector: ImageVector? = null,
-    iconPainter: Painter? = null,
-    iconTint: Color = MaterialTheme.colorScheme.primary
-) {
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = iconTint.copy(alpha = 0.12f),
-                modifier = Modifier.size(40.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    if (iconVector != null) {
-                        Icon(
-                            imageVector = iconVector,
-                            contentDescription = null,
-                            tint = iconTint,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    } else if (iconPainter != null) {
-                        Icon(
-                            painter = iconPainter,
-                            contentDescription = null,
-                            tint = Color.Unspecified,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier.size(16.dp)
-            )
-        }
+private fun buildDiagnosticInfo(errorInfo: SupportErrorInfo): String = buildString {
+    appendLine("--- Device & App Diagnostics ---")
+    appendLine("App Version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+    appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE}, API ${Build.VERSION.SDK_INT})")
+    if (!errorInfo.errorType.isNullOrBlank()) {
+        appendLine("Category: ${errorInfo.errorType}")
     }
+    appendLine("Error Title: ${errorInfo.title}")
+    appendLine("Description: ${errorInfo.message}")
+    if (!errorInfo.details.isNullOrBlank()) {
+        appendLine("\n--- Error Log / Context ---")
+        appendLine(errorInfo.details)
+    }
+}
+
+private fun copyDiagnostics(context: Context, errorInfo: SupportErrorInfo) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    val clip = ClipData.newPlainText("BlockAds_Error_Diagnostics", buildDiagnosticInfo(errorInfo))
+    clipboard?.setPrimaryClip(clip)
+    Toast.makeText(context, context.getString(R.string.support_copied), Toast.LENGTH_SHORT).show()
 }

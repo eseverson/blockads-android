@@ -45,7 +45,6 @@ fun HomeAppBar(
     viewModel: HomeViewModel,
     onNavigateToLogScreen: () -> Unit
 ) {
-    val telegramUri = stringResource(R.string.telegram_link).toUri()
     val testBlockUri = stringResource(R.string.test_block_link).toUri()
     val context = LocalContext.current
 
@@ -62,19 +61,6 @@ fun HomeAppBar(
                    Icon(
                        painter = painterResource(R.drawable.ic_bug),
                        contentDescription = stringResource(R.string.test_block_ads),
-                       tint = MaterialTheme.colorScheme.primary,
-                       modifier = Modifier.size(24.dp)
-                   )
-               }
-               IconButton(onClick = {
-                   val intent = Intent(Intent.ACTION_VIEW).apply {
-                       data = telegramUri
-                   }
-                   context.startActivity(intent)
-               }) {
-                   Icon(
-                       painter = painterResource(R.drawable.ic_telegram),
-                       contentDescription = stringResource(R.string.settings_telegram),
                        tint = MaterialTheme.colorScheme.primary,
                        modifier = Modifier.size(24.dp)
                    )
