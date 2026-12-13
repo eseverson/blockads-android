@@ -39,7 +39,6 @@ import app.pwhs.blockads.ui.settings.component.DataSection
 import app.pwhs.blockads.ui.settings.component.DnsResponseTypeDialog
 import app.pwhs.blockads.ui.settings.component.FilterSetupSection
 import app.pwhs.blockads.ui.settings.component.InformationSection
-import app.pwhs.blockads.ui.settings.component.NotificationsSection
 import app.pwhs.blockads.ui.settings.component.PrivacySection
 import app.pwhs.blockads.ui.settings.component.ProtectionSection
 import org.koin.androidx.compose.koinViewModel
@@ -74,7 +73,6 @@ fun SettingsScreen(
     val safeSearchEnabled by viewModel.safeSearchEnabled.collectAsStateWithLifecycle()
 
     val youtubeRestrictedMode by viewModel.youtubeRestrictedMode.collectAsStateWithLifecycle()
-    val milestoneNotificationsEnabled by viewModel.milestoneNotificationsEnabled.collectAsStateWithLifecycle()
     val upstreamDNS by viewModel.upstreamDns.collectAsStateWithLifecycle()
 
     var showDnsResponseTypeDialog by remember { mutableStateOf(false) }
@@ -167,14 +165,6 @@ fun SettingsScreen(
                 onSetAutoUpdateNotification = { viewModel.setAutoUpdateNotification(it) },
                 onSetAutoUpdateEnable = { viewModel.setAutoUpdateEnabled(it) },
                 onNavigateToGeoIp = onNavigateToGeoIp
-            )
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // ── Notifications ────────────────────────────────────
-            NotificationsSection(
-                milestoneNotificationsEnabled = milestoneNotificationsEnabled,
-                onSetMilestoneNotificationsEnabled = { viewModel.setMilestoneNotificationsEnabled(it) }
             )
 
             Spacer(modifier = Modifier.height(20.dp))

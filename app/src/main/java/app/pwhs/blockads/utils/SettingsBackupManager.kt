@@ -54,7 +54,6 @@ class SettingsBackupManager(
         val safeSearch = appPrefs.safeSearchEnabled.first()
         val youtubeRestricted = appPrefs.youtubeRestrictedMode.first()
         val firewallEnabled = appPrefs.firewallEnabled.first()
-        val milestoneNotifs = appPrefs.milestoneNotificationsEnabled.first()
 
         val fullActiveContent = ProfileUnifiedConfigHelper.generateFullProfile(
             selectedDnsProviderId = currentDnsId,
@@ -67,8 +66,7 @@ class SettingsBackupManager(
             autoReconnect = autoReconnect,
             safeSearchEnabled = safeSearch,
             youtubeRestrictedMode = youtubeRestricted,
-            firewallEnabled = firewallEnabled,
-            milestoneNotificationsEnabled = milestoneNotifs
+            firewallEnabled = firewallEnabled
         )
 
         val existingProfiles = configDao.getAll()
@@ -207,7 +205,6 @@ class SettingsBackupManager(
         appPrefs.setAutoReconnect(backup.autoReconnect)
         appPrefs.setSafeSearchEnabled(backup.safeSearchEnabled)
         appPrefs.setYoutubeRestrictedMode(backup.youtubeRestrictedMode)
-        appPrefs.setMilestoneNotificationsEnabled(backup.milestoneNotificationsEnabled)
         appPrefs.setFirewallEnabled(backup.firewallEnabled)
 
         backup.filterLists.forEach { f ->

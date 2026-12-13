@@ -50,7 +50,6 @@ class SettingsBackupManagerTest {
         coEvery { appPrefs.autoReconnect } returns flowOf(true)
         coEvery { appPrefs.safeSearchEnabled } returns flowOf(false)
         coEvery { appPrefs.youtubeRestrictedMode } returns flowOf(false)
-        coEvery { appPrefs.milestoneNotificationsEnabled } returns flowOf(false)
         coEvery { appPrefs.firewallEnabled } returns flowOf(false)
         coEvery { appPrefs.dnsProviderId } returns flowOf("cloudflare")
         coEvery { whitelistDomainDao.getAll() } returns flowOf(emptyList())
@@ -162,8 +161,8 @@ class SettingsBackupManagerTest {
         }
     }
 
-    // Backups written by builds that still had the daily summary, theming and language picker carry those
-    // fields; they must import cleanly and restore what is still supported.
+    // Backups written by builds that still had the daily summary, milestones, theming and language picker carry
+    // those fields; they must import cleanly and restore what is still supported.
     @Test
     fun testImportLegacyBackupWithRemovedFeatureFields() = runTest {
         val jsonContent = """
@@ -188,7 +187,6 @@ class SettingsBackupManagerTest {
 
         coVerify { appPrefs.setUpstreamDns("9.9.9.9") }
         coVerify { appPrefs.setAutoReconnect(false) }
-        coVerify { appPrefs.setMilestoneNotificationsEnabled(true) }
         coVerify { whitelistDomainDao.insert(match { it.domain == "kept.example.com" }) }
     }
 
@@ -214,6 +212,5 @@ class SettingsBackupManagerTest {
 
         coVerify { configDao.setActive(7L) }
         coVerify { appPrefs.setAutoReconnect(false) }
-        coVerify { appPrefs.setMilestoneNotificationsEnabled(true) }
     }
 }

@@ -53,8 +53,7 @@ class ProfileUnifiedConfigHelperTest {
             autoReconnect = true,
             safeSearchEnabled = true,
             youtubeRestrictedMode = false,
-            firewallEnabled = true,
-            milestoneNotificationsEnabled = false
+            firewallEnabled = true
         )
 
         // Verify sections

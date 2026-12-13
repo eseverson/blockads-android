@@ -23,6 +23,7 @@ object RemovedFeatureCleanup {
         "blockads_daily_summary_channel",
         "browser_media_channel",
         "blockads_tailscale_channel",
+        "blockads_milestone_channel",
     )
 
     fun run(context: Context) {

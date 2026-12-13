@@ -109,13 +109,11 @@ class SettingsViewModelTest {
         val vm = newVm()
         vm.setAutoReconnect(false)
         vm.setHideFromRecents(true)
-        vm.setMilestoneNotificationsEnabled(false)
         vm.setAutoUpdateNotification(AppPreferences.NOTIFICATION_SILENT)
 
         coVerify {
             appPrefs.setAutoReconnect(false)
             appPrefs.setHideFromRecents(true)
-            appPrefs.setMilestoneNotificationsEnabled(false)
             appPrefs.setAutoUpdateNotification(AppPreferences.NOTIFICATION_SILENT)
         }
         verify(exactly = 0) { ServiceController.requestRestart(any()) }

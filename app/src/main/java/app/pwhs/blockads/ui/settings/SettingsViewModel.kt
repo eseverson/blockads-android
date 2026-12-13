@@ -107,9 +107,6 @@ class SettingsViewModel(
     val youtubeRestrictedMode: StateFlow<Boolean> = appPrefs.youtubeRestrictedMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    val milestoneNotificationsEnabled: StateFlow<Boolean> = appPrefs.milestoneNotificationsEnabled
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
-
     val upstreamDns: StateFlow<String> = kotlinx.coroutines.flow.combine(
         appPrefs.dnsProviderId,
         appPrefs.upstreamDns
@@ -264,12 +261,6 @@ class SettingsViewModel(
         viewModelScope.launch {
             appPrefs.setYoutubeRestrictedMode(enabled)
             requestVpnRestart()
-        }
-    }
-
-    fun setMilestoneNotificationsEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            appPrefs.setMilestoneNotificationsEnabled(enabled)
         }
     }
 

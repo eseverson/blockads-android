@@ -77,7 +77,6 @@ class AdBlockVpnServiceShellTest {
         every { allowAppBypass } returns flowOf(false)
         every { preferredIPType } returns flowOf("auto")
         every { routingMode } returns flowOf(AppPreferences.ROUTING_MODE_DIRECT)
-        every { lastMilestoneBlocked } returns flowOf(0L)
         every { getSelectedBrowsersSnapshot() } returns emptySet()
         coEvery { getWhitelistedAppsSnapshot() } returns emptySet()
         coEvery { getRoutingModeSnapshot() } returns AppPreferences.ROUTING_MODE_DIRECT

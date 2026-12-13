@@ -32,7 +32,6 @@ import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -53,8 +52,6 @@ class HomeViewModelTest {
     private val privateDnsStrict = MutableStateFlow(false)
     private val routingMode = MutableStateFlow(AppPreferences.ROUTING_MODE_DIRECT)
     private val blocked = MutableStateFlow(0)
-    private val lastSeen = MutableStateFlow(0L)
-    private val milestonesOn = MutableStateFlow(true)
     private val domainCount = MutableStateFlow(0)
     private val vpnRevokedByAnotherApp = MutableStateFlow(false)
 
@@ -62,8 +59,6 @@ class HomeViewModelTest {
         every { routingMode } returns this@HomeViewModelTest.routingMode
         every { pausedByTrusted } returns flowOf(true)
         every { pausedTrustedSsid } returns flowOf("Home")
-        every { lastSeenMilestoneDialog } returns lastSeen
-        every { milestoneNotificationsEnabled } returns milestonesOn
         every { vpnRevokedByAnotherApp } returns this@HomeViewModelTest.vpnRevokedByAnotherApp
     }
     private val dnsLogDao: DnsLogDao = mockk(relaxed = true) {
@@ -163,31 +158,6 @@ class HomeViewModelTest {
         routingMode.value = AppPreferences.ROUTING_MODE_WIREGUARD
         privateDnsStrict.value = false
         assertFalse(vm.privateDnsWarning.value)
-    }
-
-    @Test
-    fun `milestone surfaces the highest unseen threshold and respects the toggle`() {
-        keepHot(vm.milestoneReached)
-        blocked.value = 999
-        assertNull(vm.milestoneReached.value)
-
-        blocked.value = 12_000
-        assertEquals(10_000L, vm.milestoneReached.value)
-
-        lastSeen.value = 10_000
-        assertNull(vm.milestoneReached.value)
-
-        blocked.value = 60_000
-        assertEquals(50_000L, vm.milestoneReached.value)
-
-        milestonesOn.value = false
-        assertNull(vm.milestoneReached.value)
-    }
-
-    @Test
-    fun `dismissing a milestone records it as seen`() {
-        vm.dismissMilestoneDialog(10_000)
-        coVerify { appPrefs.setLastSeenMilestoneDialog(10_000) }
     }
 
     @Test

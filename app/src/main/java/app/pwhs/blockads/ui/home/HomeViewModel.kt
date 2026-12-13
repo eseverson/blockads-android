@@ -24,7 +24,6 @@ import app.pwhs.blockads.data.network.NetworkSpeedMonitor
 import app.pwhs.blockads.data.repository.FilterListRepository
 import app.pwhs.blockads.service.AdBlockVpnService
 import app.pwhs.blockads.service.IptablesManager
-import app.pwhs.blockads.service.NotificationHelper
 import app.pwhs.blockads.service.RootProxyService
 import app.pwhs.blockads.service.ServiceController
 import app.pwhs.blockads.service.VpnState
@@ -208,20 +207,6 @@ class HomeViewModel(
 
     val topBlockedDomains: StateFlow<List<TopBlockedDomain>> = dnsLogDao.getTopBlockedDomains()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val milestoneReached: StateFlow<Long?> = combine(
-        blockedCount,
-        appPrefs.lastSeenMilestoneDialog,
-        appPrefs.milestoneNotificationsEnabled
-    ) { blocked, lastSeen, enabled ->
-        NotificationHelper.unseenMilestone(blocked.toLong(), lastSeen, enabled)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
-
-    fun dismissMilestoneDialog(milestone: Long) {
-        viewModelScope.launch {
-            appPrefs.setLastSeenMilestoneDialog(milestone)
-        }
-    }
 
     val securityFilterIds: StateFlow<Set<String>> = filterListDao.getAll()
         .map { list -> list.filter { it.category == FilterList.CATEGORY_SECURITY }.map { it.id.toString() }.toSet() }

@@ -105,7 +105,6 @@ class AdBlockVpnService : VpnService() {
     private lateinit var dnsLogDao: DnsLogDao
     private lateinit var goTunnelAdapter: GoTunnelAdapter
     private lateinit var batteryMonitor: BatteryMonitor
-    private lateinit var notificationHelper: NotificationHelper
     private lateinit var vpnNotificationManager: VpnNotificationManager
     private lateinit var tunnelBuilder: VpnTunnelBuilder
     private lateinit var connectionSupervisor: VpnConnectionSupervisor
@@ -148,7 +147,6 @@ class AdBlockVpnService : VpnService() {
 
         appNameResolver = AppNameResolver(this)
         batteryMonitor = BatteryMonitor(this)
-        notificationHelper = NotificationHelper(this, appPrefs)
         vpnNotificationManager = VpnNotificationManager(applicationContext)
         tunnelBuilder = VpnTunnelBuilder(this, appPrefs)
         engineCoordinator = VpnEngineCoordinator(this, appPrefs, filterRepo, firewallRuleDao)
@@ -230,8 +228,6 @@ class AdBlockVpnService : VpnService() {
             network = connectionSupervisor,
             endpointWatch = VpnEndpointWatches(wgEndpointWatcher, wgLivenessMonitor),
             appPrefs = appPrefs,
-            dnsLogDao = dnsLogDao,
-            nextMilestoneThreshold = notificationHelper::nextMilestoneThreshold,
             establishTunnel = tunnelBuilder::establish,
         )
         connectionSupervisor.initializeNetworkMonitor()

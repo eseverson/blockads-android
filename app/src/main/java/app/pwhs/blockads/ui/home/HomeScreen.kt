@@ -80,7 +80,6 @@ import app.pwhs.blockads.ui.home.component.HomeBlockRateCard
 import app.pwhs.blockads.ui.home.component.HomeBlockedDomainHandler
 import app.pwhs.blockads.ui.home.component.HomeFeatureTipType
 import app.pwhs.blockads.ui.home.component.HomeStatusHeader
-import app.pwhs.blockads.ui.home.component.MilestoneBottomSheet
 import app.pwhs.blockads.ui.home.component.MiniBarChartDefaults
 import app.pwhs.blockads.ui.home.component.NetworkSpeedSection
 import app.pwhs.blockads.ui.home.component.PowerButton
@@ -126,7 +125,6 @@ fun HomeScreen(
     val recentFilter by viewModel.recentFilter.collectAsStateWithLifecycle()
     val hourlyStats by viewModel.hourlyStats.collectAsStateWithLifecycle()
     val networkSpeed by viewModel.networkSpeed.collectAsStateWithLifecycle()
-    val milestoneReached by viewModel.milestoneReached.collectAsStateWithLifecycle()
     val topBlockedDomains by viewModel.topBlockedDomains.collectAsStateWithLifecycle()
     val protectionUptimeMs by viewModel.protectionUptimeMs.collectAsStateWithLifecycle()
     val securityFilterIds by viewModel.securityFilterIds.collectAsStateWithLifecycle()
@@ -373,13 +371,6 @@ fun HomeScreen(
         ) {
             HomeActiveTipCard(tipState = tipState)
         }
-        }
-
-        milestoneReached?.let { milestone ->
-            MilestoneBottomSheet(
-                milestone = milestone,
-                onDismiss = { viewModel.dismissMilestoneDialog(milestone) }
-            )
         }
 
         selectedBlockedDomain?.let { target ->
