@@ -111,10 +111,6 @@
     <string name="app_management_filter_protected">Bảo vệ</string>
     <string name="app_management_filter_whitelisted">Bỏ qua</string>
     <string name="app_management_bypass_notice">Ứng dụng bỏ qua sẽ kết nối mạng trực tiếp, không qua VPN hay bộ lọc quảng cáo.</string>
-    <string name="daily_summary_channel_name">Tóm tắt hàng ngày</string>
-    <string name="daily_summary_channel_description">Tóm tắt chặn quảng cáo cuối ngày</string>
-    <string name="daily_summary_title">Bảo vệ hôm nay</string>
-    <string name="daily_summary_text">Hôm nay chúng tôi đã chặn %1$d quảng cáo cho bạn!</string>
     <string name="milestone_channel_name">Cột mốc</string>
     <string name="milestone_channel_description">Thông báo khi đạt cột mốc chặn quảng cáo</string>
     <string name="milestone_title">🎉 Đạt cột mốc!</string>
@@ -126,8 +122,6 @@
     <string name="milestone_sheet_action">Tuyệt vời!</string>
     <string name="settings_category_notifications">Thông báo</string>
     <string name="settings_category_notifications_desc">Tóm tắt hàng ngày, cột mốc</string>
-    <string name="settings_daily_summary">Tóm tắt hàng ngày</string>
-    <string name="settings_daily_summary_desc">Hiển thị tóm tắt chặn cuối ngày</string>
     <string name="settings_milestone_notifications">Thông báo cột mốc</string>
     <string name="settings_milestone_notifications_desc">Thông báo khi đạt cột mốc chặn</string>
     <string name="settings_firewall">Tường lửa</string>

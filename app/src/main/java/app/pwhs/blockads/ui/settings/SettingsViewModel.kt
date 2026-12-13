@@ -27,7 +27,6 @@ import app.pwhs.blockads.service.ServiceController
 import app.pwhs.blockads.ui.event.UiEvent
 import app.pwhs.blockads.ui.event.toast
 import app.pwhs.blockads.utils.CustomRuleParser
-import app.pwhs.blockads.worker.DailySummaryScheduler
 import app.pwhs.blockads.worker.FilterUpdateScheduler
 import app.pwhs.blockads.service.IptablesManager
 import app.pwhs.blockads.service.RootProxyService
@@ -107,9 +106,6 @@ class SettingsViewModel(
 
     val youtubeRestrictedMode: StateFlow<Boolean> = appPrefs.youtubeRestrictedMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
-
-    val dailySummaryEnabled: StateFlow<Boolean> = appPrefs.dailySummaryEnabled
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
     val milestoneNotificationsEnabled: StateFlow<Boolean> = appPrefs.milestoneNotificationsEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
@@ -271,21 +267,6 @@ class SettingsViewModel(
         }
     }
 
-    fun setDailySummaryEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            appPrefs.setDailySummaryEnabled(enabled)
-            if (enabled) {
-                DailySummaryScheduler.scheduleDailySummary(
-                    getApplication<Application>().applicationContext
-                )
-            } else {
-                DailySummaryScheduler.cancelDailySummary(
-                    getApplication<Application>().applicationContext
-                )
-            }
-        }
-    }
-
     fun setMilestoneNotificationsEnabled(enabled: Boolean) {
         viewModelScope.launch {
             appPrefs.setMilestoneNotificationsEnabled(enabled)
@@ -324,7 +305,6 @@ class SettingsViewModel(
             }
 
             scheduleUpdates()
-            DailySummaryScheduler.scheduleDailySummary(context)
             CrashReportingManager.toggleSentry(getApplication(), false)
 
             _events.toast(R.string.settings_reset_success)

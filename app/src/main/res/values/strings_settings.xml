@@ -172,10 +172,6 @@
     <string name="app_management_filter_protected">Protected</string>
     <string name="app_management_filter_whitelisted">Bypassed</string>
     <string name="app_management_bypass_notice">Bypassed apps connect directly to the internet without filtering or VPN protection.</string>
-    <string name="daily_summary_channel_name">Daily Summary</string>
-    <string name="daily_summary_channel_description">End-of-day ad blocking summary</string>
-    <string name="daily_summary_title">Daily Protection Summary</string>
-    <string name="daily_summary_text">Today we blocked %1$d ads for you!</string>
     <string name="milestone_channel_name">Milestones</string>
     <string name="milestone_channel_description">Achievements when you reach ad blocking milestones</string>
     <string name="milestone_title">🎉 Milestone Reached!</string>
@@ -187,8 +183,6 @@
     <string name="milestone_sheet_action">Awesome!</string>
     <string name="settings_category_notifications">Notifications</string>
     <string name="settings_category_notifications_desc">Daily summary, milestones</string>
-    <string name="settings_daily_summary">Daily summary</string>
-    <string name="settings_daily_summary_desc">Show end-of-day blocking summary</string>
     <string name="settings_milestone_notifications">Milestone notifications</string>
     <string name="settings_milestone_notifications_desc">Notify when you reach blocking milestones</string>
     <string name="settings_firewall">Firewall</string>

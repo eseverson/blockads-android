@@ -77,7 +77,6 @@ fun SettingsScreen(
     val safeSearchEnabled by viewModel.safeSearchEnabled.collectAsStateWithLifecycle()
 
     val youtubeRestrictedMode by viewModel.youtubeRestrictedMode.collectAsStateWithLifecycle()
-    val dailySummaryEnabled by viewModel.dailySummaryEnabled.collectAsStateWithLifecycle()
     val milestoneNotificationsEnabled by viewModel.milestoneNotificationsEnabled.collectAsStateWithLifecycle()
     val upstreamDNS by viewModel.upstreamDns.collectAsStateWithLifecycle()
 
@@ -183,9 +182,7 @@ fun SettingsScreen(
 
             // ── Notifications ────────────────────────────────────
             NotificationsSection(
-                dailySummaryEnabled = dailySummaryEnabled,
                 milestoneNotificationsEnabled = milestoneNotificationsEnabled,
-                onSetDailySummaryEnabled = { viewModel.setDailySummaryEnabled(it) },
                 onSetMilestoneNotificationsEnabled = { viewModel.setMilestoneNotificationsEnabled(it) }
             )
 

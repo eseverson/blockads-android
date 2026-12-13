@@ -63,7 +63,6 @@ class AppPreferencesTest {
             assertTrue(autoReconnect.first())
             assertFalse(onboardingCompleted.first())
             assertTrue(whitelistedApps.first().isEmpty())
-            assertFalse(dailySummaryEnabled.first())
             assertFalse(milestoneNotificationsEnabled.first())
             assertEquals(0L, lastMilestoneBlocked.first())
             assertEquals(0L, lastSeenMilestoneDialog.first())
@@ -112,7 +111,6 @@ class AppPreferencesTest {
             setOnboardingCompleted(true)
             setWhitelistedApps(setOf("a"))
             toggleWhitelistedApp("b")
-            setDailySummaryEnabled(true)
             setMilestoneNotificationsEnabled(true)
             setLastMilestoneBlocked(100)
             setLastSeenMilestoneDialog(50)
@@ -151,7 +149,6 @@ class AppPreferencesTest {
 
             assertTrue(onboardingCompleted.first())
             assertEquals(setOf("a", "b"), getWhitelistedAppsSnapshot())
-            assertTrue(dailySummaryEnabled.first())
             assertTrue(milestoneNotificationsEnabled.first())
             assertEquals(100L, lastMilestoneBlocked.first())
             assertEquals(50L, lastSeenMilestoneDialog.first())

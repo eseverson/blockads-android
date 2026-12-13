@@ -3,8 +3,8 @@ package app.pwhs.blockads
 import android.app.Application
 import app.pwhs.blockads.data.datastore.AppPreferences
 import app.pwhs.blockads.di.appModule
-import app.pwhs.blockads.worker.DailySummaryScheduler
 import app.pwhs.blockads.worker.FilterUpdateScheduler
+import app.pwhs.blockads.worker.RemovedFeatureCleanup
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,10 +54,7 @@ class BlockAdsApplication : Application() {
             app.pwhs.blockads.ui.browser.rules.BrowserRuleUpdateWorker.schedule(this@BlockAdsApplication)
             app.pwhs.blockads.worker.GeoIpUpdateWorker.schedule(this@BlockAdsApplication)
 
-            // Schedule daily summary only if enabled
-            if (appPreferences.dailySummaryEnabled.first()) {
-                DailySummaryScheduler.scheduleDailySummary(this@BlockAdsApplication)
-            }
+            RemovedFeatureCleanup.run(this@BlockAdsApplication)
 
             // Warm up GeoIP database on IO thread
             app.pwhs.blockads.data.geoip.GeoIpLookup.init(this@BlockAdsApplication)

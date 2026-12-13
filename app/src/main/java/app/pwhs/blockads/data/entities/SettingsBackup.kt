@@ -14,7 +14,6 @@ data class SettingsBackup(
     val dnsResponseType: String = AppPreferences.Companion.DNS_RESPONSE_CUSTOM_IP,
     val safeSearchEnabled: Boolean = false,
     val youtubeRestrictedMode: Boolean = false,
-    val dailySummaryEnabled: Boolean = true,
     val milestoneNotificationsEnabled: Boolean = false,
     val activeProfileType: String = "",
     val highContrast: Boolean = false,

@@ -19,7 +19,6 @@ import app.pwhs.blockads.data.entities.RuleType
 import app.pwhs.blockads.data.entities.SettingsBackup
 import app.pwhs.blockads.data.entities.WhitelistDomain
 import app.pwhs.blockads.data.repository.FilterListRepository
-import app.pwhs.blockads.worker.DailySummaryScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -55,7 +54,6 @@ class SettingsBackupManager(
         val safeSearch = appPrefs.safeSearchEnabled.first()
         val youtubeRestricted = appPrefs.youtubeRestrictedMode.first()
         val firewallEnabled = appPrefs.firewallEnabled.first()
-        val dailySummary = appPrefs.dailySummaryEnabled.first()
         val milestoneNotifs = appPrefs.milestoneNotificationsEnabled.first()
         val themeMode = appPrefs.themeMode.first()
         val appLanguage = appPrefs.appLanguage.first()
@@ -72,7 +70,6 @@ class SettingsBackupManager(
             safeSearchEnabled = safeSearch,
             youtubeRestrictedMode = youtubeRestricted,
             firewallEnabled = firewallEnabled,
-            dailySummaryEnabled = dailySummary,
             milestoneNotificationsEnabled = milestoneNotifs,
             themeMode = themeMode,
             appLanguage = appLanguage
@@ -178,8 +175,7 @@ class SettingsBackupManager(
                     whitelistDomainDao = whitelistDomainDao,
                     customDnsRuleDao = customDnsRuleDao,
                     filterListDao = filterListDao,
-                    firewallRuleDao = firewallRuleDao,
-                    context = context
+                    firewallRuleDao = firewallRuleDao
                 )
             }
         }
@@ -217,12 +213,6 @@ class SettingsBackupManager(
         appPrefs.setAppLanguage(backup.appLanguage)
         appPrefs.setSafeSearchEnabled(backup.safeSearchEnabled)
         appPrefs.setYoutubeRestrictedMode(backup.youtubeRestrictedMode)
-        appPrefs.setDailySummaryEnabled(backup.dailySummaryEnabled)
-        if (backup.dailySummaryEnabled) {
-            DailySummaryScheduler.scheduleDailySummary(context)
-        } else {
-            DailySummaryScheduler.cancelDailySummary(context)
-        }
         appPrefs.setMilestoneNotificationsEnabled(backup.milestoneNotificationsEnabled)
         appPrefs.setFirewallEnabled(backup.firewallEnabled)
 

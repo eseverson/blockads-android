@@ -54,7 +54,6 @@ class ProfileUnifiedConfigHelperTest {
             safeSearchEnabled = true,
             youtubeRestrictedMode = false,
             firewallEnabled = true,
-            dailySummaryEnabled = true,
             milestoneNotificationsEnabled = false,
             themeMode = AppPreferences.THEME_DARK,
             appLanguage = "vi"

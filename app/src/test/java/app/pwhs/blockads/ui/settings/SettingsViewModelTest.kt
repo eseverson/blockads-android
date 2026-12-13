@@ -21,7 +21,6 @@ import app.pwhs.blockads.ui.keepHot
 import app.pwhs.blockads.ui.settle
 import app.pwhs.blockads.utils.CrashReportingManager
 import app.pwhs.blockads.worker.ConfigUpdateScheduler
-import app.pwhs.blockads.worker.DailySummaryScheduler
 import app.pwhs.blockads.worker.FilterUpdateScheduler
 import io.mockk.Runs
 import io.mockk.coEvery
@@ -61,12 +60,10 @@ class SettingsViewModelTest {
 
     @Before
     fun setUp() {
-        mockkObject(ServiceController, FilterUpdateScheduler, ConfigUpdateScheduler, DailySummaryScheduler, CrashReportingManager, IptablesManager)
+        mockkObject(ServiceController, FilterUpdateScheduler, ConfigUpdateScheduler, CrashReportingManager, IptablesManager)
         every { ServiceController.requestRestart(any()) } just Runs
         coEvery { FilterUpdateScheduler.scheduleFilterUpdate(any(), any()) } just Runs
         coEvery { ConfigUpdateScheduler.scheduleConfigUpdate(any(), any()) } just Runs
-        every { DailySummaryScheduler.scheduleDailySummary(any()) } just Runs
-        every { DailySummaryScheduler.cancelDailySummary(any()) } just Runs
         every { CrashReportingManager.toggleSentry(any(), any()) } just Runs
     }
 
@@ -138,16 +135,6 @@ class SettingsViewModelTest {
             appPrefs.setAutoUpdateWifiOnly(false)
         }
         coVerify(exactly = 3) { FilterUpdateScheduler.scheduleFilterUpdate(any(), appPrefs) }
-    }
-
-    @Test
-    fun `daily summary toggle schedules or cancels the worker`() {
-        val vm = newVm()
-        vm.setDailySummaryEnabled(true)
-        verify(exactly = 1) { DailySummaryScheduler.scheduleDailySummary(any()) }
-
-        vm.setDailySummaryEnabled(false)
-        verify(exactly = 1) { DailySummaryScheduler.cancelDailySummary(any()) }
     }
 
     @Test
@@ -252,7 +239,6 @@ class SettingsViewModelTest {
         coVerify { appPrefs.resetSettings() }
         verify { ServiceController.requestRestart(any()) }
         coVerify { FilterUpdateScheduler.scheduleFilterUpdate(any(), appPrefs) }
-        verify { DailySummaryScheduler.scheduleDailySummary(any()) }
         verify { CrashReportingManager.toggleSentry(any(), false) }
     }
 }

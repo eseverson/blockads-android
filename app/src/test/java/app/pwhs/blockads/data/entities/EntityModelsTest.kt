@@ -35,7 +35,6 @@ class EntityModelsTest {
         assertEquals(AppPreferences.DEFAULT_UPSTREAM_DNS, backup.upstreamDns)
         assertEquals(AppPreferences.DEFAULT_FALLBACK_DNS, backup.fallbackDns)
         assertTrue(backup.autoReconnect)
-        assertTrue(backup.dailySummaryEnabled)
         assertEquals(AppPreferences.DNS_RESPONSE_CUSTOM_IP, backup.dnsResponseType)
         assertTrue(backup.filterLists.isEmpty())
     }

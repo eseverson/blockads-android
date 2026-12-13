@@ -21,7 +21,6 @@ class VpnSecurityPreferences(private val dataStore: DataStore<Preferences>) {
         val KEY_AUTO_RECONNECT = booleanPreferencesKey("auto_reconnect")
         val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val KEY_WHITELISTED_APPS = stringSetPreferencesKey("whitelisted_apps")
-        val KEY_DAILY_SUMMARY_ENABLED = booleanPreferencesKey("daily_summary_enabled")
         val KEY_MILESTONE_NOTIFICATIONS_ENABLED =
             booleanPreferencesKey("milestone_notifications_enabled")
         val KEY_LAST_MILESTONE_BLOCKED = longPreferencesKey("last_milestone_blocked")
@@ -58,7 +57,6 @@ class VpnSecurityPreferences(private val dataStore: DataStore<Preferences>) {
         fun reset(prefs: MutablePreferences) {
             prefs.remove(KEY_AUTO_RECONNECT)
             prefs.remove(KEY_WHITELISTED_APPS)
-            prefs.remove(KEY_DAILY_SUMMARY_ENABLED)
             prefs.remove(KEY_MILESTONE_NOTIFICATIONS_ENABLED)
             prefs.remove(KEY_RECORD_DNS_LOGS)
             prefs.remove(KEY_FIREWALL_ENABLED)
@@ -115,10 +113,6 @@ class VpnSecurityPreferences(private val dataStore: DataStore<Preferences>) {
 
     val whitelistedApps: Flow<Set<String>> = dataStore.data.map { prefs ->
         prefs[KEY_WHITELISTED_APPS] ?: emptySet()
-    }
-
-    val dailySummaryEnabled: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_DAILY_SUMMARY_ENABLED] ?: false
     }
 
     val milestoneNotificationsEnabled: Flow<Boolean> = dataStore.data.map { prefs ->
@@ -210,10 +204,6 @@ class VpnSecurityPreferences(private val dataStore: DataStore<Preferences>) {
     }
 
     suspend fun getWhitelistedAppsSnapshot(): Set<String> = whitelistedApps.first()
-
-    suspend fun setDailySummaryEnabled(enabled: Boolean) {
-        dataStore.edit { prefs -> prefs[KEY_DAILY_SUMMARY_ENABLED] = enabled }
-    }
 
     suspend fun setMilestoneNotificationsEnabled(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[KEY_MILESTONE_NOTIFICATIONS_ENABLED] = enabled }

@@ -25,10 +25,6 @@
     <string name="app_management_system">النظام</string>
     <string name="app_management_title">إدارة التطبيقات</string>
     <string name="app_management_vpn_toggle">توجيه VPN لتطبيق %s</string>
-    <string name="daily_summary_channel_description">ملخص حظر الإعلانات في نهاية اليوم</string>
-    <string name="daily_summary_channel_name">ملخص يومي</string>
-    <string name="daily_summary_text">لقد حظرنا لك اليوم %1$d إعلانًا!</string>
-    <string name="daily_summary_title">ملخص الحماية اليومي</string>
     <string name="dns_category_family">آمن للعائلة</string>
     <string name="dns_category_privacy">يركز على الخصوصية</string>
     <string name="dns_category_standard">قياسي</string>
@@ -88,8 +84,6 @@
     <string name="settings_category_protection_desc">خادم DNS، البروتوكول، إعادة الاتصال التلقائي</string>
     <string name="settings_clear_logs">مسح جميع السجلات</string>
     <string name="settings_community">المجتمع</string>
-    <string name="settings_daily_summary">ملخص يومي</string>
-    <string name="settings_daily_summary_desc">إظهار ملخص الحظر في نهاية اليوم</string>
     <string name="settings_dns_response_type">نوع استجابة DNS</string>
     <string name="settings_export">تصدير</string>
     <string name="settings_fallback_dns">خادم DNS الاحتياطي</string>

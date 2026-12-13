@@ -33,7 +33,6 @@ object ProfileUnifiedConfigHelper {
         safeSearchEnabled: Boolean = false,
         youtubeRestrictedMode: Boolean = false,
         firewallEnabled: Boolean = false,
-        dailySummaryEnabled: Boolean = true,
         milestoneNotificationsEnabled: Boolean = false,
         themeMode: String = AppPreferences.THEME_SYSTEM,
         appLanguage: String = AppPreferences.LANGUAGE_SYSTEM
@@ -50,7 +49,6 @@ object ProfileUnifiedConfigHelper {
         sb.appendLine("safe_search = $safeSearchEnabled")
         sb.appendLine("youtube_restricted = $youtubeRestrictedMode")
         sb.appendLine("firewall_enabled = $firewallEnabled")
-        sb.appendLine("daily_summary = $dailySummaryEnabled")
         sb.appendLine("milestone_notifications = $milestoneNotificationsEnabled")
         sb.appendLine("theme = $themeMode")
         sb.appendLine("language = $appLanguage")
@@ -271,8 +269,7 @@ object ProfileUnifiedConfigHelper {
         whitelistDomainDao: WhitelistDomainDao? = null,
         customDnsRuleDao: CustomDnsRuleDao? = null,
         filterListDao: FilterListDao? = null,
-        firewallRuleDao: FirewallRuleDao? = null,
-        context: android.content.Context? = null
+        firewallRuleDao: FirewallRuleDao? = null
     ) {
         // 1. General settings
         val general = parseGeneralSettings(content)
@@ -280,16 +277,6 @@ object ProfileUnifiedConfigHelper {
         general["safe_search"]?.toBooleanStrictOrNull()?.let { appPrefs.setSafeSearchEnabled(it) }
         general["youtube_restricted"]?.toBooleanStrictOrNull()?.let { appPrefs.setYoutubeRestrictedMode(it) }
         general["firewall_enabled"]?.toBooleanStrictOrNull()?.let { appPrefs.setFirewallEnabled(it) }
-        general["daily_summary"]?.toBooleanStrictOrNull()?.let { enabled ->
-            appPrefs.setDailySummaryEnabled(enabled)
-            if (context != null) {
-                if (enabled) {
-                    app.pwhs.blockads.worker.DailySummaryScheduler.scheduleDailySummary(context)
-                } else {
-                    app.pwhs.blockads.worker.DailySummaryScheduler.cancelDailySummary(context)
-                }
-            }
-        }
         general["milestone_notifications"]?.toBooleanStrictOrNull()?.let {
             appPrefs.setMilestoneNotificationsEnabled(it)
         }
