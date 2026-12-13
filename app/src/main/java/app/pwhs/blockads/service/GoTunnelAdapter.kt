@@ -487,44 +487,6 @@ class GoTunnelAdapter(
 
     fun clearRulesetConfig() = engine.clearRulesetConfig()
 
-    fun configureTailscale(state: String, url: String, key: String): String =
-        runCatching { engine.configureTailscale(state, url, key) }.getOrDefault("{}")
-
-    fun setTailscaleTaildropReceiver(receiver: tunnel.TaildropReceiver) {
-        runCatching { engine.setTailscaleTaildropReceiver(receiver) }
-    }
-
-    fun setTailscaleTaildropDir(dir: String) {
-        runCatching { engine.setTailscaleTaildropDir(dir) }
-    }
-
-    fun startTailscaleAuth(host: String): String =
-        runCatching { engine.startTailscaleAuth(host) }.getOrDefault("")
-
-    fun startTailscaleSession(host: String) {
-        runCatching { engine.startTailscaleSession(host) }
-    }
-
-    fun stopTailscale() {
-        runCatching { engine.stopTailscale() }
-    }
-
-    fun getTailscaleStatus(): String =
-        runCatching { engine.tailscaleStatus }.getOrDefault("""{"state":"DISCONNECTED"}""")
-
-    fun getTailscaleState(): String =
-        runCatching { engine.tailscaleState }.getOrDefault("{}")
-
-    fun setTailscaleExitNode(id: Long) {
-        runCatching { engine.setTailscaleExitNode(id) }
-    }
-
-    fun pingTailscalePeer(target: String): String =
-        runCatching { engine.pingTailscalePeer(target) }.getOrDefault("""{"error":"Ping failed"}""")
-
-    fun isTailscaleActive(): Boolean =
-        runCatching { engine.isTailscaleActive }.getOrDefault(false)
-
     companion object {
         private fun dnsQueryTypeToString(type: Int): String = when (type) {
             1 -> "A"; 28 -> "AAAA"; 5 -> "CNAME"; else -> "OTHER"

@@ -22,6 +22,7 @@ object RemovedFeatureCleanup {
     val REMOVED_NOTIFICATION_CHANNELS = listOf(
         "blockads_daily_summary_channel",
         "browser_media_channel",
+        "blockads_tailscale_channel",
     )
 
     fun run(context: Context) {
