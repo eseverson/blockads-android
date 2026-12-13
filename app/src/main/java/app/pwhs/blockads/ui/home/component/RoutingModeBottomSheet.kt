@@ -201,9 +201,10 @@ fun RoutingModeBottomSheet(
                 }
             )
 
+            // 3. Root Proxy Mode: only on rooted devices, or while it is still the selected mode
+            if (isRootAvailable || currentMode == AppPreferences.ROUTING_MODE_ROOT) {
             Spacer(modifier = Modifier.height(10.dp))
 
-            // 3. Root Proxy Mode
             RoutingModeCard(
                 icon = Icons.Default.Bolt,
                 iconTint = Color(0xFF7C3AED),
@@ -218,6 +219,7 @@ fun RoutingModeBottomSheet(
                 isSelected = currentMode == AppPreferences.ROUTING_MODE_ROOT,
                 onClick = { onSelectMode(AppPreferences.ROUTING_MODE_ROOT) }
             )
+            }
         }
     }
 }

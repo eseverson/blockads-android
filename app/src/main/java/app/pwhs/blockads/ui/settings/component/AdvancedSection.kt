@@ -18,6 +18,7 @@ import app.pwhs.blockads.data.datastore.AppPreferences
 @Composable
 fun AdvancedSection(
     routingMode: String,
+    isDeviceRooted: Boolean,
     onSetRoutingMode: (Boolean) -> Unit,
     onNavigateToHttpsFiltering: () -> Unit,
     onNavigateToWireGuardImport: () -> Unit,
@@ -53,9 +54,10 @@ fun AdvancedSection(
                     onClick = onNavigateToWireGuardImport
                 )
 
+                // 3. Root Proxy: only on rooted devices, or while it is still the selected mode
+                if (isDeviceRooted || routingMode == AppPreferences.ROUTING_MODE_ROOT) {
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor)
 
-                // 3. Root Proxy
                 SettingsToggleItem(
                     iconPainter = painterResource(R.drawable.ic_settings_root_proxy),
                     iconTint = Color(0xFF7C3AED),
@@ -64,6 +66,7 @@ fun AdvancedSection(
                     isChecked = routingMode == AppPreferences.ROUTING_MODE_ROOT,
                     onCheckedChange = onSetRoutingMode
                 )
+                }
             }
         }
     }

@@ -30,6 +30,7 @@ import app.pwhs.blockads.utils.CustomRuleParser
 import app.pwhs.blockads.worker.FilterUpdateScheduler
 import app.pwhs.blockads.service.IptablesManager
 import app.pwhs.blockads.service.RootProxyService
+import app.pwhs.blockads.utils.RootDetector
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
@@ -38,6 +39,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -110,6 +113,11 @@ class SettingsViewModel(
 
     val routingMode: StateFlow<String> = appPrefs.routingMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppPreferences.ROUTING_MODE_DIRECT)
+
+    /** Passive check (no su prompt), so the Root Proxy toggle only shows on rooted devices. */
+    val isDeviceRooted: StateFlow<Boolean> = flow { emit(RootDetector.isDeviceRooted()) }
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val excludeLan: StateFlow<Boolean> = appPrefs.excludeLan
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)

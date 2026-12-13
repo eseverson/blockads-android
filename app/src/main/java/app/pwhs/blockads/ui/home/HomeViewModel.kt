@@ -14,6 +14,7 @@ import app.pwhs.blockads.data.entities.WireGuardProfile
 import app.pwhs.blockads.data.repository.FilterListRepository
 import app.pwhs.blockads.service.AdBlockVpnService
 import app.pwhs.blockads.service.IptablesManager
+import app.pwhs.blockads.utils.RootDetector
 import app.pwhs.blockads.service.RootProxyService
 import app.pwhs.blockads.service.ServiceController
 import app.pwhs.blockads.service.VpnState
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -51,9 +53,10 @@ class HomeViewModel(
     val routingMode: StateFlow<String> = appPrefs.routingMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "local")
 
+    /** Passive check (no su prompt); the real grant is requested when Root Proxy is selected. */
     val isRootAvailable: StateFlow<Boolean> = flow {
-        emit(IptablesManager.isRootAvailable())
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+        emit(RootDetector.isDeviceRooted())
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val activeWgProfile: StateFlow<WireGuardProfile?> = appPrefs.wgProfiles
         .combine(appPrefs.wgActiveProfileId) { profiles, activeId ->

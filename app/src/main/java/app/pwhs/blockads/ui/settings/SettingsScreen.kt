@@ -63,6 +63,7 @@ fun SettingsScreen(
     val filterBuildMode by viewModel.filterBuildMode.collectAsStateWithLifecycle()
     val hideFromRecents by viewModel.hideFromRecents.collectAsStateWithLifecycle()
     val routingMode by viewModel.routingMode.collectAsStateWithLifecycle()
+    val isDeviceRooted by viewModel.isDeviceRooted.collectAsStateWithLifecycle()
     val excludeLan by viewModel.excludeLan.collectAsStateWithLifecycle()
     val dnsResponseType by viewModel.dnsResponseType.collectAsStateWithLifecycle()
 
@@ -120,6 +121,7 @@ fun SettingsScreen(
             // ── Advanced & Proxy ──────────────────────────────────
             AdvancedSection(
                 routingMode = routingMode,
+                isDeviceRooted = isDeviceRooted,
                 onSetRoutingMode = { viewModel.setRoutingModeEnabled(it) },
                 onNavigateToHttpsFiltering = onNavigateToHttpsFiltering,
                 onNavigateToWireGuardImport = onNavigateToWireGuardImport,
