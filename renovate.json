@@ -1,5 +1,16 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["local>me/ci"],
-  "postUpdateOptions": ["gomodTidy"]
+  "description": "Self-contained so it also resolves on the public GitHub mirror; mirrors the shared me/ci preset's rules that apply to a Gradle + Go repo.",
+  "extends": ["config:recommended", ":dependencyDashboard"],
+  "timezone": "America/Los_Angeles",
+  "labels": ["dependencies"],
+  "postUpdateOptions": ["gomodTidy"],
+  "packageRules": [
+    {
+      "description": "Batch all non-major updates into one reviewable PR.",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "groupName": "non-major dependencies",
+      "groupSlug": "non-major"
+    }
+  ]
 }
