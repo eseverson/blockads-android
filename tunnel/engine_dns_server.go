@@ -43,8 +43,8 @@ func (e *Engine) serveDNS(w dns.ResponseWriter, r *dns.Msg, appOverride string) 
 			rr, _ := dns.NewRR(fmt.Sprintf("%s 300 IN AAAA %s", r.Question[0].Name, localAssetSynthIPv6.String()))
 			m.Answer = append(m.Answer, rr)
 		}
-		_ = w.WriteMsg(m)
 		e.totalQueries.Add(1)
+		_ = w.WriteMsg(m)
 		return
 	}
 
@@ -58,8 +58,8 @@ func (e *Engine) serveDNS(w dns.ResponseWriter, r *dns.Msg, appOverride string) 
 		m := new(dns.Msg)
 		m.SetReply(r)
 		m.Rcode = dns.RcodeSuccess
-		_ = w.WriteMsg(m)
 		e.totalQueries.Add(1)
+		_ = w.WriteMsg(m)
 		return
 	}
 
@@ -75,8 +75,8 @@ func (e *Engine) serveDNS(w dns.ResponseWriter, r *dns.Msg, appOverride string) 
 			rr, _ := dns.NewRR(fmt.Sprintf("%s 300 IN AAAA %s", r.Question[0].Name, ip.String()))
 			m.Answer = append(m.Answer, rr)
 		}
-		_ = w.WriteMsg(m)
 		e.totalQueries.Add(1)
+		_ = w.WriteMsg(m)
 		e.notifyLog(domain, false, queryType, time.Since(startTime).Milliseconds(), appOverride, ip.String(), "tailscale_magicdns")
 		return
 	}
@@ -234,8 +234,8 @@ func (e *Engine) serveDNS(w dns.ResponseWriter, r *dns.Msg, appOverride string) 
 		m := new(dns.Msg)
 		m.SetReply(r)
 		m.Rcode = dns.RcodeSuccess
-		_ = w.WriteMsg(m)
 		e.totalQueries.Add(1)
+		_ = w.WriteMsg(m)
 		return
 	}
 
