@@ -20,7 +20,9 @@ import kotlin.system.measureTimeMillis
 class DnsLeakTestViewModel(
     private val dnsLeakRepository: DnsLeakRepository,
     private val ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
-    private val latencyProvider: (suspend () -> Long?)? = null
+    private val latencyProvider: (suspend () -> Long?)? = null,
+    // Blocking hostname lookup; throws when the name does not resolve. Injected so tests stay off the network.
+    private val resolveHost: (String) -> Unit = { InetAddress.getByName(it) },
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DnsLeakTestUiState())
@@ -52,7 +54,7 @@ class DnsLeakTestViewModel(
             val latencyDeferred = async(ioDispatcher) {
                 latencyProvider?.invoke() ?: runCatching {
                     measureTimeMillis {
-                        InetAddress.getByName("one.one.one.one")
+                        resolveHost("one.one.one.one")
                     }
                 }.getOrNull()
             }
@@ -129,12 +131,12 @@ class DnsLeakTestViewModel(
 
         val results = algs.map { (algKey, name, desc) ->
             val validResolves = runCatching {
-                InetAddress.getByName("$cid.test-$algKey.dnscheck.tools")
+                resolveHost("$cid.test-$algKey.dnscheck.tools")
                 true
             }.getOrDefault(false)
 
             val badsigBlocked = runCatching {
-                InetAddress.getByName("$cid-badsig.test-$algKey.dnscheck.tools")
+                resolveHost("$cid-badsig.test-$algKey.dnscheck.tools")
                 false
             }.getOrElse { true }
 
@@ -147,7 +149,7 @@ class DnsLeakTestViewModel(
         }
 
         val standardFailedBlocked = runCatching {
-            InetAddress.getByName("dnssec-failed.org")
+            resolveHost("dnssec-failed.org")
             false
         }.getOrElse { true }
 

@@ -29,13 +29,17 @@ class DnsLeakTestViewModelTest {
     private val repository = mockk<DnsLeakRepository>()
     private lateinit var viewModel: DnsLeakTestViewModel
 
+    // Offline by default: every lookup fails, so no test waits on real DNS.
+    private var resolveHost: (String) -> Unit = { throw java.net.UnknownHostException(it) }
+
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         viewModel = DnsLeakTestViewModel(
             dnsLeakRepository = repository,
             ioDispatcher = testDispatcher,
-            latencyProvider = { 20L }
+            latencyProvider = { 20L },
+            resolveHost = { host -> resolveHost(host) }
         )
     }
 
@@ -117,5 +121,34 @@ class DnsLeakTestViewModelTest {
 
         val state = viewModel.uiState.value
         assertNotNull(state.dnssecStatus)
+    }
+
+    @Test
+    fun `dnssec is validating when bad signatures fail to resolve`() = runTest(testDispatcher) {
+        coEvery { repository.runLeakTest(any()) } returns Result.success(DnsLeakAnalyzeResponse(status = "ok"))
+        resolveHost = { host ->
+            if ("badsig" in host || host == "dnssec-failed.org") throw java.net.UnknownHostException(host)
+        }
+
+        viewModel.onIntent(DnsLeakTestUiIntent.StartTest)
+        advanceUntilIdle()
+
+        val dnssec = viewModel.uiState.value.dnssecStatus
+        assertNotNull(dnssec)
+        assertTrue(dnssec!!.isValidating)
+        assertTrue(dnssec.algorithms.all { it.isSupported && it.isValidating })
+    }
+
+    @Test
+    fun `dnssec is not validating when bad signatures resolve`() = runTest(testDispatcher) {
+        coEvery { repository.runLeakTest(any()) } returns Result.success(DnsLeakAnalyzeResponse(status = "ok"))
+        resolveHost = { }
+
+        viewModel.onIntent(DnsLeakTestUiIntent.StartTest)
+        advanceUntilIdle()
+
+        val dnssec = viewModel.uiState.value.dnssecStatus
+        assertNotNull(dnssec)
+        assertFalse(dnssec!!.isValidating)
     }
 }
