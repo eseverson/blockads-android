@@ -96,13 +96,6 @@ class SettingsViewModel(
             AppPreferences.DNS_RESPONSE_CUSTOM_IP
         )
 
-    val safeSearchEnabled: StateFlow<Boolean> = appPrefs.safeSearchEnabled
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
-
-
-    val youtubeRestrictedMode: StateFlow<Boolean> = appPrefs.youtubeRestrictedMode
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
-
     val upstreamDns: StateFlow<String> = kotlinx.coroutines.flow.combine(
         appPrefs.dnsProviderId,
         appPrefs.upstreamDns
@@ -234,21 +227,6 @@ class SettingsViewModel(
     fun setDnsResponseType(responseType: String) {
         viewModelScope.launch {
             appPrefs.setDnsResponseType(responseType)
-            requestVpnRestart()
-        }
-    }
-
-    fun setSafeSearchEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            appPrefs.setSafeSearchEnabled(enabled)
-            requestVpnRestart()
-        }
-    }
-
-
-    fun setYoutubeRestrictedMode(enabled: Boolean) {
-        viewModelScope.launch {
-            appPrefs.setYoutubeRestrictedMode(enabled)
             requestVpnRestart()
         }
     }

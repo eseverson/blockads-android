@@ -18,13 +18,9 @@ import app.pwhs.blockads.data.datastore.AppPreferences
 @Composable
 fun ProtectionSection(
     autoReconnect: Boolean,
-    safeSearchEnabled: Boolean,
-    youtubeRestrictedMode: Boolean,
     dnsResponseType: String,
     upstreamDNS: String,
     onSetAutoReconnect: (Boolean) -> Unit,
-    onSetSafeSearchEnabled: (Boolean) -> Unit,
-    onSetYoutubeRestrictedMode: (Boolean) -> Unit,
     onShowDnsResponseTypeDialog: () -> Unit,
     onNavigateToDNSProvider: () -> Unit,
     modifier: Modifier = Modifier
@@ -76,29 +72,6 @@ fun ProtectionSection(
                     onCheckedChange = onSetAutoReconnect
                 )
 
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor)
-
-                // 4. Safe Search
-                SettingsToggleItem(
-                    iconPainter = painterResource(R.drawable.ic_settings_safesearch),
-                    iconTint = Color(0xFF059669),
-                    title = stringResource(R.string.settings_safe_search),
-                    subtitle = stringResource(R.string.settings_safe_search_desc),
-                    isChecked = safeSearchEnabled,
-                    onCheckedChange = onSetSafeSearchEnabled
-                )
-
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor)
-
-                // 5. YouTube Restricted
-                SettingsToggleItem(
-                    iconPainter = painterResource(R.drawable.ic_settings_youtube),
-                    iconTint = Color(0xFFE11D48),
-                    title = stringResource(R.string.settings_youtube_restricted),
-                    subtitle = stringResource(R.string.settings_youtube_restricted_desc),
-                    isChecked = youtubeRestrictedMode,
-                    onCheckedChange = onSetYoutubeRestrictedMode
-                )
             }
         }
     }

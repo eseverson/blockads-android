@@ -65,7 +65,7 @@ class VpnSessionFixture(test: TestScope) {
     val config = StartupConfig(
         upstreamDns = "1.1.1.1", fallbackDns = "8.8.8.8", dnsResponseType = "0.0.0.0",
         dnsProtocol = DnsProtocol.PLAIN, dohUrl = "", whitelistedApps = setOf("com.bank"),
-        safeSearchEnabled = false, youtubeRestrictedMode = false, firewallEnabled = false,
+        firewallEnabled = false,
         dnsProviderId = null, firewallManager = null,
     )
 

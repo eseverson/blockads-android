@@ -42,7 +42,6 @@ class GoTunnelAdapterTest {
         f.adapter.configureDns("doh", "1.1.1.1", "8.8.8.8", "https://dns.test/q")
         f.adapter.setBlockResponseType("NXDOMAIN")
         f.adapter.setSplitDNSZones("lan,internal")
-        f.adapter.configureSafeSearch(safeSearchEnabled = true, youtubeRestricted = false)
         f.adapter.setUseTcpStack(true)
         f.adapter.setConnLogEnabled(false)
         every { f.engine.stats } returns "{}"
@@ -50,8 +49,6 @@ class GoTunnelAdapterTest {
         verify { f.engine.setDNS("doh", "1.1.1.1", "8.8.8.8", "https://dns.test/q") }
         verify { f.engine.setBlockResponseType("NXDOMAIN") }
         verify { f.engine.setSplitDNSZones("lan,internal") }
-        verify { f.engine.setSafeSearch(true) }
-        verify { f.engine.setYouTubeRestricted(false) }
         verify { f.engine.setUseTcpStack(true) }
         verify { f.engine.setConnLogEnabled(false) }
         assertEquals("{}", f.adapter.getStats())

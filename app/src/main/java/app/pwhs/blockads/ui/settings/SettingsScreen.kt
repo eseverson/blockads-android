@@ -65,9 +65,7 @@ fun SettingsScreen(
     val routingMode by viewModel.routingMode.collectAsStateWithLifecycle()
     val excludeLan by viewModel.excludeLan.collectAsStateWithLifecycle()
     val dnsResponseType by viewModel.dnsResponseType.collectAsStateWithLifecycle()
-    val safeSearchEnabled by viewModel.safeSearchEnabled.collectAsStateWithLifecycle()
 
-    val youtubeRestrictedMode by viewModel.youtubeRestrictedMode.collectAsStateWithLifecycle()
     val upstreamDNS by viewModel.upstreamDns.collectAsStateWithLifecycle()
 
     var showDnsResponseTypeDialog by remember { mutableStateOf(false) }
@@ -110,13 +108,9 @@ fun SettingsScreen(
             // ── Protection & Connection ──────────────────────────
             ProtectionSection(
                 autoReconnect = autoReconnect,
-                safeSearchEnabled = safeSearchEnabled,
-                youtubeRestrictedMode = youtubeRestrictedMode,
                 dnsResponseType = dnsResponseType,
                 upstreamDNS = upstreamDNS,
                 onSetAutoReconnect = { viewModel.setAutoReconnect(it) },
-                onSetSafeSearchEnabled = { viewModel.setSafeSearchEnabled(it) },
-                onSetYoutubeRestrictedMode = { viewModel.setYoutubeRestrictedMode(it) },
                 onShowDnsResponseTypeDialog = { showDnsResponseTypeDialog = true },
                 onNavigateToDNSProvider = onNavigateToDNSProvider
             )

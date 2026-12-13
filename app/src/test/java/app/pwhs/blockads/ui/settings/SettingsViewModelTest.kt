@@ -90,16 +90,12 @@ class SettingsViewModelTest {
         val vm = newVm()
         vm.setExcludeLan(true)
         vm.setDnsResponseType(AppPreferences.DNS_RESPONSE_CUSTOM_IP)
-        vm.setSafeSearchEnabled(true)
-        vm.setYoutubeRestrictedMode(true)
 
         coVerify {
             appPrefs.setExcludeLan(true)
             appPrefs.setDnsResponseType(AppPreferences.DNS_RESPONSE_CUSTOM_IP)
-            appPrefs.setSafeSearchEnabled(true)
-            appPrefs.setYoutubeRestrictedMode(true)
         }
-        verify(exactly = 4) { ServiceController.requestRestart(any()) }
+        verify(exactly = 2) { ServiceController.requestRestart(any()) }
     }
 
     @Test

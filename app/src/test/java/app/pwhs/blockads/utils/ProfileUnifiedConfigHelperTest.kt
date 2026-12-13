@@ -51,15 +51,14 @@ class ProfileUnifiedConfigHelperTest {
             whitelistedApps = whitelistedApps,
             firewallRules = firewallRules,
             autoReconnect = true,
-            safeSearchEnabled = true,
-            youtubeRestrictedMode = false,
             firewallEnabled = true
         )
 
         // Verify sections
         assertTrue(conf.contains("[general]"))
         assertTrue(conf.contains("auto_reconnect = true"))
-        assertTrue(conf.contains("safe_search = true"))
+        assertFalse(conf.contains("safe_search"))
+        assertFalse(conf.contains("youtube_restricted"))
         assertTrue(conf.contains("firewall_enabled = true"))
 
         assertTrue(conf.contains("[dns]"))
@@ -83,7 +82,6 @@ class ProfileUnifiedConfigHelperTest {
         // Test parsers
         val general = ProfileUnifiedConfigHelper.parseGeneralSettings(conf)
         assertEquals("true", general["auto_reconnect"])
-        assertEquals("true", general["safe_search"])
 
         val parsedApps = ProfileUnifiedConfigHelper.parseAppWhitelist(conf)
         assertTrue(parsedApps.contains("com.android.chrome"))

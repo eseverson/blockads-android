@@ -87,8 +87,6 @@ class AppPreferencesTest {
             assertTrue(autoUpdateWifiOnly.first())
             assertEquals(AppPreferences.NOTIFICATION_SILENT, autoUpdateNotification.first())
             assertEquals(AppPreferences.PROTECTION_STANDARD, protectionLevel.first())
-            assertFalse(safeSearchEnabled.first())
-            assertFalse(youtubeRestrictedMode.first())
             assertEquals(AppPreferences.ROUTING_MODE_DIRECT, routingMode.first())
             assertTrue(wgProfiles.first().isEmpty())
             assertNull(wgActiveProfileId.first())
@@ -126,8 +124,6 @@ class AppPreferencesTest {
             setAutoUpdateWifiOnly(false)
             setAutoUpdateNotification(AppPreferences.NOTIFICATION_NORMAL)
             setProtectionLevel(AppPreferences.PROTECTION_BASIC)
-            setSafeSearchEnabled(true)
-            setYoutubeRestrictedMode(true)
             setExcludeLan(true)
             setAllowAppBypass(true)
 
@@ -155,8 +151,6 @@ class AppPreferencesTest {
             assertFalse(autoUpdateWifiOnly.first())
             assertEquals(AppPreferences.NOTIFICATION_NORMAL, autoUpdateNotification.first())
             assertEquals(AppPreferences.PROTECTION_BASIC, protectionLevel.first())
-            assertTrue(safeSearchEnabled.first())
-            assertTrue(youtubeRestrictedMode.first())
             assertTrue(excludeLan.first())
             assertTrue(allowAppBypass.first())
         }
@@ -186,7 +180,6 @@ class AppPreferencesTest {
             setOnboardingCompleted(true)
             setVpnEnabled(true)
             setUpstreamDns("1.1.1.1")
-            setSafeSearchEnabled(true)
             setAutoReconnect(false)
             setRoutingMode(AppPreferences.ROUTING_MODE_ROOT)
 
@@ -198,7 +191,6 @@ class AppPreferencesTest {
 
             // reset to defaults
             assertEquals(AppPreferences.DEFAULT_UPSTREAM_DNS, upstreamDns.first())
-            assertFalse(safeSearchEnabled.first())
             assertTrue(autoReconnect.first())
             assertEquals(AppPreferences.ROUTING_MODE_DIRECT, routingMode.first())
             assertEquals(AppPreferences.ROUTING_MODE_DIRECT, directBoot.routingMode)

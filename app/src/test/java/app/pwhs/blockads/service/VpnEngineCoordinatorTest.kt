@@ -45,8 +45,6 @@ class VpnEngineCoordinatorTest {
         every { dnsResponseType } returns flowOf("NXDOMAIN")
         every { dnsProtocol } returns flowOf(DnsProtocol.DOH)
         every { dohUrl } returns flowOf("https://dns.test/q")
-        every { safeSearchEnabled } returns flowOf(true)
-        every { youtubeRestrictedMode } returns flowOf(false)
         every { firewallEnabled } answers { flowOf(this@VpnEngineCoordinatorTest.firewallEnabled) }
         every { dnsProviderId } answers { flowOf(providerId) }
         every { odohRelayUrl } returns flowOf("")
@@ -92,7 +90,7 @@ class VpnEngineCoordinatorTest {
 
     private fun config(providerId: String? = "cloudflare") = StartupConfig(
         upstreamDns = "1.1.1.1", fallbackDns = "9.9.9.9", dnsResponseType = "REFUSED", dnsProtocol = DnsProtocol.DOT,
-        dohUrl = "", whitelistedApps = emptySet(), safeSearchEnabled = false, youtubeRestrictedMode = true,
+        dohUrl = "", whitelistedApps = emptySet(),
         firewallEnabled = false, dnsProviderId = providerId, firewallManager = null,
         odohRelayUrl = ""
     )
@@ -124,11 +122,10 @@ class VpnEngineCoordinatorTest {
     }
 
     @Test
-    fun `engine gets the configured DNS, block response, safe search and split zones`() = runTest {
+    fun `engine gets the configured DNS, block response and split zones`() = runTest {
         coordinator.configureEngine(adapter, config())
         verify { adapter.configureDns("DOT", "1.1.1.1", "9.9.9.9", "", "") }
         verify { adapter.setBlockResponseType("REFUSED") }
-        verify { adapter.configureSafeSearch(false, true) }
         verify { adapter.setSplitDNSZones("lan") }
         verify { adapter.setPreferredIPType("auto") }
     }
@@ -199,7 +196,7 @@ class VpnEngineCoordinatorTest {
         val odohConfig = StartupConfig(
             upstreamDns = "1.1.1.1", fallbackDns = "9.9.9.9", dnsResponseType = "REFUSED",
             dnsProtocol = DnsProtocol.ODOH, dohUrl = "https://odoh.cloudflare-dns.com/dns-query",
-            whitelistedApps = emptySet(), safeSearchEnabled = false, youtubeRestrictedMode = false,
+            whitelistedApps = emptySet(),
             firewallEnabled = false, dnsProviderId = "custom", firewallManager = null,
             odohRelayUrl = "https://odoh-relay.edgecompute.app/"
         )

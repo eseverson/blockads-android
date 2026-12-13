@@ -68,8 +68,6 @@ class AdBlockVpnServiceShellTest {
         every { dnsProtocol } returns flowOf(DnsProtocol.PLAIN)
         every { dohUrl } returns flowOf("")
         every { odohRelayUrl } returns flowOf("")
-        every { safeSearchEnabled } returns flowOf(false)
-        every { youtubeRestrictedMode } returns flowOf(false)
         every { firewallEnabled } returns flowOf(false)
         every { dnsProviderId } returns flowOf("cloudflare")
         every { splitDnsZones } returns flowOf("")

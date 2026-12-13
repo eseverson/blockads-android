@@ -20,8 +20,6 @@ class FilterPreferences(private val dataStore: DataStore<Preferences>) {
         val KEY_AUTO_UPDATE_WIFI_ONLY = booleanPreferencesKey("auto_update_wifi_only")
         val KEY_AUTO_UPDATE_NOTIFICATION = stringPreferencesKey("auto_update_notification")
         val KEY_PROTECTION_LEVEL = stringPreferencesKey("protection_level")
-        val KEY_SAFE_SEARCH_ENABLED = booleanPreferencesKey("safe_search_enabled")
-        val KEY_YOUTUBE_RESTRICTED_MODE = booleanPreferencesKey("youtube_restricted_mode")
         val KEY_STARRED_FILTER_URLS = stringSetPreferencesKey("starred_filter_urls")
         val KEY_GEOIP_CUSTOM_URL = stringPreferencesKey("geoip_custom_url")
         val KEY_GEOIP_AUTO_UPDATE = booleanPreferencesKey("geoip_auto_update")
@@ -57,8 +55,6 @@ class FilterPreferences(private val dataStore: DataStore<Preferences>) {
             prefs.remove(KEY_AUTO_UPDATE_WIFI_ONLY)
             prefs.remove(KEY_AUTO_UPDATE_NOTIFICATION)
             prefs.remove(KEY_PROTECTION_LEVEL)
-            prefs.remove(KEY_SAFE_SEARCH_ENABLED)
-            prefs.remove(KEY_YOUTUBE_RESTRICTED_MODE)
             prefs.remove(KEY_STARRED_FILTER_URLS)
             prefs.remove(KEY_GEOIP_CUSTOM_URL)
             prefs.remove(KEY_GEOIP_AUTO_UPDATE)
@@ -89,14 +85,6 @@ class FilterPreferences(private val dataStore: DataStore<Preferences>) {
 
     val protectionLevel: Flow<String> = dataStore.data.map { prefs ->
         prefs[KEY_PROTECTION_LEVEL] ?: PROTECTION_STANDARD
-    }
-
-    val safeSearchEnabled: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_SAFE_SEARCH_ENABLED] ?: false
-    }
-
-    val youtubeRestrictedMode: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_YOUTUBE_RESTRICTED_MODE] ?: false
     }
 
     val filterBuildMode: Flow<String> = dataStore.data.map { prefs ->
@@ -145,18 +133,6 @@ class FilterPreferences(private val dataStore: DataStore<Preferences>) {
     suspend fun setProtectionLevel(level: String) {
         dataStore.edit { prefs ->
             prefs[KEY_PROTECTION_LEVEL] = level
-        }
-    }
-
-    suspend fun setSafeSearchEnabled(enabled: Boolean) {
-        dataStore.edit { prefs ->
-            prefs[KEY_SAFE_SEARCH_ENABLED] = enabled
-        }
-    }
-
-    suspend fun setYoutubeRestrictedMode(enabled: Boolean) {
-        dataStore.edit { prefs ->
-            prefs[KEY_YOUTUBE_RESTRICTED_MODE] = enabled
         }
     }
 

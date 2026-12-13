@@ -76,11 +76,6 @@ class GoTunnelAdapter(
 
     fun setSplitDNSZones(zones: String) = engine.setSplitDNSZones(zones)
 
-    fun configureSafeSearch(safeSearchEnabled: Boolean, youtubeRestricted: Boolean) {
-        engine.setSafeSearch(safeSearchEnabled)
-        engine.setYouTubeRestricted(youtubeRestricted)
-    }
-
     fun setPreferredIPType(type: String) = engine.setPreferredIPType(type)
 
     fun setUseTcpStack(enabled: Boolean) = engine.setUseTcpStack(enabled)

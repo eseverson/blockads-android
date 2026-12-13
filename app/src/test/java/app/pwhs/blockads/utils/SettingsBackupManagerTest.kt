@@ -48,8 +48,6 @@ class SettingsBackupManagerTest {
         coEvery { appPrefs.upstreamDns } returns flowOf("1.1.1.1")
         coEvery { appPrefs.fallbackDns } returns flowOf("8.8.8.8")
         coEvery { appPrefs.autoReconnect } returns flowOf(true)
-        coEvery { appPrefs.safeSearchEnabled } returns flowOf(false)
-        coEvery { appPrefs.youtubeRestrictedMode } returns flowOf(false)
         coEvery { appPrefs.firewallEnabled } returns flowOf(false)
         coEvery { appPrefs.dnsProviderId } returns flowOf("cloudflare")
         coEvery { whitelistDomainDao.getAll() } returns flowOf(emptyList())

@@ -123,8 +123,6 @@ class AppPreferences internal constructor(
     val autoUpdateWifiOnly: Flow<Boolean> get() = filter.autoUpdateWifiOnly
     val autoUpdateNotification: Flow<String> get() = filter.autoUpdateNotification
     val protectionLevel: Flow<String> get() = filter.protectionLevel
-    val safeSearchEnabled: Flow<Boolean> get() = filter.safeSearchEnabled
-    val youtubeRestrictedMode: Flow<Boolean> get() = filter.youtubeRestrictedMode
     val geoIpCustomUrl: Flow<String> get() = filter.geoIpCustomUrl
     val geoIpAutoUpdate: Flow<Boolean> get() = filter.geoIpAutoUpdate
     val filterBuildMode: Flow<String> get() = filter.filterBuildMode
@@ -195,8 +193,6 @@ class AppPreferences internal constructor(
     suspend fun setAutoUpdateWifiOnly(wifiOnly: Boolean) = filter.setAutoUpdateWifiOnly(wifiOnly)
     suspend fun setAutoUpdateNotification(type: String) = filter.setAutoUpdateNotification(type)
     suspend fun setProtectionLevel(level: String) = filter.setProtectionLevel(level)
-    suspend fun setSafeSearchEnabled(enabled: Boolean) = filter.setSafeSearchEnabled(enabled)
-    suspend fun setYoutubeRestrictedMode(enabled: Boolean) = filter.setYoutubeRestrictedMode(enabled)
     suspend fun setGeoIpCustomUrl(url: String) = filter.setGeoIpCustomUrl(url)
     suspend fun setGeoIpAutoUpdate(enabled: Boolean) = filter.setGeoIpAutoUpdate(enabled)
     suspend fun setFilterBuildMode(mode: String) = filter.setFilterBuildMode(mode)

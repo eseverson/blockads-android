@@ -51,8 +51,6 @@ class SettingsBackupManager(
         val whitelistedApps = appPrefs.getWhitelistedAppsSnapshot()
         val firewallRules = firewallRuleDao.getEnabledRules()
         val autoReconnect = appPrefs.autoReconnect.first()
-        val safeSearch = appPrefs.safeSearchEnabled.first()
-        val youtubeRestricted = appPrefs.youtubeRestrictedMode.first()
         val firewallEnabled = appPrefs.firewallEnabled.first()
 
         val fullActiveContent = ProfileUnifiedConfigHelper.generateFullProfile(
@@ -64,8 +62,6 @@ class SettingsBackupManager(
             whitelistedApps = whitelistedApps,
             firewallRules = firewallRules,
             autoReconnect = autoReconnect,
-            safeSearchEnabled = safeSearch,
-            youtubeRestrictedMode = youtubeRestricted,
             firewallEnabled = firewallEnabled
         )
 
@@ -203,8 +199,6 @@ class SettingsBackupManager(
         appPrefs.setUpstreamDns(backup.upstreamDns)
         appPrefs.setFallbackDns(backup.fallbackDns)
         appPrefs.setAutoReconnect(backup.autoReconnect)
-        appPrefs.setSafeSearchEnabled(backup.safeSearchEnabled)
-        appPrefs.setYoutubeRestrictedMode(backup.youtubeRestrictedMode)
         appPrefs.setFirewallEnabled(backup.firewallEnabled)
 
         backup.filterLists.forEach { f ->

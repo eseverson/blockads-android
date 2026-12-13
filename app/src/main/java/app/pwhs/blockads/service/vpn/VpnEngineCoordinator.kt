@@ -31,8 +31,6 @@ data class StartupConfig(
     val dnsProtocol: DnsProtocol,
     val dohUrl: String,
     val whitelistedApps: Set<String>,
-    val safeSearchEnabled: Boolean,
-    val youtubeRestrictedMode: Boolean,
     val firewallEnabled: Boolean,
     val dnsProviderId: String?,
     val firewallManager: FirewallManager?,
@@ -62,8 +60,6 @@ class VpnEngineCoordinator(
             val d4 = async { appPrefs.dnsProtocol.first() }
             val d5 = async { appPrefs.dohUrl.first() }
             val d6 = async { appPrefs.getWhitelistedAppsSnapshot() }
-            val d7 = async { appPrefs.safeSearchEnabled.first() }
-            val d8 = async { appPrefs.youtubeRestrictedMode.first() }
             val d9 = async { appPrefs.firewallEnabled.first() }
             val d10 = async { appPrefs.dnsProviderId.first() }
             val d11 = async { appPrefs.odohRelayUrl.first() }
@@ -85,8 +81,6 @@ class VpnEngineCoordinator(
                 dnsProtocol = d4.await(),
                 dohUrl = d5.await(),
                 whitelistedApps = d6.await(),
-                safeSearchEnabled = d7.await(),
-                youtubeRestrictedMode = d8.await(),
                 firewallEnabled = firewallEnabled,
                 dnsProviderId = d10.await(),
                 firewallManager = fwManager,
@@ -118,7 +112,6 @@ class VpnEngineCoordinator(
             odohRelayUrl = config.odohRelayUrl
         )
         goTunnelAdapter.setBlockResponseType(config.dnsResponseType)
-        goTunnelAdapter.configureSafeSearch(config.safeSearchEnabled, config.youtubeRestrictedMode)
 
         val splitDnsZones = appPrefs.splitDnsZones.first()
         goTunnelAdapter.setSplitDNSZones(splitDnsZones)

@@ -30,8 +30,6 @@ object ProfileUnifiedConfigHelper {
         whitelistedApps: Set<String> = emptySet(),
         firewallRules: List<FirewallRule> = emptyList(),
         autoReconnect: Boolean = true,
-        safeSearchEnabled: Boolean = false,
-        youtubeRestrictedMode: Boolean = false,
         firewallEnabled: Boolean = false
     ): String {
         val sb = StringBuilder()
@@ -43,8 +41,6 @@ object ProfileUnifiedConfigHelper {
         sb.appendLine("[general]")
         sb.appendLine("dns_exclusion_list = *.local, localhost, *.lan")
         sb.appendLine("auto_reconnect = $autoReconnect")
-        sb.appendLine("safe_search = $safeSearchEnabled")
-        sb.appendLine("youtube_restricted = $youtubeRestrictedMode")
         sb.appendLine("firewall_enabled = $firewallEnabled")
         sb.appendLine()
 
@@ -268,8 +264,6 @@ object ProfileUnifiedConfigHelper {
         // 1. General settings
         val general = parseGeneralSettings(content)
         general["auto_reconnect"]?.toBooleanStrictOrNull()?.let { appPrefs.setAutoReconnect(it) }
-        general["safe_search"]?.toBooleanStrictOrNull()?.let { appPrefs.setSafeSearchEnabled(it) }
-        general["youtube_restricted"]?.toBooleanStrictOrNull()?.let { appPrefs.setYoutubeRestrictedMode(it) }
         general["firewall_enabled"]?.toBooleanStrictOrNull()?.let { appPrefs.setFirewallEnabled(it) }
 
         // 2. DNS servers
