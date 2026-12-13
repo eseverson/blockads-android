@@ -59,7 +59,7 @@ jobs:
             gradle-linux-
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           packages: platform-tools platforms;android-36 ndk;${{ env.NDK_VERSION }}
 
