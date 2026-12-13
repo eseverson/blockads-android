@@ -91,6 +91,12 @@ class DnsLogExporterTest {
     }
 
     @Test
+    fun `escapeCsv neutralizes a leading tab or carriage return`() {
+        assertEquals("'\t=1+1", DnsLogExporter.escapeCsv("\t=1+1"))
+        assertEquals("\"'\r=1+1\"", DnsLogExporter.escapeCsv("\r=1+1"))
+    }
+
+    @Test
     fun `defaults are populated when fields are blank`() {
         val entry = DnsLogEntry(
             id = 2,

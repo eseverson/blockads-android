@@ -51,8 +51,9 @@ object DnsLogExporter {
      */
     fun escapeCsv(value: String): String {
         var sanitized = value
-        // Neutralize spreadsheet formula prefixes (=, +, -, @) to prevent formula execution
+        // Neutralize spreadsheet formula prefixes (=, +, -, @, tab, CR) to prevent formula execution
         if (sanitized.startsWith("=") || sanitized.startsWith("+") || sanitized.startsWith("@") ||
+            sanitized.startsWith("\t") || sanitized.startsWith("\r") ||
             (sanitized.startsWith("-") && sanitized.length > 1 && !sanitized.substring(1).all { it.isDigit() || it == '.' })
         ) {
             sanitized = "'$sanitized"
