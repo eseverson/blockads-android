@@ -19,9 +19,7 @@ import app.pwhs.blockads.ui.MainDispatcherRule
 import app.pwhs.blockads.ui.event.UiEvent
 import app.pwhs.blockads.ui.keepHot
 import app.pwhs.blockads.ui.settle
-import app.pwhs.blockads.utils.CrashReportingManager
 import app.pwhs.blockads.worker.ConfigUpdateScheduler
-import app.pwhs.blockads.worker.DailySummaryScheduler
 import app.pwhs.blockads.worker.FilterUpdateScheduler
 import io.mockk.Runs
 import io.mockk.coEvery
@@ -61,13 +59,10 @@ class SettingsViewModelTest {
 
     @Before
     fun setUp() {
-        mockkObject(ServiceController, FilterUpdateScheduler, ConfigUpdateScheduler, DailySummaryScheduler, CrashReportingManager, IptablesManager)
+        mockkObject(ServiceController, FilterUpdateScheduler, ConfigUpdateScheduler, IptablesManager)
         every { ServiceController.requestRestart(any()) } just Runs
         coEvery { FilterUpdateScheduler.scheduleFilterUpdate(any(), any()) } just Runs
         coEvery { ConfigUpdateScheduler.scheduleConfigUpdate(any(), any()) } just Runs
-        every { DailySummaryScheduler.scheduleDailySummary(any()) } just Runs
-        every { DailySummaryScheduler.cancelDailySummary(any()) } just Runs
-        every { CrashReportingManager.toggleSentry(any(), any()) } just Runs
     }
 
     @After
@@ -112,13 +107,11 @@ class SettingsViewModelTest {
         val vm = newVm()
         vm.setAutoReconnect(false)
         vm.setHideFromRecents(true)
-        vm.setMilestoneNotificationsEnabled(false)
         vm.setAutoUpdateNotification(AppPreferences.NOTIFICATION_SILENT)
 
         coVerify {
             appPrefs.setAutoReconnect(false)
             appPrefs.setHideFromRecents(true)
-            appPrefs.setMilestoneNotificationsEnabled(false)
             appPrefs.setAutoUpdateNotification(AppPreferences.NOTIFICATION_SILENT)
         }
         verify(exactly = 0) { ServiceController.requestRestart(any()) }
@@ -138,23 +131,6 @@ class SettingsViewModelTest {
             appPrefs.setAutoUpdateWifiOnly(false)
         }
         coVerify(exactly = 3) { FilterUpdateScheduler.scheduleFilterUpdate(any(), appPrefs) }
-    }
-
-    @Test
-    fun `daily summary toggle schedules or cancels the worker`() {
-        val vm = newVm()
-        vm.setDailySummaryEnabled(true)
-        verify(exactly = 1) { DailySummaryScheduler.scheduleDailySummary(any()) }
-
-        vm.setDailySummaryEnabled(false)
-        verify(exactly = 1) { DailySummaryScheduler.cancelDailySummary(any()) }
-    }
-
-    @Test
-    fun `crash reporting toggle persists and applies to Sentry`() {
-        newVm().setCrashReportingEnabled(true)
-        coVerify { appPrefs.setCrashReportingEnabled(true) }
-        verify { CrashReportingManager.toggleSentry(any(), true) }
     }
 
     @Test
@@ -252,7 +228,5 @@ class SettingsViewModelTest {
         coVerify { appPrefs.resetSettings() }
         verify { ServiceController.requestRestart(any()) }
         coVerify { FilterUpdateScheduler.scheduleFilterUpdate(any(), appPrefs) }
-        verify { DailySummaryScheduler.scheduleDailySummary(any()) }
-        verify { CrashReportingManager.toggleSentry(any(), false) }
     }
 }

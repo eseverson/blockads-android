@@ -1,5 +1,3 @@
-import java.security.MessageDigest
-
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 plugins {
     alias(libs.plugins.android.application) apply false
@@ -8,15 +6,12 @@ plugins {
     alias(libs.plugins.kotlin.serialization) apply false
 }
 
-// The Go tunnel ships as a prebuilt AAR resolved from GitHub Releases (see
-// settings.gradle.kts). -Ptunnel.source=local builds it from tunnel/ with
-// gomobile instead, which is what CI does. -Ptunnel.source=prebuilt consumes an
-// aar the caller already put at build/tunnel/tunnel.aar without rebuilding it,
-// which is what the F-Droid recipe does: it runs gomobile itself, under its own
-// GOPATH, and those exports do not reach this Gradle process.
+// The Go tunnel is built from tunnel/ with gomobile by :buildGoTunnel, which runs
+// before every app build. -Ptunnel.source=prebuilt consumes an aar the caller
+// already put at build/tunnel/tunnel.aar without rebuilding it.
 //
 // :app and :blockadstv pick their tunnel dependency the same way; keep the two
-// in step with the branches below.
+// in step.
 
 val tunnelAarOutput: Provider<RegularFile> = layout.buildDirectory.file("tunnel/tunnel.aar")
 
@@ -49,59 +44,4 @@ tasks.register<Exec>("buildGoTunnel") {
         aar.parentFile.absolutePath,
         aar.absolutePath
     )
-}
-
-// Resolved on its own so the checksum can be checked without running the rest of
-// the Android build — `./gradlew verifyTunnelAar` is enough.
-val tunnelAar: Configuration by configurations.creating {
-    isCanBeConsumed = false
-    isCanBeResolved = true
-    isTransitive = false
-}
-
-dependencies {
-    tunnelAar(libs.tunnel) {
-        // No Ivy/Maven metadata on a release asset, so name the artifact
-        // explicitly; otherwise Gradle looks for tunnel-<version>.jar.
-        artifact {
-            name = "tunnel"
-            type = "aar"
-            extension = "aar"
-        }
-    }
-}
-
-tasks.register("verifyTunnelAar") {
-    description = "Verifies the downloaded tunnel.aar against the pinned checksum."
-    group = "verification"
-
-    val resolved = tunnelAar.incoming.artifacts.resolvedArtifacts.map { it.single().file }
-    val pinFile = layout.projectDirectory.file("gradle/tunnel.aar.sha256")
-    val version = libs.versions.tunnel.get()
-
-    inputs.file(pinFile).withPropertyName("pinnedChecksum")
-    inputs.files(tunnelAar).withPropertyName("tunnelAar")
-
-    doLast {
-        val expected = pinFile.asFile.readText().trim().substringBefore(' ')
-        val aar = resolved.get()
-        val actual = MessageDigest.getInstance("SHA-256")
-            .digest(aar.readBytes())
-            .joinToString("") { "%02x".format(it) }
-
-        if (actual != expected) {
-            throw GradleException(
-                """
-                tunnel.aar checksum mismatch for app.pwhs:tunnel:$version
-                  expected $expected
-                  actual   $actual
-                  file     $aar
-
-                Either the published release asset was replaced, or
-                gradle/tunnel.aar.sha256 is stale. Do not ignore this.
-                """.trimIndent()
-            )
-        }
-        logger.lifecycle("tunnel.aar $version verified ($expected)")
-    }
 }

@@ -14,9 +14,7 @@ import app.pwhs.blockads.ui.filter.FilterSetupViewModel
 import app.pwhs.blockads.ui.home.HomeViewModel
 import app.pwhs.blockads.ui.logs.LogViewModel
 import app.pwhs.blockads.ui.onboarding.OnboardingViewModel
-import app.pwhs.blockads.ui.appearance.AppearanceViewModel
 import app.pwhs.blockads.ui.settings.SettingsViewModel
-import app.pwhs.blockads.ui.statistics.StatisticsViewModel
 import app.pwhs.blockads.ui.appmanagement.AppManagementViewModel
 import app.pwhs.blockads.ui.domainrules.DomainRulesViewModel
 import app.pwhs.blockads.ui.firewall.FirewallViewModel
@@ -81,7 +79,6 @@ val appModule = module {
     single { get<AppDatabase>().customDnsRuleDao() }
     single { get<AppDatabase>().configDao() }
     single { get<AppDatabase>().firewallRuleDao() }
-    single { get<AppDatabase>().elementRuleDao() }
 
     // Preferences
     single { AppPreferences(androidContext()) }
@@ -108,16 +105,11 @@ val appModule = module {
         )
     }
 
-    // Browser Dynamic Rules & Search Suggestions
-    single { app.pwhs.blockads.ui.browser.rules.BrowserRuleStorage(androidContext()) }
-    single<app.pwhs.blockads.ui.browser.rules.BrowserRuleRepository> {
-        app.pwhs.blockads.ui.browser.rules.BrowserRuleRepositoryImpl(
+    // Over-the-air rule package for the tunnel's cosmetic and HTTPS filtering
+    single { app.pwhs.blockads.data.rules.BrowserRuleStorage(androidContext()) }
+    single<app.pwhs.blockads.data.rules.BrowserRuleRepository> {
+        app.pwhs.blockads.data.rules.BrowserRuleRepositoryImpl(
             storage = get(),
-            client = get()
-        )
-    }
-    single<app.pwhs.blockads.ui.browser.data.SearchSuggestionRepository> {
-        app.pwhs.blockads.ui.browser.data.SearchSuggestionRepositoryImpl(
             client = get()
         )
     }
@@ -136,13 +128,9 @@ val appModule = module {
             context = androidContext(),
             appPrefs = get(),
             dnsLogDao = get(),
-            filterRepo = get(),
-            filterListDao = get(),
-            whitelistDomainDao = get(),
-            customDnsRuleDao = get()
+            filterRepo = get()
         )
     }
-    viewModel { StatisticsViewModel(dnsLogDao = get(), filterListDao = get()) }
     viewModel {
         LogViewModel(
             dnsLogDao = get(),
@@ -232,12 +220,6 @@ val appModule = module {
         )
     }
     viewModel {
-        AppearanceViewModel(
-            appPrefs = get(),
-            application = androidApplication()
-        )
-    }
-    viewModel {
         SplashViewModel(
             appPrefs = get(),
         )
@@ -288,20 +270,6 @@ val appModule = module {
         )
     }
     viewModel {
-        app.pwhs.blockads.ui.browser.BrowserViewModel(
-            application = androidApplication(),
-            ruleRepository = get(),
-            suggestionRepository = get(),
-            elementRuleDao = get()
-        )
-    }
-    viewModel {
-        app.pwhs.blockads.ui.browser.elementrules.ElementRulesViewModel(
-            application = androidApplication(),
-            elementRuleDao = get()
-        )
-    }
-    viewModel {
         app.pwhs.blockads.ui.settings.geoip.GeoIpViewModel(
             application = androidApplication(),
             geoIpManager = get(),
@@ -319,11 +287,6 @@ val appModule = module {
     viewModel {
         app.pwhs.blockads.ui.dnsprovider.leak.DnsLeakTestViewModel(
             dnsLeakRepository = get()
-        )
-    }
-    viewModel {
-        app.pwhs.blockads.ui.tailscale.TailscaleViewModel(
-            application = androidApplication()
         )
     }
 }

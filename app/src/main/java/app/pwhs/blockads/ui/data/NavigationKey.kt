@@ -29,9 +29,6 @@ data object DnsProviderKey : NavKey
 data object SettingsKey : NavKey
 
 @Serializable
-data object StatisticsKey : NavKey
-
-@Serializable
 data class LogsKey(
     val filterStatus: LogFilterStatus = LogFilterStatus.ALL,
     val searchQuery: String = ""
@@ -50,16 +47,10 @@ data object AppManagementKey : NavKey
 data object TrustedNetworksKey : NavKey
 
 @Serializable
-data object AppearanceKey : NavKey
-
-@Serializable
 data object DomainRulesKey : NavKey
 
 @Serializable
 data object WireGuardImportKey : NavKey
-
-@Serializable
-data object ProxyVpnKey : NavKey
 
 @Serializable
 data class WireGuardEditKey(val profileId: String) : NavKey
@@ -71,12 +62,6 @@ data class ProxyEditKey(val profileId: String? = null) : NavKey
 data object HttpsFilteringKey : NavKey
 
 @Serializable
-data class BrowserKey(val initialUrl: String = "https://m.youtube.com") : NavKey
-
-@Serializable
-data object ElementRulesKey : NavKey
-
-@Serializable
 data object CertInstallationWizardKey : NavKey
 
 @Serializable
@@ -84,6 +69,3 @@ data object GeoIpKey : NavKey
 
 @Serializable
 data object VpnSettingsKey : NavKey
-
-@Serializable
-data object TailscaleKey : NavKey

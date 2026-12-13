@@ -6,16 +6,13 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.sentry)
     alias(libs.plugins.kover)
 }
 
 // Where the Go tunnel comes from. See the root build file and docs/TUNNEL.md.
-//   unset      the published app.pwhs:tunnel release artifact, checksum-verified
-//   local      built from tunnel/ by :buildGoTunnel
+//   local      (default) built from tunnel/ by :buildGoTunnel
 //   prebuilt   an aar already sitting at build/tunnel/tunnel.aar, used as-is
-val tunnelSource = providers.gradleProperty("tunnel.source").orNull
-val tunnelFromFile = tunnelSource == "local" || tunnelSource == "prebuilt"
+val tunnelSource = providers.gradleProperty("tunnel.source").getOrElse("local")
 
 val syncBrowserRules = tasks.register<Copy>("syncBrowserRules") {
     from(rootProject.file("rules")) {
@@ -28,27 +25,12 @@ tasks.named("preBuild") {
     dependsOn(syncBrowserRules)
 }
 
-// Copy fdroid release APKs to build/outputs/apk/release/ with legacy un-flavored
-// filenames (app-*-release*.apk) so F-Droid AutoUpdateMode and GitHub Release
-// deploy.yml continue to work without requiring changes in fdroiddata.
-val copyFdroidReleaseApks = tasks.register<Copy>("copyFdroidReleaseApks") {
-    from(layout.buildDirectory.dir("outputs/apk/fdroid/release")) {
-        include("*.apk")
-        rename { it.replace("app-fdroid-", "app-") }
-    }
-    into(layout.buildDirectory.dir("outputs/apk/release"))
-}
-
-tasks.matching { it.name == "assembleFdroidRelease" || it.name == "packageFdroidRelease" }.configureEach {
-    finalizedBy(copyFdroidReleaseApks)
-}
-
 when (tunnelSource) {
     "local" -> tasks.named("preBuild") { dependsOn(":buildGoTunnel") }
     // "prebuilt" means the caller already produced the aar, so there is nothing
     // to run first; building it here would just repeat their work.
     "prebuilt" -> Unit
-    else -> tasks.named("preBuild") { dependsOn(":verifyTunnelAar") }
+    else -> throw GradleException("tunnel.source must be local or prebuilt, not '$tunnelSource'")
 }
 
 val isBuildingBundle = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
@@ -70,16 +52,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    flavorDimensions += "distribution"
-    productFlavors {
-        create("fdroid") {
-            dimension = "distribution"
-            buildConfigField("Boolean", "IS_STORE", "false")
-        }
-        create("store") {
-            dimension = "distribution"
-            buildConfigField("Boolean", "IS_STORE", "true")
-        }
+    // English only: also keeps library translations (AndroidX, Material) out of the APK.
+    androidResources {
+        localeFilters += "en"
     }
 
     // Load signing config from key.properties (CI/CD)
@@ -186,13 +161,9 @@ android {
     packaging {
         jniLibs {
             // Disable stripping native libraries to ensure byte-for-byte reproducible builds
-            // across different CI environments (F-Droid vs GitHub Actions).
+            // across different CI environments.
             keepDebugSymbols.add("**/libdatastore_shared_counter.so")
             keepDebugSymbols.add("**/libgojni.so")
-        }
-
-        resources {
-            excludes += "**/sentry-debug-meta.properties"
         }
     }
 }
@@ -210,7 +181,6 @@ ksp {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.browser)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
@@ -237,19 +207,7 @@ dependencies {
     implementation(libs.ktor.client.websockets)
     
     // Go Tunnel backend
-    if (tunnelFromFile) {
-        implementation(files(rootProject.layout.buildDirectory.file("tunnel/tunnel.aar")))
-    } else {
-        implementation(libs.tunnel) {
-            // No Ivy/Maven metadata on a release asset, so name the artifact
-            // explicitly; otherwise Gradle looks for tunnel-<version>.jar.
-            artifact {
-                name = "tunnel"
-                type = "aar"
-                extension = "aar"
-            }
-        }
-    }
+    implementation(files(rootProject.layout.buildDirectory.file("tunnel/tunnel.aar")))
 
     implementation(libs.timber)
 
@@ -269,7 +227,6 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
 
     // ComposeCharts
-    implementation(libs.compose.charts)
 
     // libsu — root shell access for iptables mode
     implementation(libs.core)
@@ -278,7 +235,6 @@ dependencies {
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
-    implementation(libs.sentry.android)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
@@ -308,8 +264,7 @@ dependencies {
 kover {
     currentProject {
         createVariant("unit") {
-            add("fdroidDebug")
-            add("storeDebug")
+            add("debug")
         }
     }
     reports {
@@ -320,20 +275,4 @@ kover {
             }
         }
     }
-}
-
-sentry {
-    // Disable Proguard mapping entirely — prevents sentry-debug-meta.properties
-    // from being generated (contains random UUID that breaks reproducible builds)
-    includeProguardMapping = false
-    includeSourceContext = false
-    autoUploadProguardMapping = false
-    autoUploadSourceContext = false
-
-    // Disable instrumentation that causes manifest/UUID changes
-    tracingInstrumentation { enabled = false }
-    autoInstallation { enabled = false }
-
-    // Disable telemetry and dependency reporting that cause non-deterministic builds
-    includeDependenciesReport = false
 }

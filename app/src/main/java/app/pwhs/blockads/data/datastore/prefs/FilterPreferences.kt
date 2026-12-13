@@ -208,13 +208,6 @@ class FilterPreferences(private val dataStore: DataStore<Preferences>) {
         }
     }
 
-    suspend fun removeCustomFilterTag(tag: String) {
-        dataStore.edit { prefs ->
-            val current = prefs[KEY_CUSTOM_FILTER_TAGS] ?: DEFAULT_CUSTOM_TAGS
-            prefs[KEY_CUSTOM_FILTER_TAGS] = current - tag
-        }
-    }
-
     suspend fun reset() {
         dataStore.edit { reset(it) }
     }

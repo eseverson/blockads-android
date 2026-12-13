@@ -61,39 +61,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pwhs.blockads.R
 import app.pwhs.blockads.data.datastore.AppPreferences
 import app.pwhs.blockads.data.repository.FilterListRepository
-import app.pwhs.blockads.ui.home.data.RecentLogFilter
 import app.pwhs.blockads.ui.theme.AccentBlue
 import app.pwhs.blockads.ui.theme.DangerRed
 import app.pwhs.blockads.ui.theme.SecurityOrange
 import app.pwhs.blockads.ui.logs.data.LogFilterStatus
 import app.pwhs.blockads.ui.theme.TextSecondary
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import app.pwhs.blockads.ui.event.UiEventEffect
-import app.pwhs.blockads.ui.home.component.HomeActiveTipCard
-import app.pwhs.blockads.ui.home.component.HomeActivityChart
-import app.pwhs.blockads.ui.home.component.HomeAmbientBackground
 import app.pwhs.blockads.ui.home.component.HomeAppBar
 import app.pwhs.blockads.ui.home.component.HomeBlockRateCard
-import app.pwhs.blockads.ui.home.component.HomeBlockedDomainHandler
-import app.pwhs.blockads.ui.home.component.HomeFeatureTipType
 import app.pwhs.blockads.ui.home.component.HomeStatusHeader
-import app.pwhs.blockads.ui.home.component.MilestoneBottomSheet
-import app.pwhs.blockads.ui.home.component.MiniBarChartDefaults
-import app.pwhs.blockads.ui.home.component.NetworkSpeedSection
 import app.pwhs.blockads.ui.home.component.PowerButton
 import app.pwhs.blockads.ui.home.component.PrivateDnsWarningCard
-import app.pwhs.blockads.ui.home.component.RecentBlockedSection
 import app.pwhs.blockads.ui.home.component.RoutingModeBottomSheet
-import app.pwhs.blockads.ui.home.component.SelectedBlockedDomain
 import app.pwhs.blockads.ui.home.component.StatCard
-import app.pwhs.blockads.ui.home.component.TopBlockedSection
 import app.pwhs.blockads.ui.home.component.VpnRevokedWarningCard
-import app.pwhs.blockads.ui.home.component.isVisible
-import app.pwhs.blockads.ui.home.component.rememberHomeTipState
 import app.pwhs.blockads.utils.AppConstants.AVG_AD_SIZE_KB
 import app.pwhs.blockads.utils.VpnUtils
 import app.pwhs.blockads.utils.formatCount
@@ -111,11 +92,8 @@ fun HomeScreen(
     onShowVpnConflictDialog: () -> Unit = {},
     onRequestVpnPermission: () -> Unit,
     viewModel: HomeViewModel = koinViewModel(),
-    onNavigateToStatisticsScreen: () -> Unit = {},
     onNavigateToLogScreen: (LogFilterStatus) -> Unit = {},
-    onNavigateToLogsWithQuery: (String) -> Unit = {},
-    onNavigateToBrowser: (String) -> Unit = {},
-    onNavigateToFeature: (HomeFeatureTipType) -> Unit = {},
+    onNavigateToProxyVpn: () -> Unit = {},
 ) {
     val vpnEnabled by viewModel.vpnEnabled.collectAsStateWithLifecycle()
     val vpnConnecting by viewModel.vpnConnecting.collectAsStateWithLifecycle()
@@ -125,16 +103,7 @@ fun HomeScreen(
     val totalCount by viewModel.totalCount.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val filterLoadFailed by viewModel.filterLoadFailed.collectAsStateWithLifecycle()
-    val recentBlocked by viewModel.recentBlocked.collectAsStateWithLifecycle()
-    val recentFilter by viewModel.recentFilter.collectAsStateWithLifecycle()
-    val hourlyStats by viewModel.hourlyStats.collectAsStateWithLifecycle()
-    val dailyStats by viewModel.dailyStats.collectAsStateWithLifecycle()
-    val networkSpeed by viewModel.networkSpeed.collectAsStateWithLifecycle()
-    val milestoneReached by viewModel.milestoneReached.collectAsStateWithLifecycle()
-    val topBlockedDomains by viewModel.topBlockedDomains.collectAsStateWithLifecycle()
     val protectionUptimeMs by viewModel.protectionUptimeMs.collectAsStateWithLifecycle()
-    val securityFilterIds by viewModel.securityFilterIds.collectAsStateWithLifecycle()
-    val whitelistedDomains by viewModel.whitelistedDomains.collectAsStateWithLifecycle()
     val routingMode by viewModel.routingMode.collectAsStateWithLifecycle()
     val privateDnsWarning by viewModel.privateDnsWarning.collectAsStateWithLifecycle()
     val pausedByTrusted by viewModel.pausedByTrusted.collectAsStateWithLifecycle()
@@ -144,7 +113,6 @@ fun HomeScreen(
     val showTrustedPause = pausedByTrusted && !vpnEnabled && !vpnConnecting && !vpnStopping
     val showRevokedWarning = vpnRevokedByAnotherApp && !vpnEnabled && !vpnConnecting && !vpnStopping
     val context = LocalContext.current
-    var selectedBlockedDomain by remember { mutableStateOf<SelectedBlockedDomain?>(null) }
     var showRoutingModeSheet by rememberSaveable { mutableStateOf(false) }
 
     UiEventEffect(viewModel.events)
@@ -158,13 +126,6 @@ fun HomeScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        HomeAmbientBackground(
-            vpnEnabled = vpnEnabled,
-            vpnConnecting = vpnConnecting,
-            vpnStopping = vpnStopping,
-            modifier = Modifier.fillMaxSize()
-        )
-
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
@@ -172,14 +133,11 @@ fun HomeScreen(
                     isLoading = isLoading,
                     filterLoadFailed = filterLoadFailed,
                     viewModel = viewModel,
-                    onNavigateToStatisticsScreen = onNavigateToStatisticsScreen,
-                    onNavigateToLogScreen = { onNavigateToLogScreen(LogFilterStatus.ALL) },
-                    onNavigateToBrowser = onNavigateToBrowser
+                    onNavigateToLogScreen = { onNavigateToLogScreen(LogFilterStatus.ALL) }
                 )
             }
         ) { innerPadding ->
             val isRootMode = routingMode == AppPreferences.ROUTING_MODE_ROOT
-            val tipState = rememberHomeTipState(viewModel, routingMode, onNavigateToFeature)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -190,7 +148,7 @@ fun HomeScreen(
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 24.dp)
-                        .padding(bottom = if (tipState.isVisible) 100.dp else 24.dp),
+                        .padding(bottom = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Spacer(modifier = Modifier.height(16.dp))
@@ -255,12 +213,6 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(36.dp))
             // Stats cards
-            val totalChartData = remember(hourlyStats) {
-                MiniBarChartDefaults.createSparklineData(hourlyStats, isBlocked = false)
-            }
-            val blockedChartData = remember(hourlyStats) {
-                MiniBarChartDefaults.createSparklineData(hourlyStats, isBlocked = true)
-            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -275,7 +227,6 @@ fun HomeScreen(
                     label = stringResource(R.string.total_queries),
                     value = formatCount(totalCount),
                     color = MaterialTheme.colorScheme.secondary,
-                    chartData = totalChartData,
                     showChevron = true,
                     onClick = { onNavigateToLogScreen(LogFilterStatus.ALL) }
                 )
@@ -287,7 +238,6 @@ fun HomeScreen(
                     label = stringResource(R.string.blocked_queries),
                     value = formatCount(blockedCount),
                     color = DangerRed,
-                    chartData = blockedChartData,
                     showChevron = true,
                     onClick = { onNavigateToLogScreen(LogFilterStatus.BLOCKED) }
                 )
@@ -302,11 +252,6 @@ fun HomeScreen(
                 blockedCount = blockedCount,
                 domainCount = domainCount
             )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Real-time network speed row
-            NetworkSpeedSection(networkSpeed = networkSpeed)
 
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -337,87 +282,8 @@ fun HomeScreen(
                 )
             }
 
-            // Activity Chart with time range selector
-            HomeActivityChart(
-                hourlyStats = hourlyStats,
-                dailyStats = dailyStats
-            )
-
-            // Top blocked domains
-            TopBlockedSection(
-                topBlockedDomains = topBlockedDomains,
-                onDomainClick = { entry ->
-                    selectedBlockedDomain = SelectedBlockedDomain(
-                        domain = entry.domain,
-                        count = entry.count
-                    )
-                }
-            )
-
-            // Recent blocked domains
-            RecentBlockedSection(
-                recentBlocked = recentBlocked,
-                securityFilterIds = securityFilterIds,
-                currentFilter = recentFilter,
-                onFilterChange = { viewModel.setRecentFilter(it) },
-                onViewAllClick = { onNavigateToLogScreen(LogFilterStatus.ALL) },
-                onEntryClick = { entry ->
-                    selectedBlockedDomain = SelectedBlockedDomain(
-                        domain = entry.domain,
-                        appName = entry.appName,
-                        packageName = entry.packageName,
-                        blockedBy = entry.blockedBy,
-                        isBlocked = entry.isBlocked
-                    )
-                }
-            )
-
             Spacer(modifier = Modifier.height(24.dp))
         }
-
-        AnimatedVisibility(
-            visible = tipState.isVisible,
-            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-        ) {
-            HomeActiveTipCard(tipState = tipState)
-        }
-        }
-
-        milestoneReached?.let { milestone ->
-            MilestoneBottomSheet(
-                milestone = milestone,
-                onDismiss = { viewModel.dismissMilestoneDialog(milestone) }
-            )
-        }
-
-        selectedBlockedDomain?.let { target ->
-            val isWhitelisted = whitelistedDomains.contains(target.domain.lowercase())
-            HomeBlockedDomainHandler(
-                target = target,
-                isWhitelisted = isWhitelisted,
-                onDismiss = { selectedBlockedDomain = null },
-                onToggleWhitelist = {
-                    if (isWhitelisted) viewModel.removeFromWhitelist(target.domain)
-                    else viewModel.addToWhitelist(target.domain)
-                    selectedBlockedDomain = null
-                },
-                onAddWildcardWhitelist = {
-                    viewModel.addWildcardWhitelist(target.domain)
-                    selectedBlockedDomain = null
-                },
-                onAddToCustomBlockRules = {
-                    viewModel.addToCustomBlockRules(target.domain)
-                    selectedBlockedDomain = null
-                },
-                onViewInLogs = {
-                    selectedBlockedDomain = null
-                    onNavigateToLogsWithQuery(target.domain)
-                }
-            )
         }
 
         if (showRoutingModeSheet) {
@@ -440,13 +306,11 @@ fun HomeScreen(
                 },
                 onConfigureProxyVpn = {
                     showRoutingModeSheet = false
-                    onNavigateToFeature(HomeFeatureTipType.WIREGUARD)
+                    onNavigateToProxyVpn()
                 },
                 onDismiss = { showRoutingModeSheet = false }
             )
         }
-
-        app.pwhs.blockads.ui.home.component.HomeRateAppPrompt(blockedCount = blockedCount)
     }
 }
 }

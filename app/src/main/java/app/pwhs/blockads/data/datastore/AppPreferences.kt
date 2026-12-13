@@ -5,11 +5,9 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
-import app.pwhs.blockads.data.datastore.prefs.AppearancePreferences
 import app.pwhs.blockads.data.datastore.prefs.DnsPreferences
 import app.pwhs.blockads.data.datastore.prefs.FilterPreferences
 import app.pwhs.blockads.data.datastore.prefs.ShadowsocksPreferences
-import app.pwhs.blockads.data.datastore.prefs.TailscalePreferences
 import app.pwhs.blockads.data.datastore.prefs.VpnSecurityPreferences
 import app.pwhs.blockads.data.datastore.prefs.WireGuardPreferences
 import app.pwhs.blockads.data.entities.DnsProtocol
@@ -38,12 +36,10 @@ class AppPreferences internal constructor(
     )
 
     val dns = DnsPreferences(dataStore)
-    val appearance = AppearancePreferences(dataStore)
     val filter = FilterPreferences(dataStore)
     val wireguard = WireGuardPreferences(dataStore, wireGuardSecretsStore)
     val vpnSecurity = VpnSecurityPreferences(dataStore)
     val shadowsocks = ShadowsocksPreferences(dataStore)
-    val tailscale = TailscalePreferences(dataStore)
 
     companion object {
         const val ROUTING_MODE_DIRECT = WireGuardPreferences.ROUTING_MODE_DIRECT
@@ -66,46 +62,6 @@ class AppPreferences internal constructor(
 
         const val BUILD_MODE_ONLINE = FilterPreferences.BUILD_MODE_ONLINE
         const val BUILD_MODE_LOCAL = FilterPreferences.BUILD_MODE_LOCAL
-
-        const val BOTTOM_NAV_TAB_AUTO = AppearancePreferences.BOTTOM_NAV_TAB_AUTO
-        const val BOTTOM_NAV_TAB_FILTER = AppearancePreferences.BOTTOM_NAV_TAB_FILTER
-        const val BOTTOM_NAV_TAB_VPN = AppearancePreferences.BOTTOM_NAV_TAB_VPN
-
-        const val THEME_SYSTEM = AppearancePreferences.THEME_SYSTEM
-        const val THEME_DARK = AppearancePreferences.THEME_DARK
-        const val THEME_LIGHT = AppearancePreferences.THEME_LIGHT
-        const val THEME_OLED = AppearancePreferences.THEME_OLED
-
-        const val ACCENT_GREEN = AppearancePreferences.ACCENT_GREEN
-        const val ACCENT_BLUE = AppearancePreferences.ACCENT_BLUE
-        const val ACCENT_PURPLE = AppearancePreferences.ACCENT_PURPLE
-        const val ACCENT_ORANGE = AppearancePreferences.ACCENT_ORANGE
-        const val ACCENT_PINK = AppearancePreferences.ACCENT_PINK
-        const val ACCENT_TEAL = AppearancePreferences.ACCENT_TEAL
-        const val ACCENT_GREY = AppearancePreferences.ACCENT_GREY
-        const val ACCENT_DYNAMIC = AppearancePreferences.ACCENT_DYNAMIC
-
-        const val LANGUAGE_SYSTEM = AppearancePreferences.LANGUAGE_SYSTEM
-        const val LANGUAGE_EN = AppearancePreferences.LANGUAGE_EN
-        const val LANGUAGE_VI = AppearancePreferences.LANGUAGE_VI
-        const val LANGUAGE_JA = AppearancePreferences.LANGUAGE_JA
-        const val LANGUAGE_KO = AppearancePreferences.LANGUAGE_KO
-        const val LANGUAGE_ZH = AppearancePreferences.LANGUAGE_ZH
-        const val LANGUAGE_TH = AppearancePreferences.LANGUAGE_TH
-        const val LANGUAGE_ES = AppearancePreferences.LANGUAGE_ES
-        const val LANGUAGE_RU = AppearancePreferences.LANGUAGE_RU
-        const val LANGUAGE_IT = AppearancePreferences.LANGUAGE_IT
-        const val LANGUAGE_AR = AppearancePreferences.LANGUAGE_AR
-        const val LANGUAGE_TR = AppearancePreferences.LANGUAGE_TR
-        const val LANGUAGE_PL = AppearancePreferences.LANGUAGE_PL
-        const val LANGUAGE_IN = AppearancePreferences.LANGUAGE_IN
-        const val LANGUAGE_PT_BR = AppearancePreferences.LANGUAGE_PT_BR
-        const val LANGUAGE_UK = AppearancePreferences.LANGUAGE_UK
-        const val LANGUAGE_DE = AppearancePreferences.LANGUAGE_DE
-        const val LANGUAGE_CS = AppearancePreferences.LANGUAGE_CS
-        const val LANGUAGE_IW = AppearancePreferences.LANGUAGE_IW
-        const val LANGUAGE_FR = AppearancePreferences.LANGUAGE_FR
-        const val LANGUAGE_KK = AppearancePreferences.LANGUAGE_KK
 
         const val UPDATE_FREQUENCY_6H = FilterPreferences.UPDATE_FREQUENCY_6H
         const val UPDATE_FREQUENCY_12H = FilterPreferences.UPDATE_FREQUENCY_12H
@@ -134,14 +90,9 @@ class AppPreferences internal constructor(
     val autoReconnect: Flow<Boolean> get() = vpnSecurity.autoReconnect
     val onboardingCompleted: Flow<Boolean> get() = vpnSecurity.onboardingCompleted
     val whitelistedApps: Flow<Set<String>> get() = vpnSecurity.whitelistedApps
-    val dailySummaryEnabled: Flow<Boolean> get() = vpnSecurity.dailySummaryEnabled
-    val milestoneNotificationsEnabled: Flow<Boolean> get() = vpnSecurity.milestoneNotificationsEnabled
-    val lastMilestoneBlocked: Flow<Long> get() = vpnSecurity.lastMilestoneBlocked
-    val lastSeenMilestoneDialog: Flow<Long> get() = vpnSecurity.lastSeenMilestoneDialog
     val activeProfileId: Flow<Long> get() = vpnSecurity.activeProfileId
     val recordDnsLogs: Flow<Boolean> get() = vpnSecurity.recordDnsLogs
     val firewallEnabled: Flow<Boolean> get() = vpnSecurity.firewallEnabled
-    val crashReportingEnabled: Flow<Boolean> get() = vpnSecurity.crashReportingEnabled
     val hideFromRecents: Flow<Boolean> get() = vpnSecurity.hideFromRecents
     val trustedSsids: Flow<Set<String>> get() = vpnSecurity.trustedSsids
     val pauseOnTrustedEnabled: Flow<Boolean> get() = vpnSecurity.pauseOnTrustedEnabled
@@ -151,11 +102,6 @@ class AppPreferences internal constructor(
     val httpsFilteringEnabled: Flow<Boolean> get() = vpnSecurity.httpsFilteringEnabled
     val filterHttp3: Flow<Boolean> get() = vpnSecurity.filterHttp3
     val vpnRevokedByAnotherApp: Flow<Boolean> get() = vpnSecurity.vpnRevokedByAnotherApp
-    val stabilityTipDismissed: Flow<Boolean> get() = vpnSecurity.stabilityTipDismissed
-    val stabilityTipDismissedAt: Flow<Long> get() = vpnSecurity.stabilityTipDismissedAt
-    val stabilityTipLastBatteryIgnored: Flow<Boolean> get() = vpnSecurity.stabilityTipLastBatteryIgnored
-    val stabilityTipLastAlwaysOn: Flow<Boolean> get() = vpnSecurity.stabilityTipLastAlwaysOn
-    val dismissedFeatureTips: Flow<Set<String>> get() = vpnSecurity.dismissedFeatureTips
     val preferredIPType: Flow<String> get() = vpnSecurity.preferredIPType
 
     // ── DNS Flows ────────────────────────────────────────────────────────
@@ -169,14 +115,6 @@ class AppPreferences internal constructor(
     val splitDnsZones: Flow<String> get() = dns.splitDnsZones
     val blockDohBypass: Flow<Boolean> get() = dns.blockDohBypass
     val blockWebRtcLeak: Flow<Boolean> get() = dns.blockWebRtcLeak
-
-    // ── Appearance Flows ─────────────────────────────────────────────────
-    val themeMode: Flow<String> get() = appearance.themeMode
-    val appLanguage: Flow<String> get() = appearance.appLanguage
-    val accentColor: Flow<String> get() = appearance.accentColor
-    val showBottomNavLabels: Flow<Boolean> get() = appearance.showBottomNavLabels
-    val bottomNavSecondaryTab: Flow<String> get() = appearance.bottomNavSecondaryTab
-    suspend fun setBottomNavSecondaryTab(tab: String) = appearance.setBottomNavSecondaryTab(tab)
 
     // ── Filter Flows ─────────────────────────────────────────────────────
     val filterUrl: Flow<String> get() = filter.filterUrl
@@ -192,7 +130,6 @@ class AppPreferences internal constructor(
     val filterBuildMode: Flow<String> get() = filter.filterBuildMode
     val customFilterTags: Flow<Set<String>> get() = filter.customFilterTags
     suspend fun addCustomFilterTag(tag: String) = filter.addCustomFilterTag(tag)
-    suspend fun removeCustomFilterTag(tag: String) = filter.removeCustomFilterTag(tag)
 
     // ── WireGuard Flows ──────────────────────────────────────────────────
     val routingMode: Flow<String> get() = wireguard.routingMode
@@ -215,10 +152,6 @@ class AppPreferences internal constructor(
     suspend fun setWhitelistedApps(apps: Set<String>) = vpnSecurity.setWhitelistedApps(apps)
     suspend fun toggleWhitelistedApp(packageName: String) = vpnSecurity.toggleWhitelistedApp(packageName)
     suspend fun getWhitelistedAppsSnapshot(): Set<String> = vpnSecurity.getWhitelistedAppsSnapshot()
-    suspend fun setDailySummaryEnabled(enabled: Boolean) = vpnSecurity.setDailySummaryEnabled(enabled)
-    suspend fun setMilestoneNotificationsEnabled(enabled: Boolean) = vpnSecurity.setMilestoneNotificationsEnabled(enabled)
-    suspend fun setLastMilestoneBlocked(count: Long) = vpnSecurity.setLastMilestoneBlocked(count)
-    suspend fun setLastSeenMilestoneDialog(milestone: Long) = vpnSecurity.setLastSeenMilestoneDialog(milestone)
     suspend fun setActiveProfileId(id: Long) = vpnSecurity.setActiveProfileId(id)
     suspend fun setRecordDnsLogs(enabled: Boolean) = vpnSecurity.setRecordDnsLogs(enabled)
     suspend fun setFirewallEnabled(enabled: Boolean) = vpnSecurity.setFirewallEnabled(enabled)
@@ -229,7 +162,6 @@ class AppPreferences internal constructor(
     suspend fun setSelectedBrowsers(packages: Set<String>) = vpnSecurity.setSelectedBrowsers(packages)
     fun getSelectedBrowsersSnapshot(): Set<String> = vpnSecurity.getSelectedBrowsersSnapshot()
     fun getSelectedBrowsersOrNullSnapshot(): Set<String>? = vpnSecurity.getSelectedBrowsersOrNullSnapshot()
-    suspend fun setCrashReportingEnabled(enabled: Boolean) = vpnSecurity.setCrashReportingEnabled(enabled)
     suspend fun setHideFromRecents(enabled: Boolean) = vpnSecurity.setHideFromRecents(enabled)
     suspend fun setTrustedSsids(ssids: Set<String>) = vpnSecurity.setTrustedSsids(ssids)
     suspend fun toggleTrustedSsid(ssid: String) = vpnSecurity.toggleTrustedSsid(ssid)
@@ -241,12 +173,6 @@ class AppPreferences internal constructor(
     suspend fun setPausedByTrusted(value: Boolean, ssid: String = "") = vpnSecurity.setPausedByTrusted(value, ssid)
     suspend fun getPausedByTrustedSnapshot(): Boolean = vpnSecurity.getPausedByTrustedSnapshot()
     suspend fun setVpnRevokedByAnotherApp(value: Boolean) = vpnSecurity.setVpnRevokedByAnotherApp(value)
-    suspend fun setStabilityTipDismissed(value: Boolean) = vpnSecurity.setStabilityTipDismissed(value)
-    suspend fun recordStabilityTipDismissed(batteryIgnored: Boolean, alwaysOn: Boolean) =
-        vpnSecurity.recordStabilityTipDismissed(batteryIgnored, alwaysOn)
-    suspend fun updateStabilityTipHardwareState(batteryIgnored: Boolean, alwaysOn: Boolean) =
-        vpnSecurity.updateStabilityTipHardwareState(batteryIgnored, alwaysOn)
-    suspend fun dismissFeatureTip(tipId: String) = vpnSecurity.dismissFeatureTip(tipId)
     suspend fun getPreferredIPTypeSnapshot(): String = vpnSecurity.getPreferredIPTypeSnapshot()
     suspend fun setPreferredIPType(type: String) = vpnSecurity.setPreferredIPType(type)
 
@@ -262,11 +188,6 @@ class AppPreferences internal constructor(
     suspend fun getBlockDohBypassSnapshot(): Boolean = dns.getBlockDohBypassSnapshot()
     suspend fun setBlockWebRtcLeak(enabled: Boolean) = dns.setBlockWebRtcLeak(enabled)
     suspend fun getBlockWebRtcLeakSnapshot(): Boolean = dns.getBlockWebRtcLeakSnapshot()
-
-    suspend fun setThemeMode(mode: String) = appearance.setThemeMode(mode)
-    suspend fun setAppLanguage(language: String) = appearance.setAppLanguage(language)
-    suspend fun setAccentColor(color: String) = appearance.setAccentColor(color)
-    suspend fun setShowBottomNavLabels(show: Boolean) = appearance.setShowBottomNavLabels(show)
 
     suspend fun setFilterUrl(url: String) = filter.setFilterUrl(url)
     suspend fun setAutoUpdateEnabled(enabled: Boolean) = filter.setAutoUpdateEnabled(enabled)
@@ -339,16 +260,9 @@ class AppPreferences internal constructor(
     suspend fun deleteSsProfile(id: String) = shadowsocks.deleteProfile(id)
     suspend fun renameSsProfile(id: String, newName: String) = shadowsocks.renameProfile(id, newName)
 
-    val hasRatedApp: Flow<Boolean> get() = vpnSecurity.hasRatedApp
-    suspend fun setHasRatedApp(rated: Boolean) = vpnSecurity.setHasRatedApp(rated)
-
-    val ratePromptLastDismissed: Flow<Long> get() = vpnSecurity.ratePromptLastDismissed
-    suspend fun setRatePromptLastDismissed(timestamp: Long) = vpnSecurity.setRatePromptLastDismissed(timestamp)
-
     suspend fun resetSettings() {
         dataStore.edit { prefs ->
             DnsPreferences.reset(prefs)
-            AppearancePreferences.reset(prefs)
             FilterPreferences.reset(prefs)
             WireGuardPreferences.reset(prefs)
             VpnSecurityPreferences.reset(prefs)

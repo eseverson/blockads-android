@@ -14,12 +14,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import app.pwhs.blockads.data.datastore.AppPreferences
-import app.pwhs.blockads.utils.LocaleHelper
 import app.pwhs.blockads.service.AdBlockVpnService
 import app.pwhs.blockads.service.IptablesManager
 import app.pwhs.blockads.service.RootProxyService
@@ -36,12 +33,9 @@ import org.koin.java.KoinJavaComponent.getKoin
 class MainActivity : ComponentActivity() {
 
     companion object {
-        const val EXTRA_START_VPN = "extra_start_vpn"
         const val EXTRA_SHOW_VPN_CONFLICT_DIALOG = "extra_show_vpn_conflict_dialog"
-        const val ACTION_TOGGLE_SHORTCUT = "app.pwhs.blockads.ACTION_TOGGLE_SHORTCUT"
     }
 
-    private var widgetIntentHandled = false
     private val _showVpnConflictDialog = mutableStateOf(false)
 
     private val vpnPermissionLauncher = registerForActivityResult(
@@ -59,13 +53,6 @@ class MainActivity : ComponentActivity() {
         continueVpnToggle()
     }
 
-    override fun attachBaseContext(newBase: Context) {
-        // Apply saved locale for pre-API 33 devices
-        val appPrefs = AppPreferences(newBase)
-        val savedLang = runBlocking { appPrefs.appLanguage.first() }
-        super.attachBaseContext(LocaleHelper.wrapContext(newBase, savedLang))
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -77,15 +64,7 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         setContent {
-            val appPrefs: AppPreferences = getKoin().get()
-            val themeMode by appPrefs.themeMode.collectAsState(initial = AppPreferences.THEME_SYSTEM)
-            val accentColor by appPrefs.accentColor.collectAsState(initial = AppPreferences.ACCENT_GREEN)
-
-            val isDark = when (themeMode) {
-                AppPreferences.THEME_DARK -> true
-                AppPreferences.THEME_LIGHT -> false
-                else -> isSystemInDarkTheme()
-            }
+            val isDark = isSystemInDarkTheme()
 
             // Update status bar icons when theme changes
             DisposableEffect(isDark) {
@@ -114,7 +93,7 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
 
-            BlockadsTheme(themeMode = themeMode, accentColor = accentColor) {
+            BlockadsTheme(darkTheme = isDark) {
                 BlockAdsApp(
                     showVpnConflictDialog = _showVpnConflictDialog.value,
                     onDismissVpnConflictDialog = { _showVpnConflictDialog.value = false },
@@ -127,8 +106,6 @@ class MainActivity : ComponentActivity() {
             _showVpnConflictDialog.value = true
             intent.removeExtra(EXTRA_SHOW_VPN_CONFLICT_DIALOG)
         }
-        handleWidgetIntent(intent)
-        handleShortcutIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -137,49 +114,6 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(EXTRA_SHOW_VPN_CONFLICT_DIALOG, false)) {
             _showVpnConflictDialog.value = true
             intent.removeExtra(EXTRA_SHOW_VPN_CONFLICT_DIALOG)
-        }
-        widgetIntentHandled = false
-        handleWidgetIntent(intent)
-        handleShortcutIntent(intent)
-    }
-
-    private fun handleWidgetIntent(intent: Intent?) {
-        if (!widgetIntentHandled && intent?.getBooleanExtra(EXTRA_START_VPN, false) == true) {
-            widgetIntentHandled = true
-            val appPrefs: AppPreferences = getKoin().get()
-            val routingMode = runBlocking { appPrefs.routingMode.first() }
-
-            if (routingMode == AppPreferences.ROUTING_MODE_ROOT) {
-                if (!RootProxyService.isRunning) handleVpnToggle()
-            } else {
-                if (!AdBlockVpnService.isRunning) handleVpnToggle()
-            }
-        }
-    }
-
-    private fun handleShortcutIntent(intent: Intent?) {
-        if (intent?.action == ACTION_TOGGLE_SHORTCUT) {
-            val appPrefs: AppPreferences = getKoin().get()
-            val routingMode = runBlocking { appPrefs.routingMode.first() }
-
-            if (routingMode == AppPreferences.ROUTING_MODE_ROOT) {
-                if (RootProxyService.isRunning) {
-                    RootProxyService.stop(this)
-                } else {
-                    handleVpnToggle()
-                }
-            } else {
-                if (AdBlockVpnService.isRunning) {
-                    val stopIntent = Intent(this, AdBlockVpnService::class.java).apply {
-                        action = AdBlockVpnService.ACTION_STOP
-                    }
-                    startService(stopIntent)
-                } else {
-                    handleVpnToggle()
-                }
-            }
-            // Clear the action so it doesn't re-trigger
-            intent.action = null
         }
     }
 

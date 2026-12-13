@@ -3,7 +3,6 @@ package app.pwhs.blockads.service.vpn
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import app.pwhs.blockads.R
-import app.pwhs.blockads.data.dao.DnsLogDao
 import app.pwhs.blockads.data.datastore.AppPreferences
 import app.pwhs.blockads.service.FirewallManager
 import app.pwhs.blockads.service.VpnRetryManager
@@ -26,7 +25,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
-import java.util.concurrent.atomic.AtomicLong
 
 /**
  * The VPN session state machine: start job with its establish/retry loop, stop, restart and revoke.
@@ -40,8 +38,6 @@ class VpnSessionController(
     private val network: VpnNetworkWatch,
     private val endpointWatch: VpnEndpointWatch,
     private val appPrefs: AppPreferences,
-    private val dnsLogDao: DnsLogDao,
-    private val nextMilestoneThreshold: (Long) -> Long?,
     private val establishTunnel: (Set<String>) -> TunnelResult,
     private val clock: () -> Long = System::currentTimeMillis,
     private val elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
@@ -79,8 +75,6 @@ class VpnSessionController(
     var vpnStartTime: Long = 0L
         private set
     @Volatile var todayBlockedCount: Int = 0
-    private val allTimeBlockedCount = AtomicLong(0)
-    @Volatile private var nextMilestone: Long? = null
     @Volatile var isReconnecting = false
         private set
     @Volatile var isPhysicalNetworkLost = false
@@ -233,15 +227,9 @@ class VpnSessionController(
                 val startupElapsed = clock() - startupTime
                 Timber.d("VPN startup completed in ${startupElapsed}ms")
 
-                val cachedTotal = dnsLogDao.getBlockedCountSync().toLong()
-                allTimeBlockedCount.set(cachedTotal)
-                val lastMilestone = appPrefs.lastMilestoneBlocked.first()
-                nextMilestone = nextMilestoneThreshold(lastMilestone)
-
                 host.updateNotification()
                 Timber.d("VPN established successfully")
 
-                host.broadcastWidgetUpdate()
                 host.logBatteryStatus()
                 network.startPeriodicMonitoring()
 

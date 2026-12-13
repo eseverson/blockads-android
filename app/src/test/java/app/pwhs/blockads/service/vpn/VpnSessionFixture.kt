@@ -1,7 +1,6 @@
 package app.pwhs.blockads.service.vpn
 
 import android.os.ParcelFileDescriptor
-import app.pwhs.blockads.data.dao.DnsLogDao
 import app.pwhs.blockads.data.datastore.AppPreferences
 import app.pwhs.blockads.data.entities.DnsProtocol
 import app.pwhs.blockads.service.VpnState
@@ -13,7 +12,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -88,7 +86,6 @@ class VpnSessionFixture(test: TestScope) {
             if (destroyOnStopSelf) controller.onDestroy()
         }
         override fun refreshPrivateDnsState() { events += "privateDns" }
-        override fun broadcastWidgetUpdate() { events += "widget" }
         override fun logBatteryStatus() { events += "battery" }
         override fun scheduleStopFinalization(onFinalized: () -> Unit) { finalizers += onFinalized }
         override fun onFullyStopped() { events += "fullyStopped" }
@@ -152,9 +149,7 @@ class VpnSessionFixture(test: TestScope) {
             vpnEnabledWrites += enabled
         }
         coEvery { setVpnRevokedByAnotherApp(any()) } returns Unit
-        every { lastMilestoneBlocked } returns flowOf(0L)
     }
-    private val dao: DnsLogDao = mockk { coEvery { getBlockedCountSync() } returns 7 }
 
     val controller: VpnSessionController = VpnSessionController(
         scope = scope,
@@ -164,8 +159,6 @@ class VpnSessionFixture(test: TestScope) {
         network = network,
         endpointWatch = endpointWatcher,
         appPrefs = prefs,
-        dnsLogDao = dao,
-        nextMilestoneThreshold = { null },
         establishTunnel = { establish() },
         clock = { 1_700_000_000_000L + test.testScheduler.currentTime },
         elapsedRealtime = { elapsed },

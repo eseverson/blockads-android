@@ -27,11 +27,9 @@ import app.pwhs.blockads.service.ServiceController
 import app.pwhs.blockads.ui.event.UiEvent
 import app.pwhs.blockads.ui.event.toast
 import app.pwhs.blockads.utils.CustomRuleParser
-import app.pwhs.blockads.worker.DailySummaryScheduler
 import app.pwhs.blockads.worker.FilterUpdateScheduler
 import app.pwhs.blockads.service.IptablesManager
 import app.pwhs.blockads.service.RootProxyService
-import app.pwhs.blockads.utils.CrashReportingManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
@@ -60,9 +58,6 @@ class SettingsViewModel(
 
     val filterLists: StateFlow<List<FilterList>> = filterListDao.getAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val crashReportingEnabled: StateFlow<Boolean> = appPrefs.crashReportingEnabled
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val hideFromRecents: StateFlow<Boolean> = appPrefs.hideFromRecents
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
@@ -108,12 +103,6 @@ class SettingsViewModel(
     val youtubeRestrictedMode: StateFlow<Boolean> = appPrefs.youtubeRestrictedMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    val dailySummaryEnabled: StateFlow<Boolean> = appPrefs.dailySummaryEnabled
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
-
-    val milestoneNotificationsEnabled: StateFlow<Boolean> = appPrefs.milestoneNotificationsEnabled
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
-
     val upstreamDns: StateFlow<String> = kotlinx.coroutines.flow.combine(
         appPrefs.dnsProviderId,
         appPrefs.upstreamDns
@@ -143,13 +132,6 @@ class SettingsViewModel(
 
     fun setAutoReconnect(enabled: Boolean) {
         viewModelScope.launch { appPrefs.setAutoReconnect(enabled) }
-    }
-
-    fun setCrashReportingEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            appPrefs.setCrashReportingEnabled(enabled)
-            CrashReportingManager.toggleSentry(getApplication(), enabled)
-        }
     }
 
     fun setHideFromRecents(enabled: Boolean) {
@@ -271,27 +253,6 @@ class SettingsViewModel(
         }
     }
 
-    fun setDailySummaryEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            appPrefs.setDailySummaryEnabled(enabled)
-            if (enabled) {
-                DailySummaryScheduler.scheduleDailySummary(
-                    getApplication<Application>().applicationContext
-                )
-            } else {
-                DailySummaryScheduler.cancelDailySummary(
-                    getApplication<Application>().applicationContext
-                )
-            }
-        }
-    }
-
-    fun setMilestoneNotificationsEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            appPrefs.setMilestoneNotificationsEnabled(enabled)
-        }
-    }
-
     fun clearLogs() {
         viewModelScope.launch {
             dnsLogDao.clearAll()
@@ -324,8 +285,6 @@ class SettingsViewModel(
             }
 
             scheduleUpdates()
-            DailySummaryScheduler.scheduleDailySummary(context)
-            CrashReportingManager.toggleSentry(getApplication(), false)
 
             _events.toast(R.string.settings_reset_success)
         }

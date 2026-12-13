@@ -5,20 +5,12 @@
     <string name="whitelist_tab_system">System Apps</string>
     <string name="about_title">About</string>
     <string name="about_description">Free, open-source ad blocker.\nNo data collection. No tracking.</string>
-    <string name="about_github">Source Code (GitHub)</string>
-    <string name="about_website">Website</string>
-    <string name="about_privacy_policy">Privacy Policy</string>
-    <string name="about_contact">Contact Us</string>
-    <string name="about_licenses">Open Source Licenses</string>
     <string name="about_no_data">🔒 This app does not collect any personal data</string>
-    <string name="settings_language">Language</string>
     <string name="settings_title">Settings</string>
     <string name="settings_category_protection">Protection</string>
     <string name="settings_category_protection_desc">DNS server, protocol, auto-reconnect</string>
     <string name="settings_category_advanced">Advanced &amp; Proxy</string>
     <string name="settings_category_advanced_desc">HTTPS filtering, Proxy &amp; VPN, Root mode</string>
-    <string name="settings_category_interface">Interface</string>
-    <string name="settings_category_interface_desc">Theme, language</string>
     <string name="settings_category_apps">Applications</string>
     <string name="settings_category_apps_desc">App whitelist, per-app settings</string>
     <string name="settings_category_filters">Filters</string>
@@ -27,39 +19,6 @@
     <string name="settings_category_data_desc">Export/Import, clear logs</string>
     <string name="settings_category_info">Information</string>
     <string name="settings_category_info_desc">About, privacy policy, source code</string>
-    <string name="settings_theme">Theme</string>
-    <string name="settings_theme_system">System</string>
-    <string name="settings_theme_light">Light</string>
-    <string name="settings_show_bottom_nav_labels">Show Bottom Navigation Labels</string>
-    <string name="settings_show_bottom_nav_labels_desc">Display text under icons in the bottom navigation</string>
-    <string name="settings_navigation">Navigation</string>
-    <string name="settings_theme_dark">Dark</string>
-    <string name="settings_theme_oled" translatable="false">OLED</string>
-    <string name="settings_lang_system">System</string>
-    <string name="settings_lang_en" translatable="false">English</string>
-    <string name="settings_lang_vi" translatable="false">Tiếng Việt</string>
-    <string name="settings_lang_ja" translatable="false">日本語</string>
-    <string name="settings_lang_ko" translatable="false">한국어</string>
-    <string name="settings_lang_zh" translatable="false">中文</string>
-    <string name="settings_lang_th" translatable="false">ไทย</string>
-    <string name="settings_lang_es" translatable="false">Español</string>
-    <string name="settings_lang_ru" translatable="false">Русский</string>
-    <string name="settings_lang_it" translatable="false">Italiano</string>
-    <string name="settings_lang_ar" translatable="false">العربية</string>
-    <string name="settings_lang_tr" translatable="false">Türkçe</string>
-    <string name="settings_lang_pl" translatable="false">Polski</string>
-    <string name="settings_lang_in" translatable="false">Bahasa Indonesia</string>
-    <string name="settings_lang_pt_br" translatable="false">Português (Brasil)</string>
-    <string name="settings_lang_uk" translatable="false">Українська</string>
-    <string name="settings_lang_de" translatable="false">Deutsch</string>
-    <string name="settings_lang_cs" translatable="false">Čeština</string>
-    <string name="settings_lang_iw" translatable="false">עברית</string>
-    <string name="settings_lang_fr" translatable="false">Français</string>
-    <string name="settings_lang_kk" translatable="false">Қазақша</string>
-    <string name="settings_accent_color">Accent Color</string>
-    <string name="settings_accent_color_desc">Customize the app\'s primary color</string>
-    <string name="accent_dynamic">Dynamic (Material You)</string>
-    <string name="accent_dynamic_desc">Uses your wallpaper colors</string>
     <string name="settings_add_custom_filter">Add Custom Filter List</string>
     <string name="settings_updating">Updating…</string>
     <string name="settings_update_all">Update All Filters</string>
@@ -172,43 +131,14 @@
     <string name="app_management_filter_protected">Protected</string>
     <string name="app_management_filter_whitelisted">Bypassed</string>
     <string name="app_management_bypass_notice">Bypassed apps connect directly to the internet without filtering or VPN protection.</string>
-    <string name="daily_summary_channel_name">Daily Summary</string>
-    <string name="daily_summary_channel_description">End-of-day ad blocking summary</string>
-    <string name="daily_summary_title">Daily Protection Summary</string>
-    <string name="daily_summary_text">Today we blocked %1$d ads for you!</string>
-    <string name="milestone_channel_name">Milestones</string>
-    <string name="milestone_channel_description">Achievements when you reach ad blocking milestones</string>
-    <string name="milestone_title">🎉 Milestone Reached!</string>
-    <string name="milestone_text">You\'ve blocked %1$s ads! Keep it up!</string>
-    <string name="milestone_sheet_title">Protection Milestone Reached!</string>
-    <string name="milestone_sheet_subtitle">You have successfully blocked %1$s ads and trackers with BlockAds.</string>
-    <string name="milestone_sheet_data_saved">Estimated Data Saved</string>
-    <string name="milestone_sheet_time_saved">Estimated Time Saved</string>
-    <string name="milestone_sheet_action">Awesome!</string>
-    <string name="settings_category_notifications">Notifications</string>
-    <string name="settings_category_notifications_desc">Daily summary, milestones</string>
-    <string name="settings_daily_summary">Daily summary</string>
-    <string name="settings_daily_summary_desc">Show end-of-day blocking summary</string>
-    <string name="settings_milestone_notifications">Milestone notifications</string>
-    <string name="settings_milestone_notifications_desc">Notify when you reach blocking milestones</string>
     <string name="settings_firewall">Firewall</string>
-    <string name="settings_sponsor">Sponsor Us</string>
-    <string name="settings_sponsor_desc">Support BlockAds development on GitHub</string>
-    <string name="settings_community">Community</string>
-    <string name="settings_reddit" translatable="false">Reddit</string>
-    <string name="settings_reddit_desc">Join our community on Reddit</string>
-    <string name="settings_telegram" translatable="false">Telegram</string>
-    <string name="settings_telegram_desc">Join our chat on Telegram</string>
     <string name="settings_root_proxy">Root Proxy Mode</string>
     <string name="settings_root_proxy_desc">Redirect DNS via iptables instead of VPN (requires Root)</string>
     <string name="settings_privacy_diagnostics_title">Privacy &amp; Diagnostics</string>
-    <string name="settings_privacy_diagnostics_desc">Manage crash reporting and local logs</string>
-    <string name="settings_crash_reporting_title">Anonymous Crash Reporting</string>
-    <string name="settings_crash_reporting_subtitle">Automatically send error logs to help us fix issues. No personal data is included.</string>
+    <string name="settings_privacy_diagnostics_desc">Manage app privacy and local logs</string>
     <string name="settings_export_logs_title">Export Local Logs</string>
     <string name="settings_export_logs_subtitle">Share offline debug logs directly via Email, Telegram, etc.</string>
     <string name="settings_export_logs_chooser_title">Share Logs</string>
-    <string name="custom_color_title">Custom Color</string>
     <string name="split_dns_title">Split DNS Zones</string>
     <string name="split_dns_description">Comma-separated domain zones to resolve via WireGuard DNS instead of upstream (e.g., internal,local,lan)</string>
     <string name="split_dns_missing_server">The active profile has no DNS server, so these zones resolve upstream. Add one to the profile\'s DNS field.</string>
@@ -418,18 +348,5 @@
     <string name="proxy_err_json_invalid">Invalid JSON format</string>
 
     <!-- Bottom Navigation Customization -->
-    <string name="settings_bottom_nav_secondary_tab">Secondary Navigation Tab</string>
-    <string name="settings_bottom_nav_secondary_tab_desc">Choose whether to show Filter or VPN in the navigation bar</string>
-    <string name="settings_bottom_nav_tab_auto">Auto (Default)</string>
-    <string name="settings_bottom_nav_tab_filter">Filter Setup</string>
-    <string name="settings_bottom_nav_tab_vpn">VPN &amp; Proxy</string>
-
-    <!-- Rating & Review -->
-    <string name="rate_app_title">Enjoying BlockAds?</string>
-    <string name="rate_app_desc" tools:ignore="PluralsCandidate">BlockAds has blocked over %1$d ads for you. If you find the app helpful, please take a moment to rate us 5 stars on Google Play!</string>
-    <string name="rate_app_action_rate">Rate 5 Stars</string>
-    <string name="rate_app_action_feedback">Send Feedback</string>
-    <string name="rate_app_action_later">Maybe Later</string>
-    <string name="about_rate_app">Rate on Google Play</string>
 </resources>
 

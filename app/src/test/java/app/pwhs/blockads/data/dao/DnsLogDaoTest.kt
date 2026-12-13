@@ -62,7 +62,6 @@ class DnsLogDaoTest {
         log("", at = hour + 10 * 60_000)
 
         assertEquals(listOf(hour - 3_600_000, hour), dao.getHourlyStats(since = 0).first().map { it.hour })
-        assertEquals(listOf(hour - 3_600_000, hour), dao.getHourlyStatsForWidget(since = 0).map { it.hour })
     }
 
     // The ViewModels build these flows once and re-collect them for as long as they live.

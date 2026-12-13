@@ -5,16 +5,10 @@ import app.pwhs.blockads.data.datastore.AppPreferences
 import app.pwhs.blockads.data.entities.DnsProtocol
 import app.pwhs.blockads.data.entities.DnsProviders
 import app.pwhs.blockads.ui.MainDispatcherRule
-import app.pwhs.blockads.utils.CrashReportingManager
-import io.mockk.Runs
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
-import io.mockk.every
-import io.mockk.just
 import io.mockk.mockk
-import io.mockk.mockkObject
 import io.mockk.unmockkAll
-import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -67,14 +61,5 @@ class OnboardingViewModelTest {
         coVerify { appPrefs.setDnsProtocol(DnsProtocol.PLAIN) }
         coVerify(exactly = 0) { appPrefs.setDohUrl(any()) }
         coVerify { appPrefs.setOnboardingCompleted(true) }
-    }
-
-    @Test
-    fun `crash reporting choice is saved and applied immediately`() {
-        mockkObject(CrashReportingManager)
-        every { CrashReportingManager.toggleSentry(any(), any()) } just Runs
-        vm.setCrashReportingEnabled(true)
-        coVerify { appPrefs.setCrashReportingEnabled(true) }
-        verify { CrashReportingManager.toggleSentry(any(), true) }
     }
 }

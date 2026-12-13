@@ -28,7 +28,7 @@ data class GeoIpDatabaseInfo(
 /**
  * Manages downloading, caching, custom importing, and auto-updating the binary GeoIP IPv4 database.
  *
- * Keeps the database off the initial APK footprint (benefiting F-Droid and Play Store size)
+ * Keeps the database off the initial APK footprint
  * while ensuring offline, on-device lookup after download.
  */
 class GeoIpManager(

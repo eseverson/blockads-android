@@ -2,12 +2,8 @@ package app.pwhs.blockads.ui.home
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
-import app.pwhs.blockads.data.dao.CustomDnsRuleDao
 import app.pwhs.blockads.data.dao.DnsLogDao
-import app.pwhs.blockads.data.dao.FilterListDao
-import app.pwhs.blockads.data.dao.WhitelistDomainDao
 import app.pwhs.blockads.data.datastore.AppPreferences
-import app.pwhs.blockads.data.entities.FilterList
 import app.pwhs.blockads.data.repository.FilterListRepository
 import app.pwhs.blockads.service.AdBlockVpnService
 import app.pwhs.blockads.service.RootProxyService
@@ -32,7 +28,6 @@ import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -53,8 +48,6 @@ class HomeViewModelTest {
     private val privateDnsStrict = MutableStateFlow(false)
     private val routingMode = MutableStateFlow(AppPreferences.ROUTING_MODE_DIRECT)
     private val blocked = MutableStateFlow(0)
-    private val lastSeen = MutableStateFlow(0L)
-    private val milestonesOn = MutableStateFlow(true)
     private val domainCount = MutableStateFlow(0)
     private val vpnRevokedByAnotherApp = MutableStateFlow(false)
 
@@ -62,8 +55,6 @@ class HomeViewModelTest {
         every { routingMode } returns this@HomeViewModelTest.routingMode
         every { pausedByTrusted } returns flowOf(true)
         every { pausedTrustedSsid } returns flowOf("Home")
-        every { lastSeenMilestoneDialog } returns lastSeen
-        every { milestoneNotificationsEnabled } returns milestonesOn
         every { vpnRevokedByAnotherApp } returns this@HomeViewModelTest.vpnRevokedByAnotherApp
     }
     private val dnsLogDao: DnsLogDao = mockk(relaxed = true) {
@@ -75,19 +66,6 @@ class HomeViewModelTest {
         every { domainCount } answers { this@HomeViewModelTest.domainCount.value }
     }
 
-    private val filterListDao: FilterListDao = mockk(relaxed = true) {
-        every { getAll() } returns flowOf(
-            listOf(
-                FilterList(id = 1, name = "ads", url = "a"),
-                FilterList(id = 2, name = "mal", url = "m", category = FilterList.CATEGORY_SECURITY),
-            )
-        )
-    }
-    private val whitelistDomainDao: WhitelistDomainDao = mockk(relaxed = true) {
-        every { getAll() } returns flowOf(emptyList())
-    }
-    private val customDnsRuleDao: CustomDnsRuleDao = mockk(relaxed = true)
-
     private val context: android.content.Context = ApplicationProvider.getApplicationContext()
 
     private val vm by lazy {
@@ -95,10 +73,7 @@ class HomeViewModelTest {
             context,
             appPrefs,
             dnsLogDao,
-            repo,
-            filterListDao,
-            whitelistDomainDao,
-            customDnsRuleDao
+            repo
         )
     }
 
@@ -166,34 +141,8 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `milestone surfaces the highest unseen threshold and respects the toggle`() {
-        keepHot(vm.milestoneReached)
-        blocked.value = 999
-        assertNull(vm.milestoneReached.value)
-
-        blocked.value = 12_000
-        assertEquals(10_000L, vm.milestoneReached.value)
-
-        lastSeen.value = 10_000
-        assertNull(vm.milestoneReached.value)
-
-        blocked.value = 60_000
-        assertEquals(50_000L, vm.milestoneReached.value)
-
-        milestonesOn.value = false
-        assertNull(vm.milestoneReached.value)
-    }
-
-    @Test
-    fun `dismissing a milestone records it as seen`() {
-        vm.dismissMilestoneDialog(10_000)
-        coVerify { appPrefs.setLastSeenMilestoneDialog(10_000) }
-    }
-
-    @Test
-    fun `security filter ids and simple mirrors come from storage`() {
-        keepHot(vm.securityFilterIds, vm.totalCount, vm.pausedByTrusted, vm.pausedTrustedSsid, vm.domainCount)
-        assertEquals(setOf("2"), vm.securityFilterIds.value)
+    fun `simple mirrors come from storage`() {
+        keepHot(vm.totalCount, vm.pausedByTrusted, vm.pausedTrustedSsid, vm.domainCount)
         assertEquals(50_000, vm.totalCount.value)
         assertTrue(vm.pausedByTrusted.value)
         assertEquals("Home", vm.pausedTrustedSsid.value)

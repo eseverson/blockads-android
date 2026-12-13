@@ -29,12 +29,6 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 
-import io.mockk.every
-import io.mockk.mockkObject
-import io.mockk.unmockkObject
-import app.pwhs.blockads.worker.DailySummaryScheduler
-import org.junit.After
-
 @RunWith(RobolectricTestRunner::class)
 class SettingsBackupManagerTest {
 
@@ -51,19 +45,11 @@ class SettingsBackupManagerTest {
 
     @Before
     fun setUp() {
-        mockkObject(DailySummaryScheduler)
-        every { DailySummaryScheduler.scheduleDailySummary(any()) } returns Unit
-        every { DailySummaryScheduler.cancelDailySummary(any()) } returns Unit
-
         coEvery { appPrefs.upstreamDns } returns flowOf("1.1.1.1")
         coEvery { appPrefs.fallbackDns } returns flowOf("8.8.8.8")
         coEvery { appPrefs.autoReconnect } returns flowOf(true)
-        coEvery { appPrefs.themeMode } returns flowOf(AppPreferences.THEME_SYSTEM)
-        coEvery { appPrefs.appLanguage } returns flowOf(AppPreferences.LANGUAGE_SYSTEM)
         coEvery { appPrefs.safeSearchEnabled } returns flowOf(false)
         coEvery { appPrefs.youtubeRestrictedMode } returns flowOf(false)
-        coEvery { appPrefs.dailySummaryEnabled } returns flowOf(true)
-        coEvery { appPrefs.milestoneNotificationsEnabled } returns flowOf(false)
         coEvery { appPrefs.firewallEnabled } returns flowOf(false)
         coEvery { appPrefs.dnsProviderId } returns flowOf("cloudflare")
         coEvery { whitelistDomainDao.getAll() } returns flowOf(emptyList())
@@ -175,8 +161,56 @@ class SettingsBackupManagerTest {
         }
     }
 
-    @After
-    fun tearDown() {
-        unmockkObject(DailySummaryScheduler)
+    // Backups written by builds that still had the daily summary, milestones, theming and language picker carry
+    // those fields; they must import cleanly and restore what is still supported.
+    @Test
+    fun testImportLegacyBackupWithRemovedFeatureFields() = runTest {
+        val jsonContent = """
+            {
+              "version": 1,
+              "upstreamDns": "9.9.9.9",
+              "fallbackDns": "149.112.112.112",
+              "autoReconnect": false,
+              "themeMode": "dark",
+              "appLanguage": "de",
+              "dailySummaryEnabled": true,
+              "milestoneNotificationsEnabled": true,
+              "highContrast": true,
+              "whitelistDomains": ["kept.example.com"]
+            }
+        """.trimIndent()
+        val tempFile = File(app.cacheDir, "legacy_removed_fields.json")
+        tempFile.writeText(jsonContent)
+        coEvery { whitelistDomainDao.exists(any()) } returns 0
+
+        manager.importBackup(Uri.fromFile(tempFile))
+
+        coVerify { appPrefs.setUpstreamDns("9.9.9.9") }
+        coVerify { appPrefs.setAutoReconnect(false) }
+        coVerify { whitelistDomainDao.insert(match { it.domain == "kept.example.com" }) }
+    }
+
+    @Test
+    fun testImportProfileWithRemovedGeneralKeys() = runTest {
+        val profile = "[general]\nauto_reconnect = false\ndaily_summary = true\ntheme = dark\nlanguage = de\n" +
+            "milestone_notifications = true\n[filter_local]\nhost, imported.ad, reject"
+        val jsonContent = """
+            {
+              "version": 2,
+              "dailySummaryEnabled": true,
+              "themeMode": "dark",
+              "appLanguage": "de",
+              "configProfiles": [{"name": "Old", "content": "$profile", "isActive": true}]
+            }
+        """.trimIndent()
+        val tempFile = File(app.cacheDir, "profile_removed_keys.json")
+        tempFile.writeText(jsonContent)
+        coEvery { configDao.getAll() } returns emptyList()
+        coEvery { configDao.insert(any()) } returns 7L
+
+        manager.importBackup(Uri.fromFile(tempFile))
+
+        coVerify { configDao.setActive(7L) }
+        coVerify { appPrefs.setAutoReconnect(false) }
     }
 }

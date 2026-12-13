@@ -1,7 +1,8 @@
 package app.pwhs.blockads.service
 
 import android.content.Context
-import app.pwhs.blockads.ui.browser.rules.BrowserRuleStorage
+import app.pwhs.blockads.data.rules.BrowserRulePackage
+import app.pwhs.blockads.data.rules.BrowserRuleStorage
 import app.pwhs.blockads.utils.BlocklistInfo
 import timber.log.Timber
 
@@ -121,7 +122,7 @@ object TunnelRuleLoader {
             }
             val manifestPkg = pkg.copy(modules = modules)
             kotlinx.serialization.json.Json.encodeToString(
-                app.pwhs.blockads.ui.browser.rules.BrowserRulePackage.serializer(),
+                BrowserRulePackage.serializer(),
                 manifestPkg
             )
         } catch (e: Exception) {

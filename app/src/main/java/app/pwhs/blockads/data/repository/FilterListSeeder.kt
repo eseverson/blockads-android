@@ -36,14 +36,6 @@ class FilterListSeeder(
     }
 
     suspend fun seedDefaultsIfNeeded() = withContext(Dispatchers.IO) {
-        if (app.pwhs.blockads.BuildConfig.IS_STORE) {
-            val builtIns = filterListDao.getAllSync().filter { it.isBuiltIn }
-            if (builtIns.isNotEmpty()) {
-                builtIns.forEach { filterListDao.delete(it) }
-                Timber.d("Store flavor: deleted ${builtIns.size} built-in filters")
-            }
-            return@withContext
-        }
         val existingBuiltIns = filterListDao.getAllSync().count { it.isBuiltIn }
         if (existingBuiltIns < 50) {
             seedFromBundledAsset()
@@ -52,9 +44,6 @@ class FilterListSeeder(
     }
 
     suspend fun seedFromBundledAsset() = withContext(Dispatchers.IO) {
-        if (app.pwhs.blockads.BuildConfig.IS_STORE) {
-            return@withContext
-        }
         try {
             val assetJson = context.assets.open(BUNDLED_ASSET_PATH).bufferedReader().use { it.readText() }
             val bundledLists = parseFilterJson(assetJson)
@@ -68,9 +57,6 @@ class FilterListSeeder(
     }
 
     suspend fun fetchAndSyncRemoteFilterLists() = withContext(Dispatchers.IO) {
-        if (app.pwhs.blockads.BuildConfig.IS_STORE) {
-            return@withContext
-        }
         try {
             val response = client.get(FILTER_LIST_JSON_URL)
             if (!response.status.isSuccess()) {

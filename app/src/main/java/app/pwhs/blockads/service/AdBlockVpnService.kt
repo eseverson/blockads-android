@@ -31,7 +31,6 @@ import app.pwhs.blockads.utils.AppNameResolver
 import app.pwhs.blockads.utils.BatteryMonitor
 import app.pwhs.blockads.utils.VpnUtils
 import app.pwhs.blockads.utils.startOfDayMillis
-import app.pwhs.blockads.widget.AdBlockWidgetProvider
 import app.pwhs.blockads.worker.VpnResumeWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -106,7 +105,6 @@ class AdBlockVpnService : VpnService() {
     private lateinit var dnsLogDao: DnsLogDao
     private lateinit var goTunnelAdapter: GoTunnelAdapter
     private lateinit var batteryMonitor: BatteryMonitor
-    private lateinit var notificationHelper: NotificationHelper
     private lateinit var vpnNotificationManager: VpnNotificationManager
     private lateinit var tunnelBuilder: VpnTunnelBuilder
     private lateinit var connectionSupervisor: VpnConnectionSupervisor
@@ -149,7 +147,6 @@ class AdBlockVpnService : VpnService() {
 
         appNameResolver = AppNameResolver(this)
         batteryMonitor = BatteryMonitor(this)
-        notificationHelper = NotificationHelper(this, appPrefs)
         vpnNotificationManager = VpnNotificationManager(applicationContext)
         tunnelBuilder = VpnTunnelBuilder(this, appPrefs)
         engineCoordinator = VpnEngineCoordinator(this, appPrefs, filterRepo, firewallRuleDao)
@@ -231,8 +228,6 @@ class AdBlockVpnService : VpnService() {
             network = connectionSupervisor,
             endpointWatch = VpnEndpointWatches(wgEndpointWatcher, wgLivenessMonitor),
             appPrefs = appPrefs,
-            dnsLogDao = dnsLogDao,
-            nextMilestoneThreshold = notificationHelper::nextMilestoneThreshold,
             establishTunnel = tunnelBuilder::establish,
         )
         connectionSupervisor.initializeNetworkMonitor()
@@ -325,9 +320,6 @@ class AdBlockVpnService : VpnService() {
     }
 
     override fun onDestroy() {
-        if (::engineCoordinator.isInitialized) {
-            engineCoordinator.stopTailscaleMonitor()
-        }
         activeTunnelAdapter = null
         socketProtector = null
         tunnelSocketProtector = null
@@ -355,7 +347,6 @@ class AdBlockVpnService : VpnService() {
         if (status.state.value == VpnState.STOPPED) return
         val notification = buildCurrentNotification()
         vpnNotificationManager.updateNotification(notification)
-        AdBlockWidgetProvider.sendUpdateBroadcast(this)
     }
 
     private val sessionHost = object : VpnSessionHost {
@@ -384,13 +375,12 @@ class AdBlockVpnService : VpnService() {
             }
         }
 
-        override fun broadcastWidgetUpdate() = AdBlockWidgetProvider.sendUpdateBroadcast(this@AdBlockVpnService)
         override fun logBatteryStatus() = batteryMonitor.logBatteryStatus()
 
         override fun scheduleStopFinalization(onFinalized: () -> Unit) =
             VpnUtils.scheduleStopFinalization(applicationContext, onFinalized)
 
-        override fun onFullyStopped() = AdBlockWidgetProvider.sendUpdateBroadcast(applicationContext)
+        override fun onFullyStopped() = Unit
     }
 
     private val sessionEngine = object : VpnSessionEngine {

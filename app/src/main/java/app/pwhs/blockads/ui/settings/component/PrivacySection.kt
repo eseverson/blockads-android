@@ -22,8 +22,6 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun PrivacySection(
-    crashReportingEnabled: Boolean,
-    onSetCrashReportingEnabled: (Boolean) -> Unit,
     hideFromRecents: Boolean,
     onSetHideFromRecents: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -54,19 +52,7 @@ fun PrivacySection(
 
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor)
 
-                // 2. Crash reporting
-                SettingsToggleItem(
-                    iconPainter = painterResource(R.drawable.ic_settings_diagnostics),
-                    iconTint = Color(0xFF64748B),
-                    title = stringResource(id = R.string.settings_crash_reporting_title),
-                    subtitle = stringResource(id = R.string.settings_crash_reporting_subtitle),
-                    isChecked = crashReportingEnabled,
-                    onCheckedChange = onSetCrashReportingEnabled
-                )
-
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor)
-
-                // 3. Export diagnostics logs
+                // 2. Export diagnostics logs
                 SettingItem(
                     iconPainter = painterResource(R.drawable.ic_settings_export),
                     iconTint = Color(0xFF64748B),

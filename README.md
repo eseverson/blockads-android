@@ -1,5 +1,5 @@
 <div align="center">      
-  <img src="fastlane/metadata/android/en-US/images/icon.png" width="128" height="128">
+  <img src="docs/images/icon.png" width="128" height="128">
   <h1>BlockAds</h1>
   <p><strong>BlockAds</strong> is a free, open-source ad blocker for Android.</p>
 <p>It blocks ads, trackers, and malware system-wide using local VPN-based DNS filtering — no root required, no data collection.</p>
@@ -11,18 +11,6 @@
   <a href="https://github.com/pass-with-high-score/blockads-android/releases">
     <img src="https://img.shields.io/github/downloads/pass-with-high-score/blockads-android/total">
   </a>
-  <br><br>
-  <h4>Download</h4>
-  <a href="https://f-droid.org/packages/app.pwhs.blockads">
-    <img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" height="80" alt="Get it on F-Droid">
-  </a>
-  <a href="https://github.com/pass-with-high-score/blockads-android/releases">
-    <img src="https://raw.githubusercontent.com/NeoApplications/Neo-Backup/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png" height="80">
-  </a>
-  <br><br>
-    <a href="https://apt.izzysoft.de/packages/app.pwhs.blockads">
-    <img src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroidButtonGreyBorder_nofont.png" height="54" alt="Get it at IzzyOnDroid">
-  </a>
 </div> 
 
 ---  
@@ -30,12 +18,12 @@
 ## Screenshots
 
 <div align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="200">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="200">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="200">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="200">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="200">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="200">
+  <img src="docs/images/screenshots/1.png" width="200">
+  <img src="docs/images/screenshots/2.png" width="200">
+  <img src="docs/images/screenshots/3.png" width="200">
+  <img src="docs/images/screenshots/4.png" width="200">
+  <img src="docs/images/screenshots/5.png" width="200">
+  <img src="docs/images/screenshots/6.png" width="200">
 </div>
 
 ---
@@ -67,19 +55,6 @@
 
 ---  
 
-## Community
-
-Join our community:  
-[![Reddit](https://img.shields.io/badge/Reddit-Join%20Community-orange?logo=reddit)](https://www.reddit.com/r/BlockAds/)
-[![Telegram](https://img.shields.io/badge/Telegram-Join%20Chat-blue?logo=telegram)](https://t.me/blockads_android)
-
-## Sponsor
-
-If you enjoy BlockAds, consider supporting the project! Your sponsorship helps us maintain and
-improve the app.
-
-[![Sponsor](https://img.shields.io/badge/Sponsor-❤️-red?logo=github-sponsors)](https://github.com/sponsors/pass-with-high-score)
-
 ## Build Instructions
 
 ### Requirements
@@ -87,12 +62,13 @@ improve the app.
 * [Android Studio](https://developer.android.com/studio) Ladybug or newer
 * JDK 17 or higher
 * Android SDK 36 (min SDK 24)
-* *(Optional - only needed if modifying Go tunnel)* [Go](https://go.dev/doc/install) 1.23+ and [gomobile](https://pkg.go.dev/golang.org/x/mobile/cmd/gomobile)
+* Android NDK 26.1.10909125
+* [Go](https://go.dev/doc/install) and [gomobile](https://github.com/sagernet/gomobile) (`go install github.com/sagernet/gomobile/cmd/gomobile@v0.1.12 && gomobile init`), to build the Go tunnel
 
 ### Steps
 
 > [!TIP]
-> Historical versions of the Go binary (`tunnel.aar`) were committed in the past before being moved to GitHub Releases. To avoid downloading ~1.2GB of old binaries, **use blobless clone (`--filter=blob:limit=1m`)** to download only ~20MB.
+> Historical versions of the Go binary (`tunnel.aar`) were committed in the past. To avoid downloading ~1.2GB of old binaries, **use blobless clone (`--filter=blob:limit=1m`)** to download only ~20MB.
 
 1. Clone the repository:
    ```bash
@@ -101,13 +77,7 @@ improve the app.
    ```
    *(Or for a shallow clone: `git clone --depth=1 https://github.com/pass-with-high-score/blockads-android.git`)*
 
-2. **(Optional)** Build the Go tunnel AAR/JAR from source (with Android 15 16KB page size support):
-   ```bash
-   ./scripts/build_tunnel.sh
-   # Or
-   ./gradlew -Ptunnel.source=local buildGoTunnel
-   ```
-   *Note: This is completely optional. Gradle automatically resolves a prebuilt, checksum-pinned `tunnel.aar` from GitHub Releases by default. You do not need Go or NDK unless you are modifying Go code in `tunnel/`. See [docs/TUNNEL.md](docs/TUNNEL.md).*
+2. The Go tunnel (`tunnel.aar`) is built from `tunnel/` with gomobile as part of every Gradle build; `./gradlew buildGoTunnel` builds just the aar. See [docs/TUNNEL.md](docs/TUNNEL.md).
 
 3. Open the project in Android Studio
 
@@ -141,21 +111,3 @@ See the full [LICENSE](LICENSE) file for details.
 
 * Developed and maintained by [Nguyen Quang Minh](https://github.com/nqmgaming)
 * Built with [Jetpack Compose](https://developer.android.com/jetpack/compose), [Koin](https://insert-koin.io/), and [Compose Destinations](https://github.com/raamcosta/compose-destinations)
-
----  
-
-## Contributing
-
-Pull requests and issue reports are welcome.  
-Help us improve BlockAds!
-
-### Help us translate BlockAds
-
-Want to see BlockAds in your language?  
-Open an issue or submit a PR with your translations.
-
----
-
-## Star History
-
-[![Star History Chart](https://star-history.dera.page/svg?repos=pass-with-high-score/blockads-android&type=Date)](https://star-history.dera.page/#pass-with-high-score/blockads-android&Date)

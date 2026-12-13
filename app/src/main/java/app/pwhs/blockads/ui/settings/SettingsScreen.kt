@@ -33,14 +33,11 @@ import app.pwhs.blockads.ui.event.UiEventEffect
 import app.pwhs.blockads.ui.logs.dialog.ConfirmClearLogDialog
 import app.pwhs.blockads.ui.settings.component.AdvancedSection
 import app.pwhs.blockads.ui.settings.component.ApplicationsSection
-import app.pwhs.blockads.ui.settings.component.CommunitySection
 import app.pwhs.blockads.ui.settings.component.ConfirmResetSettingsDialog
 import app.pwhs.blockads.ui.settings.component.DataSection
 import app.pwhs.blockads.ui.settings.component.DnsResponseTypeDialog
 import app.pwhs.blockads.ui.settings.component.FilterSetupSection
 import app.pwhs.blockads.ui.settings.component.InformationSection
-import app.pwhs.blockads.ui.settings.component.InterfaceSection
-import app.pwhs.blockads.ui.settings.component.NotificationsSection
 import app.pwhs.blockads.ui.settings.component.PrivacySection
 import app.pwhs.blockads.ui.settings.component.ProtectionSection
 import org.koin.androidx.compose.koinViewModel
@@ -51,17 +48,12 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = koinViewModel(),
     onNavigateToAbout: () -> Unit = { },
-    onNavigateToAppearance: () -> Unit = { },
     onNavigateToAppManagement: () -> Unit = { },
     onNavigateToTrustedNetworks: () -> Unit = { },
     onNavigateToWireGuardImport: () -> Unit = { },
-    onNavigateToTailscale: () -> Unit = { },
     onNavigateToHttpsFiltering: () -> Unit = { },
     onNavigateToDNSProvider: () -> Unit = { },
     onNavigateToGeoIp: () -> Unit = { },
-    onNavigateToFilterSetup: () -> Unit = { },
-    hasVpnInBottomBar: Boolean = false,
-    hasFilterInBottomBar: Boolean = false,
 ) {
     val autoReconnect by viewModel.autoReconnect.collectAsStateWithLifecycle()
     val autoUpdateEnabled by viewModel.autoUpdateEnabled.collectAsStateWithLifecycle()
@@ -69,7 +61,6 @@ fun SettingsScreen(
     val autoUpdateWifiOnly by viewModel.autoUpdateWifiOnly.collectAsStateWithLifecycle()
     val autoUpdateNotification by viewModel.autoUpdateNotification.collectAsStateWithLifecycle()
     val filterBuildMode by viewModel.filterBuildMode.collectAsStateWithLifecycle()
-    val crashReportingEnabled by viewModel.crashReportingEnabled.collectAsStateWithLifecycle()
     val hideFromRecents by viewModel.hideFromRecents.collectAsStateWithLifecycle()
     val routingMode by viewModel.routingMode.collectAsStateWithLifecycle()
     val excludeLan by viewModel.excludeLan.collectAsStateWithLifecycle()
@@ -77,8 +68,6 @@ fun SettingsScreen(
     val safeSearchEnabled by viewModel.safeSearchEnabled.collectAsStateWithLifecycle()
 
     val youtubeRestrictedMode by viewModel.youtubeRestrictedMode.collectAsStateWithLifecycle()
-    val dailySummaryEnabled by viewModel.dailySummaryEnabled.collectAsStateWithLifecycle()
-    val milestoneNotificationsEnabled by viewModel.milestoneNotificationsEnabled.collectAsStateWithLifecycle()
     val upstreamDNS by viewModel.upstreamDns.collectAsStateWithLifecycle()
 
     var showDnsResponseTypeDialog by remember { mutableStateOf(false) }
@@ -140,8 +129,6 @@ fun SettingsScreen(
                 onSetRoutingMode = { viewModel.setRoutingModeEnabled(it) },
                 onNavigateToHttpsFiltering = onNavigateToHttpsFiltering,
                 onNavigateToWireGuardImport = onNavigateToWireGuardImport,
-                onNavigateToTailscale = onNavigateToTailscale,
-                showVpnSetting = !hasVpnInBottomBar
             )
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -164,8 +151,6 @@ fun SettingsScreen(
                 autoUpdateWifiOnly = autoUpdateWifiOnly,
                 autoUpdateEnabled = autoUpdateEnabled,
                 filterBuildMode = filterBuildMode,
-                showFilterListSetting = !hasFilterInBottomBar,
-                onNavigateToFilterSetup = onNavigateToFilterSetup,
                 onSetFilterBuildMode = { viewModel.setFilterBuildMode(it) },
                 onSetAutoUpdateWifiOnly = { viewModel.setAutoUpdateWifiOnly(it) },
                 onSetAutoUpdateFrequency = { viewModel.setAutoUpdateFrequency(it) },
@@ -176,25 +161,8 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // ── Interface & Theme ────────────────────────────────
-            InterfaceSection(onNavigateToAppearance = onNavigateToAppearance)
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // ── Notifications ────────────────────────────────────
-            NotificationsSection(
-                dailySummaryEnabled = dailySummaryEnabled,
-                milestoneNotificationsEnabled = milestoneNotificationsEnabled,
-                onSetDailySummaryEnabled = { viewModel.setDailySummaryEnabled(it) },
-                onSetMilestoneNotificationsEnabled = { viewModel.setMilestoneNotificationsEnabled(it) }
-            )
-
-            Spacer(modifier = Modifier.height(20.dp))
-
             // ── Privacy & System ─────────────────────────────────
             PrivacySection(
-                crashReportingEnabled = crashReportingEnabled,
-                onSetCrashReportingEnabled = { viewModel.setCrashReportingEnabled(it) },
                 hideFromRecents = hideFromRecents,
                 onSetHideFromRecents = { viewModel.setHideFromRecents(it) }
             )
@@ -214,10 +182,6 @@ fun SettingsScreen(
             // ── Information ──────────────────────────────────────
             InformationSection(onNavigateToAbout = onNavigateToAbout)
 
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // ── Community ────────────────────────────────────────
-            CommunitySection()
 
             Spacer(modifier = Modifier.height(28.dp))
 

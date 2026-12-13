@@ -1,9 +1,6 @@
-# Forgejo-only CI for the me/blockads-android mirror. Forgejo reads
-# .forgejo/workflows/ in preference to .github/workflows/ and GitHub ignores this
-# directory, so upstream's workflows stay untouched and none of this reaches an
-# upstream pull request.
+# CI for the me/blockads-android fork, run on the mu runner.
 #
-# Differences from .github/workflows/ci.yml, all forced by the mu runner:
+# Constraints forced by the mu runner:
 #   * No hashFiles() or runner.* in expressions (me/mu#927): the Gradle cache key
 #     uses only the github context and restores the newest entry by prefix.
 #   * The catthehacker ubuntu image has no Android SDK or NDK, so both are
@@ -11,10 +8,9 @@
 #   * The image's locale is POSIX, so javac (run by gomobile) would read the UTF-8
 #     comments in the generated bindings as ASCII; the job sets a UTF-8 locale.
 #
-# pull_request_target runs this file from main against the PR head, so PRs whose
-# branches mirror an upstream PR (and so carry no .forgejo/) still get a build.
-# That runs PR code with this repo's secrets, which is fine only because every PR
-# here comes from the owner's own branches.
+# pull_request_target runs this file from main against the PR head. That runs PR
+# code with this repo's secrets, which is fine only because every PR here comes
+# from the owner's own branches.
 name: Forgejo CI
 
 on:
@@ -30,7 +26,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m"
-      TUNNEL_REPO: ${{ vars.TUNNEL_REPO }}
       NDK_VERSION: 26.1.10909125
       LANG: C.UTF-8
       LC_ALL: C.UTF-8
@@ -82,15 +77,15 @@ jobs:
         run: go test ./...
 
       - name: Build Go Tunnel (tunnel.aar)
-        run: ./gradlew -Ptunnel.source=local buildGoTunnel
+        run: ./gradlew buildGoTunnel
 
       - name: Unit tests
-        run: ./gradlew -Ptunnel.source=local :app:testFdroidDebugUnitTest
+        run: ./gradlew :app:testDebugUnitTest
 
       - name: Lint
-        run: ./gradlew -Ptunnel.source=local lint
+        run: ./gradlew lint
 
       - name: Build debug APK
         run: |
           ./gradlew --stop
-          ./gradlew -Ptunnel.source=local assembleDebug
+          ./gradlew assembleDebug

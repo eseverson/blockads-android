@@ -1,6 +1,5 @@
 [versions]
 agp = "9.2.1"
-browser = "1.8.0"
 core = "6.0.0"
 kotlin = "2.3.10"
 ksp = "2.3.13"
@@ -27,23 +26,14 @@ okhttp = "5.5.1"
 kover = "0.9.11"
 timber = "5.0.1"
 workManager = "2.12.0"
-composeCharts = "1.0.0"
 lifecycleRuntimeCompose = "2.10.0"
 nav3Core = "1.2.0"
-sentry = "6.25.0"
-sentry-android = "8.62.0"
 appcompat = "1.8.0"
 tvFoundation = "1.0.0"
 tvMaterial = "1.1.0"
-# Prebuilt Go tunnel. Published as a GitHub Release asset by
-# .github/workflows/update_tunnel.yml; the checksum is pinned in gradle/tunnel.aar.sha256.
-# Format: <release date>.<short git tree hash of tunnel/>
-tunnel = "2026.11.08.63123206"
 
 [libraries]
-tunnel = { module = "app.pwhs:tunnel", version.ref = "tunnel" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
-androidx-browser = { group = "androidx.browser", name = "browser", version.ref = "browser" }
 core = { module = "com.github.topjohnwu.libsu:core", version.ref = "core" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
@@ -90,13 +80,11 @@ androidx-test-rules = { group = "androidx.test", name = "rules", version.ref = "
 mockwebserver = { module = "com.squareup.okhttp3:mockwebserver", version.ref = "okhttp" }
 okhttp-tls = { module = "com.squareup.okhttp3:okhttp-tls", version.ref = "okhttp" }
 androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workManager" }
-compose-charts = { group = "io.github.ehsannarmani", name = "compose-charts", version.ref = "composeCharts" }
 service = { module = "com.github.topjohnwu.libsu:service", version.ref = "core" }
 timber = { module = "com.jakewharton.timber:timber", version.ref = "timber" }
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycleRuntimeCompose" }
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "nav3Core" }
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "nav3Core" }
-sentry-android = { module = "io.sentry:sentry-android", version.ref = "sentry-android" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 androidx-tv-foundation = { group = "androidx.tv", name = "tv-foundation", version.ref = "tvFoundation" }
 androidx-tv-material = { group = "androidx.tv", name = "tv-material", version.ref = "tvMaterial" }
@@ -106,5 +94,4 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
-sentry = { id = "io.sentry.android.gradle", version.ref = "sentry" }
 kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
