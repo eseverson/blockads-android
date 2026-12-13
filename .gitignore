@@ -27,6 +27,7 @@ keystore.txt
 # it is ~19MB of non-deltifiable binary per revision.
 app/libs/
 blockadstv/libs/
+*.aar
 
 # Bundled filter lists – committed to repo for reproducible builds
 # Run ./scripts/bundle_filters.sh before tagging a release to update
