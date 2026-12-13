@@ -13,4 +13,4 @@ export GOFLAGS="-buildvcs=false"
 gomobile bind -target=android -androidapi 24 -trimpath -ldflags='-s -w -extldflags=-Wl,-z,max-page-size=16384' -o "$OUT" github.com/nqmgaming/blockads-tunnel
 
 echo "Build complete! The AAR and JAR have been saved to build/tunnel/"
-echo "Build with it using: ./gradlew -Ptunnel.source=local assembleDebug"
+echo "Build with it using: ./gradlew -Ptunnel.source=prebuilt assembleDebug"

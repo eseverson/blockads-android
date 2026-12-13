@@ -30,7 +30,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m"
-      TUNNEL_REPO: ${{ vars.TUNNEL_REPO }}
       NDK_VERSION: 26.1.10909125
       LANG: C.UTF-8
       LC_ALL: C.UTF-8
@@ -82,18 +81,15 @@ jobs:
         run: go test ./...
 
       - name: Build Go Tunnel (tunnel.aar)
-        run: ./gradlew -Ptunnel.source=local buildGoTunnel
-
-      - name: Verify published tunnel.aar
-        run: ./gradlew verifyTunnelAar
+        run: ./gradlew buildGoTunnel
 
       - name: Unit tests
-        run: ./gradlew -Ptunnel.source=local :app:testDebugUnitTest
+        run: ./gradlew :app:testDebugUnitTest
 
       - name: Lint
-        run: ./gradlew -Ptunnel.source=local lint
+        run: ./gradlew lint
 
       - name: Build debug APK
         run: |
           ./gradlew --stop
-          ./gradlew -Ptunnel.source=local assembleDebug
+          ./gradlew assembleDebug

@@ -29,8 +29,7 @@ keystore.txt
 play-store-key.json
 .kotlin
 
-# Prebuilt Go tunnel. Resolved from GitHub Releases as app.pwhs:tunnel, or built
-# into build/tunnel/ by ./gradlew -Ptunnel.source=local. Never commit the aar:
+# Go tunnel. Built into build/tunnel/ by ./gradlew buildGoTunnel. Never commit the aar:
 # it is ~19MB of non-deltifiable binary per revision.
 app/libs/
 blockadstv/libs/

@@ -87,12 +87,13 @@ improve the app.
 * [Android Studio](https://developer.android.com/studio) Ladybug or newer
 * JDK 17 or higher
 * Android SDK 36 (min SDK 24)
-* *(Optional - only needed if modifying Go tunnel)* [Go](https://go.dev/doc/install) 1.23+ and [gomobile](https://pkg.go.dev/golang.org/x/mobile/cmd/gomobile)
+* Android NDK 26.1.10909125
+* [Go](https://go.dev/doc/install) and [gomobile](https://github.com/sagernet/gomobile) (`go install github.com/sagernet/gomobile/cmd/gomobile@v0.1.12 && gomobile init`), to build the Go tunnel
 
 ### Steps
 
 > [!TIP]
-> Historical versions of the Go binary (`tunnel.aar`) were committed in the past before being moved to GitHub Releases. To avoid downloading ~1.2GB of old binaries, **use blobless clone (`--filter=blob:limit=1m`)** to download only ~20MB.
+> Historical versions of the Go binary (`tunnel.aar`) were committed in the past. To avoid downloading ~1.2GB of old binaries, **use blobless clone (`--filter=blob:limit=1m`)** to download only ~20MB.
 
 1. Clone the repository:
    ```bash
@@ -101,13 +102,7 @@ improve the app.
    ```
    *(Or for a shallow clone: `git clone --depth=1 https://github.com/pass-with-high-score/blockads-android.git`)*
 
-2. **(Optional)** Build the Go tunnel AAR/JAR from source (with Android 15 16KB page size support):
-   ```bash
-   ./scripts/build_tunnel.sh
-   # Or
-   ./gradlew -Ptunnel.source=local buildGoTunnel
-   ```
-   *Note: This is completely optional. Gradle automatically resolves a prebuilt, checksum-pinned `tunnel.aar` from GitHub Releases by default. You do not need Go or NDK unless you are modifying Go code in `tunnel/`. See [docs/TUNNEL.md](docs/TUNNEL.md).*
+2. The Go tunnel (`tunnel.aar`) is built from `tunnel/` with gomobile as part of every Gradle build; `./gradlew buildGoTunnel` builds just the aar. See [docs/TUNNEL.md](docs/TUNNEL.md).
 
 3. Open the project in Android Studio
 

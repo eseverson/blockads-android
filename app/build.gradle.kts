@@ -10,11 +10,9 @@ plugins {
 }
 
 // Where the Go tunnel comes from. See the root build file and docs/TUNNEL.md.
-//   unset      the published app.pwhs:tunnel release artifact, checksum-verified
-//   local      built from tunnel/ by :buildGoTunnel
+//   local      (default) built from tunnel/ by :buildGoTunnel
 //   prebuilt   an aar already sitting at build/tunnel/tunnel.aar, used as-is
-val tunnelSource = providers.gradleProperty("tunnel.source").orNull
-val tunnelFromFile = tunnelSource == "local" || tunnelSource == "prebuilt"
+val tunnelSource = providers.gradleProperty("tunnel.source").getOrElse("local")
 
 val syncBrowserRules = tasks.register<Copy>("syncBrowserRules") {
     from(rootProject.file("rules")) {
@@ -32,7 +30,7 @@ when (tunnelSource) {
     // "prebuilt" means the caller already produced the aar, so there is nothing
     // to run first; building it here would just repeat their work.
     "prebuilt" -> Unit
-    else -> tasks.named("preBuild") { dependsOn(":verifyTunnelAar") }
+    else -> throw GradleException("tunnel.source must be local or prebuilt, not '$tunnelSource'")
 }
 
 val isBuildingBundle = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
@@ -209,19 +207,7 @@ dependencies {
     implementation(libs.ktor.client.websockets)
     
     // Go Tunnel backend
-    if (tunnelFromFile) {
-        implementation(files(rootProject.layout.buildDirectory.file("tunnel/tunnel.aar")))
-    } else {
-        implementation(libs.tunnel) {
-            // No Ivy/Maven metadata on a release asset, so name the artifact
-            // explicitly; otherwise Gradle looks for tunnel-<version>.jar.
-            artifact {
-                name = "tunnel"
-                type = "aar"
-                extension = "aar"
-            }
-        }
-    }
+    implementation(files(rootProject.layout.buildDirectory.file("tunnel/tunnel.aar")))
 
     implementation(libs.timber)
 
