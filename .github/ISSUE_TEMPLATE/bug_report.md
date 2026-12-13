@@ -32,7 +32,7 @@ If applicable, add screenshots or a short video to help explain your problem.
  - **Device Model:** [e.g., Samsung Galaxy S23 Ultra, Amazon Kindle Fire]
  - **Android Version / Custom ROM:** [e.g., Android 14, LineageOS 21]
  - **BlockAds Version:** [e.g., v5.2.0]
- - **Source:** [GitHub Releases, F-Droid, or Built from source?]
+ - **Source:** [GitHub Releases or built from source?]
 
 **BlockAds Configuration:**
  - **Upstream DNS:** [e.g., Default, Cloudflare, NextDNS]

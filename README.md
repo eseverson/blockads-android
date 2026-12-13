@@ -1,5 +1,5 @@
 <div align="center">      
-  <img src="fastlane/metadata/android/en-US/images/icon.png" width="128" height="128">
+  <img src="docs/images/icon.png" width="128" height="128">
   <h1>BlockAds</h1>
   <p><strong>BlockAds</strong> is a free, open-source ad blocker for Android.</p>
 <p>It blocks ads, trackers, and malware system-wide using local VPN-based DNS filtering — no root required, no data collection.</p>
@@ -11,18 +11,6 @@
   <a href="https://github.com/pass-with-high-score/blockads-android/releases">
     <img src="https://img.shields.io/github/downloads/pass-with-high-score/blockads-android/total">
   </a>
-  <br><br>
-  <h4>Download</h4>
-  <a href="https://f-droid.org/packages/app.pwhs.blockads">
-    <img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" height="80" alt="Get it on F-Droid">
-  </a>
-  <a href="https://github.com/pass-with-high-score/blockads-android/releases">
-    <img src="https://raw.githubusercontent.com/NeoApplications/Neo-Backup/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png" height="80">
-  </a>
-  <br><br>
-    <a href="https://apt.izzysoft.de/packages/app.pwhs.blockads">
-    <img src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroidButtonGreyBorder_nofont.png" height="54" alt="Get it at IzzyOnDroid">
-  </a>
 </div> 
 
 ---  
@@ -30,12 +18,12 @@
 ## Screenshots
 
 <div align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="200">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="200">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="200">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="200">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="200">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="200">
+  <img src="docs/images/screenshots/1.png" width="200">
+  <img src="docs/images/screenshots/2.png" width="200">
+  <img src="docs/images/screenshots/3.png" width="200">
+  <img src="docs/images/screenshots/4.png" width="200">
+  <img src="docs/images/screenshots/5.png" width="200">
+  <img src="docs/images/screenshots/6.png" width="200">
 </div>
 
 ---

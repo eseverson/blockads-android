@@ -161,7 +161,7 @@ android {
     packaging {
         jniLibs {
             // Disable stripping native libraries to ensure byte-for-byte reproducible builds
-            // across different CI environments (F-Droid vs GitHub Actions).
+            // across different CI environments.
             keepDebugSymbols.add("**/libdatastore_shared_counter.so")
             keepDebugSymbols.add("**/libgojni.so")
         }
