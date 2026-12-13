@@ -130,7 +130,6 @@ class AppPreferences internal constructor(
     val filterBuildMode: Flow<String> get() = filter.filterBuildMode
     val customFilterTags: Flow<Set<String>> get() = filter.customFilterTags
     suspend fun addCustomFilterTag(tag: String) = filter.addCustomFilterTag(tag)
-    suspend fun removeCustomFilterTag(tag: String) = filter.removeCustomFilterTag(tag)
 
     // ── WireGuard Flows ──────────────────────────────────────────────────
     val routingMode: Flow<String> get() = wireguard.routingMode

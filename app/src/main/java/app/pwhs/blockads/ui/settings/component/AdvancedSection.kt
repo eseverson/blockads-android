@@ -22,7 +22,6 @@ fun AdvancedSection(
     onNavigateToHttpsFiltering: () -> Unit,
     onNavigateToWireGuardImport: () -> Unit,
     modifier: Modifier = Modifier,
-    showVpnSetting: Boolean = true
 ) {
     val dividerColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.08f)
 
@@ -44,17 +43,15 @@ fun AdvancedSection(
                     onClick = onNavigateToHttpsFiltering
                 )
 
-                // 2. Proxy & VPN (shown when VPN tab is not on bottom navigation)
-                if (showVpnSetting) {
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor)
-                    SettingItem(
-                        iconPainter = painterResource(R.drawable.ic_nav_proxy),
-                        iconTint = Color(0xFF7C3AED),
-                        title = stringResource(R.string.proxy_vpn_title),
-                        desc = stringResource(R.string.proxy_vpn_subtitle),
-                        onClick = onNavigateToWireGuardImport
-                    )
-                }
+                // 2. Proxy & VPN
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor)
+                SettingItem(
+                    iconPainter = painterResource(R.drawable.ic_nav_proxy),
+                    iconTint = Color(0xFF7C3AED),
+                    title = stringResource(R.string.proxy_vpn_title),
+                    desc = stringResource(R.string.proxy_vpn_subtitle),
+                    onClick = onNavigateToWireGuardImport
+                )
 
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor)
 

@@ -18,11 +18,6 @@ enum class BottomBarScreen(
         icon = R.drawable.ic_shield
     ),
 
-    Proxy(
-        labelRes = R.string.nav_proxy,
-        icon = R.drawable.ic_nav_proxy
-    ),
-
     Firewall(
         labelRes = R.string.settings_firewall,
         icon = R.drawable.ic_fire
@@ -36,12 +31,5 @@ enum class BottomBarScreen(
     Settings(
         labelRes = R.string.nav_settings,
         icon = R.drawable.ic_setting
-    );
-
-    companion object {
-        fun resolveBottomBarScreens(isStore: Boolean): List<BottomBarScreen> {
-            val second = if (isStore) Proxy else FilterSetup
-            return listOf(Home, second, Firewall, DomainRule, Settings)
-        }
-    }
+    )
 }

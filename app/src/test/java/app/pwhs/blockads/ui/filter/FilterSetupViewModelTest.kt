@@ -2,7 +2,6 @@ package app.pwhs.blockads.ui.filter
 
 import android.app.Application
 import app.cash.turbine.test
-import app.pwhs.blockads.BuildConfig
 import app.pwhs.blockads.R
 import app.pwhs.blockads.data.datastore.AppPreferences
 import app.pwhs.blockads.data.datastore.prefs.FilterPreferences
@@ -71,15 +70,13 @@ class FilterSetupViewModelTest {
     @Test
     fun `search matches name or description case-insensitively`() = runTest {
         keepHot(vm.filteredFilterLists)
-        val expectedInitial = if (BuildConfig.IS_STORE) 1 else 2
-        assertEquals(expectedInitial, vm.filteredFilterLists.value.size)
+        assertEquals(2, vm.filteredFilterLists.value.size)
         vm.setSearchQuery("TRACKERS")
         assertEquals(listOf(2L), vm.filteredFilterLists.value.map { it.id })
         vm.setSearchQuery("easy")
-        val expectedEasy = if (BuildConfig.IS_STORE) emptyList() else listOf(1L)
-        assertEquals(expectedEasy, vm.filteredFilterLists.value.map { it.id })
+        assertEquals(listOf(1L), vm.filteredFilterLists.value.map { it.id })
         vm.setSearchQuery("  ")
-        assertEquals(expectedInitial, vm.filteredFilterLists.value.size)
+        assertEquals(2, vm.filteredFilterLists.value.size)
     }
 
     @Test
@@ -258,26 +255,16 @@ class FilterSetupViewModelTest {
     }
 
     @Test
-    fun `tag selection, creation and deletion works as expected`() = runTest {
+    fun `creating a tag saves and selects it`() = runTest {
         val appPrefs: AppPreferences = mockk(relaxed = true) {
             every { customFilterTags } returns flowOf(setOf("Ads", "Social"))
         }
         val testVm = FilterSetupViewModel(repo, dao, customFilters, mockk<Application>(relaxed = true), appPrefs)
         keepHot(testVm.customFilterTags)
 
-        // Select tag
         assertNull(testVm.selectedTag.value)
-        testVm.selectTag("Ads")
-        assertEquals("Ads", testVm.selectedTag.value)
-
-        // Create tag
         testVm.createTag("Security")
         coVerify(exactly = 1) { appPrefs.addCustomFilterTag("Security") }
         assertEquals("Security", testVm.selectedTag.value)
-
-        // Delete selected tag
-        testVm.deleteTag("Security")
-        coVerify(exactly = 1) { appPrefs.removeCustomFilterTag("Security") }
-        assertNull(testVm.selectedTag.value)
     }
 }

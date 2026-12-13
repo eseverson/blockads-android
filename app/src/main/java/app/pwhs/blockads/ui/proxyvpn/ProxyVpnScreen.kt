@@ -74,7 +74,6 @@ import org.koin.androidx.compose.koinViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProxyVpnScreen(
-    canNavigateBack: Boolean = true,
     onNavigateBack: () -> Unit,
     onEditProfile: (String) -> Unit,
     onEditProxyProfile: (String) -> Unit = {},
@@ -279,13 +278,11 @@ fun ProxyVpnScreen(
                 TopAppBar(
                     title = { Text(stringResource(R.string.proxy_vpn_title)) },
                     navigationIcon = {
-                        if (canNavigateBack) {
-                            IconButton(onClick = onNavigateBack) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = stringResource(R.string.accessibility_navigate_back)
-                                )
-                            }
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.accessibility_navigate_back)
+                            )
                         }
                     },
                     actions = {

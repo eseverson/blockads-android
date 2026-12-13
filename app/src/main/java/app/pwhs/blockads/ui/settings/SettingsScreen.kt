@@ -55,9 +55,6 @@ fun SettingsScreen(
     onNavigateToHttpsFiltering: () -> Unit = { },
     onNavigateToDNSProvider: () -> Unit = { },
     onNavigateToGeoIp: () -> Unit = { },
-    onNavigateToFilterSetup: () -> Unit = { },
-    hasVpnInBottomBar: Boolean = false,
-    hasFilterInBottomBar: Boolean = false,
 ) {
     val autoReconnect by viewModel.autoReconnect.collectAsStateWithLifecycle()
     val autoUpdateEnabled by viewModel.autoUpdateEnabled.collectAsStateWithLifecycle()
@@ -133,7 +130,6 @@ fun SettingsScreen(
                 onSetRoutingMode = { viewModel.setRoutingModeEnabled(it) },
                 onNavigateToHttpsFiltering = onNavigateToHttpsFiltering,
                 onNavigateToWireGuardImport = onNavigateToWireGuardImport,
-                showVpnSetting = !hasVpnInBottomBar
             )
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -156,8 +152,6 @@ fun SettingsScreen(
                 autoUpdateWifiOnly = autoUpdateWifiOnly,
                 autoUpdateEnabled = autoUpdateEnabled,
                 filterBuildMode = filterBuildMode,
-                showFilterListSetting = !hasFilterInBottomBar,
-                onNavigateToFilterSetup = onNavigateToFilterSetup,
                 onSetFilterBuildMode = { viewModel.setFilterBuildMode(it) },
                 onSetAutoUpdateWifiOnly = { viewModel.setAutoUpdateWifiOnly(it) },
                 onSetAutoUpdateFrequency = { viewModel.setAutoUpdateFrequency(it) },

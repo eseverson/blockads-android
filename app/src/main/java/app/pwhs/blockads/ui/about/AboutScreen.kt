@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.PrivacyTip
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -197,18 +196,6 @@ fun AboutScreen(
             SettingsCard(modifier = Modifier.fillMaxWidth()) {
                 Column {
                     val linkItems = buildList {
-                        if (app.pwhs.blockads.BuildConfig.IS_STORE) {
-                            add(
-                                LinkConfig(
-                                    icon = Icons.Filled.Star,
-                                    tint = Color(0xFFEAB308),
-                                    title = stringResource(R.string.about_rate_app),
-                                    onClick = {
-                                        app.pwhs.blockads.utils.SupportIntentHelper.openPlayStore(context)
-                                    }
-                                )
-                            )
-                        }
                         add(
                             LinkConfig(
                                 icon = Icons.Filled.Code,

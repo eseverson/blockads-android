@@ -42,7 +42,6 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import app.pwhs.blockads.BuildConfig
 import app.pwhs.blockads.data.datastore.AppPreferences
 import app.pwhs.blockads.ui.about.AboutScreen
 import app.pwhs.blockads.ui.appmanagement.AppManagementScreen
@@ -64,7 +63,6 @@ import app.pwhs.blockads.ui.data.LogsKey
 import app.pwhs.blockads.ui.data.SettingsKey
 import app.pwhs.blockads.ui.data.TrustedNetworksKey
 import app.pwhs.blockads.ui.data.WireGuardEditKey
-import app.pwhs.blockads.ui.data.ProxyVpnKey
 import app.pwhs.blockads.ui.data.ProxyEditKey
 import app.pwhs.blockads.ui.data.VpnSettingsKey
 import app.pwhs.blockads.ui.data.WireGuardImportKey
@@ -95,7 +93,6 @@ fun HomeApp(
     )
     val homeStack = rememberNavBackStack(HomeKey)
     val filterStack = rememberNavBackStack(FilterKey)
-    val wireguardStack = rememberNavBackStack(ProxyVpnKey)
     val firewallStack = rememberNavBackStack(FireWallKey)
     val domainRuleStack = rememberNavBackStack(DomainRulesKey)
     val settingsStack = rememberNavBackStack(SettingsKey)
@@ -104,14 +101,13 @@ fun HomeApp(
     val currentBackStack = when (currentTab) {
         BottomBarScreen.Home -> homeStack
         BottomBarScreen.FilterSetup -> filterStack
-        BottomBarScreen.Proxy -> wireguardStack
         BottomBarScreen.Firewall -> firewallStack
         BottomBarScreen.DomainRule -> domainRuleStack
         BottomBarScreen.Settings -> settingsStack
     }
 
     val bottomBarScreens = remember {
-        BottomBarScreen.resolveBottomBarScreens(BuildConfig.IS_STORE)
+        BottomBarScreen.entries
     }
     var showBottomBar by rememberSaveable { mutableStateOf(true) }
     fun safePop(stack: MutableList<*>) {
@@ -141,7 +137,6 @@ fun HomeApp(
                             selected = currentBackStack == when (screen) {
                                 BottomBarScreen.Home -> homeStack
                                 BottomBarScreen.FilterSetup -> filterStack
-                                BottomBarScreen.Proxy -> wireguardStack
                                 BottomBarScreen.Firewall -> firewallStack
                                 BottomBarScreen.DomainRule -> domainRuleStack
                                 BottomBarScreen.Settings -> settingsStack
@@ -244,12 +239,6 @@ fun HomeApp(
                             showBottomBar = false
                             settingsStack.add(WireGuardImportKey)
                         },
-                        onNavigateToFilterSetup = {
-                            showBottomBar = false
-                            settingsStack.add(FilterKey)
-                        },
-                        hasVpnInBottomBar = bottomBarScreens.contains(BottomBarScreen.Proxy),
-                        hasFilterInBottomBar = bottomBarScreens.contains(BottomBarScreen.FilterSetup),
                         onNavigateToHttpsFiltering = {
                             showBottomBar = false
                             settingsStack.add(HttpsFilteringKey)
@@ -307,26 +296,6 @@ fun HomeApp(
                         onNavigateBack = {
                             safePop(currentBackStack)
                         }
-                    )
-                }
-                entry<ProxyVpnKey> {
-                    ProxyVpnScreen(
-                        canNavigateBack = currentBackStack.size > 1,
-                        onNavigateBack = {
-                            safePop(currentBackStack)
-                        },
-                        onEditProfile = { profileId ->
-                            currentBackStack.add(WireGuardEditKey(profileId))
-                        },
-                        onEditProxyProfile = { profileId ->
-                            currentBackStack.add(ProxyEditKey(profileId))
-                        },
-                        onAddCustomProxy = {
-                            currentBackStack.add(ProxyEditKey(null))
-                        },
-                        onNavigateToVpnSettings = {
-                            currentBackStack.add(VpnSettingsKey)
-                        },
                     )
                 }
                 entry<WireGuardImportKey> {
@@ -400,7 +369,6 @@ fun HomeApp(
         // Every tab keeps its decorated entries so per-entry ViewModels survive tab switches.
         val homeEntries = rememberTabEntries(homeStack, entries)
         val filterEntries = rememberTabEntries(filterStack, entries)
-        val proxyEntries = rememberTabEntries(wireguardStack, entries)
         val firewallEntries = rememberTabEntries(firewallStack, entries)
         val domainRuleEntries = rememberTabEntries(domainRuleStack, entries)
         val settingsEntries = rememberTabEntries(settingsStack, entries)
@@ -409,7 +377,6 @@ fun HomeApp(
             entries = when (currentTab) {
                 BottomBarScreen.Home -> homeEntries
                 BottomBarScreen.FilterSetup -> filterEntries
-                BottomBarScreen.Proxy -> proxyEntries
                 BottomBarScreen.Firewall -> firewallEntries
                 BottomBarScreen.DomainRule -> domainRuleEntries
                 BottomBarScreen.Settings -> settingsEntries
