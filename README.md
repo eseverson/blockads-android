@@ -80,4 +80,4 @@ See the full [LICENSE](LICENSE) file for details.
 
 ## Credits
 
-* Developed and maintained by [Nguyen Quang Minh](https://github.com/nqmgaming)
+* Originally developed by [Nguyen Quang Minh](https://github.com/nqmgaming)
