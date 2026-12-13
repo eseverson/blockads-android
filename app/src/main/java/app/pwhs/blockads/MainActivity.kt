@@ -14,12 +14,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import app.pwhs.blockads.data.datastore.AppPreferences
-import app.pwhs.blockads.utils.LocaleHelper
 import app.pwhs.blockads.service.AdBlockVpnService
 import app.pwhs.blockads.service.IptablesManager
 import app.pwhs.blockads.service.RootProxyService
@@ -56,13 +53,6 @@ class MainActivity : ComponentActivity() {
         continueVpnToggle()
     }
 
-    override fun attachBaseContext(newBase: Context) {
-        // Apply saved locale for pre-API 33 devices
-        val appPrefs = AppPreferences(newBase)
-        val savedLang = runBlocking { appPrefs.appLanguage.first() }
-        super.attachBaseContext(LocaleHelper.wrapContext(newBase, savedLang))
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -74,15 +64,7 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         setContent {
-            val appPrefs: AppPreferences = getKoin().get()
-            val themeMode by appPrefs.themeMode.collectAsState(initial = AppPreferences.THEME_SYSTEM)
-            val accentColor by appPrefs.accentColor.collectAsState(initial = AppPreferences.ACCENT_GREEN)
-
-            val isDark = when (themeMode) {
-                AppPreferences.THEME_DARK -> true
-                AppPreferences.THEME_LIGHT -> false
-                else -> isSystemInDarkTheme()
-            }
+            val isDark = isSystemInDarkTheme()
 
             // Update status bar icons when theme changes
             DisposableEffect(isDark) {
@@ -111,7 +93,7 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
 
-            BlockadsTheme(themeMode = themeMode, accentColor = accentColor) {
+            BlockadsTheme(darkTheme = isDark) {
                 BlockAdsApp(
                     showVpnConflictDialog = _showVpnConflictDialog.value,
                     onDismissVpnConflictDialog = { _showVpnConflictDialog.value = false },

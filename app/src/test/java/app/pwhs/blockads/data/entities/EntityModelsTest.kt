@@ -42,7 +42,7 @@ class EntityModelsTest {
     @Test
     fun `settings backup round trips nested lists`() {
         val backup = SettingsBackup(
-            themeMode = AppPreferences.THEME_DARK,
+            autoReconnect = false,
             filterLists = listOf(FilterListBackup("L", "https://l.example", isEnabled = false)),
             whitelistDomains = listOf("w.example"),
             customRules = listOf("||x^"),

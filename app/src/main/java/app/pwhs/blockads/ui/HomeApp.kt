@@ -45,11 +45,9 @@ import androidx.navigation3.ui.NavDisplay
 import app.pwhs.blockads.BuildConfig
 import app.pwhs.blockads.data.datastore.AppPreferences
 import app.pwhs.blockads.ui.about.AboutScreen
-import app.pwhs.blockads.ui.appearance.AppearanceScreen
 import app.pwhs.blockads.ui.appmanagement.AppManagementScreen
 import app.pwhs.blockads.ui.data.AboutKey
 import app.pwhs.blockads.ui.data.AppManagementKey
-import app.pwhs.blockads.ui.data.AppearanceKey
 import app.pwhs.blockads.ui.data.BottomBarScreen
 import app.pwhs.blockads.ui.data.DnsProviderKey
 import app.pwhs.blockads.ui.data.DomainRulesKey
@@ -95,14 +93,8 @@ fun HomeApp(
     onShowVpnConflictDialog: () -> Unit = {}
 ) {
     val appPrefs: AppPreferences = koinInject()
-    val showBottomNavLabels by appPrefs.showBottomNavLabels.collectAsStateWithLifecycle(
-        initialValue = true,
-    )
     val firewallEnabled by appPrefs.firewallEnabled.collectAsStateWithLifecycle(
         initialValue = false,
-    )
-    val secondaryTab by appPrefs.bottomNavSecondaryTab.collectAsStateWithLifecycle(
-        initialValue = AppPreferences.BOTTOM_NAV_TAB_AUTO,
     )
     val homeStack = rememberNavBackStack(HomeKey)
     val filterStack = rememberNavBackStack(FilterKey)
@@ -121,8 +113,8 @@ fun HomeApp(
         BottomBarScreen.Settings -> settingsStack
     }
 
-    val bottomBarScreens = remember(secondaryTab) {
-        BottomBarScreen.resolveBottomBarScreens(secondaryTab, BuildConfig.IS_STORE)
+    val bottomBarScreens = remember {
+        BottomBarScreen.resolveBottomBarScreens(BuildConfig.IS_STORE)
     }
     var showBottomBar by rememberSaveable { mutableStateOf(true) }
     fun safePop(stack: MutableList<*>) {
@@ -173,21 +165,19 @@ fun HomeApp(
                                     )
                                 }
                             },
-                            label = if (showBottomNavLabels) {
-                                {
-                                    Text(
-                                        text = stringResource(screen.labelRes),
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = LocalTextStyle.current.copy(
-                                            fontSize = 10.5.sp,
-                                            letterSpacing = (-0.2).sp
-                                        )
+                            label = {
+                                Text(
+                                    text = stringResource(screen.labelRes),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = LocalTextStyle.current.copy(
+                                        fontSize = 10.5.sp,
+                                        letterSpacing = (-0.2).sp
                                     )
-                                }
-                            } else null,
-                            alwaysShowLabel = showBottomNavLabels,
+                                )
+                            },
+                            alwaysShowLabel = true,
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -254,10 +244,6 @@ fun HomeApp(
                             showBottomBar = false
                             settingsStack.add(AboutKey)
                         },
-                        onNavigateToAppearance = {
-                            showBottomBar = false
-                            settingsStack.add(AppearanceKey)
-                        },
                         onNavigateToAppManagement = {
                             showBottomBar = false
                             settingsStack.add(AppManagementKey)
@@ -313,13 +299,6 @@ fun HomeApp(
                 }
                 entry<AboutKey> {
                     AboutScreen(
-                        onNavigateBack = {
-                            safePop(settingsStack)
-                        }
-                    )
-                }
-                entry<AppearanceKey> {
-                    AppearanceScreen(
                         onNavigateBack = {
                             safePop(settingsStack)
                         }

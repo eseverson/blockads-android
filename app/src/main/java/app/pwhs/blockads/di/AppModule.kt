@@ -14,7 +14,6 @@ import app.pwhs.blockads.ui.filter.FilterSetupViewModel
 import app.pwhs.blockads.ui.home.HomeViewModel
 import app.pwhs.blockads.ui.logs.LogViewModel
 import app.pwhs.blockads.ui.onboarding.OnboardingViewModel
-import app.pwhs.blockads.ui.appearance.AppearanceViewModel
 import app.pwhs.blockads.ui.settings.SettingsViewModel
 import app.pwhs.blockads.ui.appmanagement.AppManagementViewModel
 import app.pwhs.blockads.ui.domainrules.DomainRulesViewModel
@@ -220,12 +219,6 @@ val appModule = module {
         FirewallViewModel(
             appPrefs = get(),
             firewallRuleDao = get(),
-            application = androidApplication()
-        )
-    }
-    viewModel {
-        AppearanceViewModel(
-            appPrefs = get(),
             application = androidApplication()
         )
     }

@@ -48,8 +48,6 @@ class SettingsBackupManagerTest {
         coEvery { appPrefs.upstreamDns } returns flowOf("1.1.1.1")
         coEvery { appPrefs.fallbackDns } returns flowOf("8.8.8.8")
         coEvery { appPrefs.autoReconnect } returns flowOf(true)
-        coEvery { appPrefs.themeMode } returns flowOf(AppPreferences.THEME_SYSTEM)
-        coEvery { appPrefs.appLanguage } returns flowOf(AppPreferences.LANGUAGE_SYSTEM)
         coEvery { appPrefs.safeSearchEnabled } returns flowOf(false)
         coEvery { appPrefs.youtubeRestrictedMode } returns flowOf(false)
         coEvery { appPrefs.milestoneNotificationsEnabled } returns flowOf(false)

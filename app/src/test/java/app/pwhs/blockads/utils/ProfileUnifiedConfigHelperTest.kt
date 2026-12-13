@@ -54,9 +54,7 @@ class ProfileUnifiedConfigHelperTest {
             safeSearchEnabled = true,
             youtubeRestrictedMode = false,
             firewallEnabled = true,
-            milestoneNotificationsEnabled = false,
-            themeMode = AppPreferences.THEME_DARK,
-            appLanguage = "vi"
+            milestoneNotificationsEnabled = false
         )
 
         // Verify sections
@@ -64,8 +62,6 @@ class ProfileUnifiedConfigHelperTest {
         assertTrue(conf.contains("auto_reconnect = true"))
         assertTrue(conf.contains("safe_search = true"))
         assertTrue(conf.contains("firewall_enabled = true"))
-        assertTrue(conf.contains("theme = dark"))
-        assertTrue(conf.contains("language = vi"))
 
         assertTrue(conf.contains("[dns]"))
         assertTrue(conf.contains("server = 1.1.1.1"))
@@ -89,8 +85,6 @@ class ProfileUnifiedConfigHelperTest {
         val general = ProfileUnifiedConfigHelper.parseGeneralSettings(conf)
         assertEquals("true", general["auto_reconnect"])
         assertEquals("true", general["safe_search"])
-        assertEquals("dark", general["theme"])
-        assertEquals("vi", general["language"])
 
         val parsedApps = ProfileUnifiedConfigHelper.parseAppWhitelist(conf)
         assertTrue(parsedApps.contains("com.android.chrome"))

@@ -33,9 +33,7 @@ object ProfileUnifiedConfigHelper {
         safeSearchEnabled: Boolean = false,
         youtubeRestrictedMode: Boolean = false,
         firewallEnabled: Boolean = false,
-        milestoneNotificationsEnabled: Boolean = false,
-        themeMode: String = AppPreferences.THEME_SYSTEM,
-        appLanguage: String = AppPreferences.LANGUAGE_SYSTEM
+        milestoneNotificationsEnabled: Boolean = false
     ): String {
         val sb = StringBuilder()
         sb.appendLine("# BlockAds Unified Configuration Profile")
@@ -50,8 +48,6 @@ object ProfileUnifiedConfigHelper {
         sb.appendLine("youtube_restricted = $youtubeRestrictedMode")
         sb.appendLine("firewall_enabled = $firewallEnabled")
         sb.appendLine("milestone_notifications = $milestoneNotificationsEnabled")
-        sb.appendLine("theme = $themeMode")
-        sb.appendLine("language = $appLanguage")
         sb.appendLine()
 
         // 2. [dns]
@@ -280,8 +276,6 @@ object ProfileUnifiedConfigHelper {
         general["milestone_notifications"]?.toBooleanStrictOrNull()?.let {
             appPrefs.setMilestoneNotificationsEnabled(it)
         }
-        general["theme"]?.let { if (it.isNotBlank()) appPrefs.setThemeMode(it) }
-        general["language"]?.let { if (it.isNotBlank()) appPrefs.setAppLanguage(it) }
 
         // 2. DNS servers
         val dnsServers = ConfigRuleHelper.parseDnsServers(content)

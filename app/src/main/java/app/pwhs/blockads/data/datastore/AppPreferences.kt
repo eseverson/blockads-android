@@ -5,7 +5,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
-import app.pwhs.blockads.data.datastore.prefs.AppearancePreferences
 import app.pwhs.blockads.data.datastore.prefs.DnsPreferences
 import app.pwhs.blockads.data.datastore.prefs.FilterPreferences
 import app.pwhs.blockads.data.datastore.prefs.ShadowsocksPreferences
@@ -38,7 +37,6 @@ class AppPreferences internal constructor(
     )
 
     val dns = DnsPreferences(dataStore)
-    val appearance = AppearancePreferences(dataStore)
     val filter = FilterPreferences(dataStore)
     val wireguard = WireGuardPreferences(dataStore, wireGuardSecretsStore)
     val vpnSecurity = VpnSecurityPreferences(dataStore)
@@ -66,46 +64,6 @@ class AppPreferences internal constructor(
 
         const val BUILD_MODE_ONLINE = FilterPreferences.BUILD_MODE_ONLINE
         const val BUILD_MODE_LOCAL = FilterPreferences.BUILD_MODE_LOCAL
-
-        const val BOTTOM_NAV_TAB_AUTO = AppearancePreferences.BOTTOM_NAV_TAB_AUTO
-        const val BOTTOM_NAV_TAB_FILTER = AppearancePreferences.BOTTOM_NAV_TAB_FILTER
-        const val BOTTOM_NAV_TAB_VPN = AppearancePreferences.BOTTOM_NAV_TAB_VPN
-
-        const val THEME_SYSTEM = AppearancePreferences.THEME_SYSTEM
-        const val THEME_DARK = AppearancePreferences.THEME_DARK
-        const val THEME_LIGHT = AppearancePreferences.THEME_LIGHT
-        const val THEME_OLED = AppearancePreferences.THEME_OLED
-
-        const val ACCENT_GREEN = AppearancePreferences.ACCENT_GREEN
-        const val ACCENT_BLUE = AppearancePreferences.ACCENT_BLUE
-        const val ACCENT_PURPLE = AppearancePreferences.ACCENT_PURPLE
-        const val ACCENT_ORANGE = AppearancePreferences.ACCENT_ORANGE
-        const val ACCENT_PINK = AppearancePreferences.ACCENT_PINK
-        const val ACCENT_TEAL = AppearancePreferences.ACCENT_TEAL
-        const val ACCENT_GREY = AppearancePreferences.ACCENT_GREY
-        const val ACCENT_DYNAMIC = AppearancePreferences.ACCENT_DYNAMIC
-
-        const val LANGUAGE_SYSTEM = AppearancePreferences.LANGUAGE_SYSTEM
-        const val LANGUAGE_EN = AppearancePreferences.LANGUAGE_EN
-        const val LANGUAGE_VI = AppearancePreferences.LANGUAGE_VI
-        const val LANGUAGE_JA = AppearancePreferences.LANGUAGE_JA
-        const val LANGUAGE_KO = AppearancePreferences.LANGUAGE_KO
-        const val LANGUAGE_ZH = AppearancePreferences.LANGUAGE_ZH
-        const val LANGUAGE_TH = AppearancePreferences.LANGUAGE_TH
-        const val LANGUAGE_ES = AppearancePreferences.LANGUAGE_ES
-        const val LANGUAGE_RU = AppearancePreferences.LANGUAGE_RU
-        const val LANGUAGE_IT = AppearancePreferences.LANGUAGE_IT
-        const val LANGUAGE_AR = AppearancePreferences.LANGUAGE_AR
-        const val LANGUAGE_TR = AppearancePreferences.LANGUAGE_TR
-        const val LANGUAGE_PL = AppearancePreferences.LANGUAGE_PL
-        const val LANGUAGE_IN = AppearancePreferences.LANGUAGE_IN
-        const val LANGUAGE_PT_BR = AppearancePreferences.LANGUAGE_PT_BR
-        const val LANGUAGE_UK = AppearancePreferences.LANGUAGE_UK
-        const val LANGUAGE_DE = AppearancePreferences.LANGUAGE_DE
-        const val LANGUAGE_CS = AppearancePreferences.LANGUAGE_CS
-        const val LANGUAGE_IW = AppearancePreferences.LANGUAGE_IW
-        const val LANGUAGE_FR = AppearancePreferences.LANGUAGE_FR
-        const val LANGUAGE_KK = AppearancePreferences.LANGUAGE_KK
 
         const val UPDATE_FREQUENCY_6H = FilterPreferences.UPDATE_FREQUENCY_6H
         const val UPDATE_FREQUENCY_12H = FilterPreferences.UPDATE_FREQUENCY_12H
@@ -168,14 +126,6 @@ class AppPreferences internal constructor(
     val splitDnsZones: Flow<String> get() = dns.splitDnsZones
     val blockDohBypass: Flow<Boolean> get() = dns.blockDohBypass
     val blockWebRtcLeak: Flow<Boolean> get() = dns.blockWebRtcLeak
-
-    // ── Appearance Flows ─────────────────────────────────────────────────
-    val themeMode: Flow<String> get() = appearance.themeMode
-    val appLanguage: Flow<String> get() = appearance.appLanguage
-    val accentColor: Flow<String> get() = appearance.accentColor
-    val showBottomNavLabels: Flow<Boolean> get() = appearance.showBottomNavLabels
-    val bottomNavSecondaryTab: Flow<String> get() = appearance.bottomNavSecondaryTab
-    suspend fun setBottomNavSecondaryTab(tab: String) = appearance.setBottomNavSecondaryTab(tab)
 
     // ── Filter Flows ─────────────────────────────────────────────────────
     val filterUrl: Flow<String> get() = filter.filterUrl
@@ -261,11 +211,6 @@ class AppPreferences internal constructor(
     suspend fun setBlockWebRtcLeak(enabled: Boolean) = dns.setBlockWebRtcLeak(enabled)
     suspend fun getBlockWebRtcLeakSnapshot(): Boolean = dns.getBlockWebRtcLeakSnapshot()
 
-    suspend fun setThemeMode(mode: String) = appearance.setThemeMode(mode)
-    suspend fun setAppLanguage(language: String) = appearance.setAppLanguage(language)
-    suspend fun setAccentColor(color: String) = appearance.setAccentColor(color)
-    suspend fun setShowBottomNavLabels(show: Boolean) = appearance.setShowBottomNavLabels(show)
-
     suspend fun setFilterUrl(url: String) = filter.setFilterUrl(url)
     suspend fun setAutoUpdateEnabled(enabled: Boolean) = filter.setAutoUpdateEnabled(enabled)
     suspend fun setAutoUpdateFrequency(frequency: String) = filter.setAutoUpdateFrequency(frequency)
@@ -346,7 +291,6 @@ class AppPreferences internal constructor(
     suspend fun resetSettings() {
         dataStore.edit { prefs ->
             DnsPreferences.reset(prefs)
-            AppearancePreferences.reset(prefs)
             FilterPreferences.reset(prefs)
             WireGuardPreferences.reset(prefs)
             VpnSecurityPreferences.reset(prefs)

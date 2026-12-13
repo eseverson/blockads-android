@@ -39,7 +39,6 @@ import app.pwhs.blockads.ui.settings.component.DataSection
 import app.pwhs.blockads.ui.settings.component.DnsResponseTypeDialog
 import app.pwhs.blockads.ui.settings.component.FilterSetupSection
 import app.pwhs.blockads.ui.settings.component.InformationSection
-import app.pwhs.blockads.ui.settings.component.InterfaceSection
 import app.pwhs.blockads.ui.settings.component.NotificationsSection
 import app.pwhs.blockads.ui.settings.component.PrivacySection
 import app.pwhs.blockads.ui.settings.component.ProtectionSection
@@ -51,7 +50,6 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = koinViewModel(),
     onNavigateToAbout: () -> Unit = { },
-    onNavigateToAppearance: () -> Unit = { },
     onNavigateToAppManagement: () -> Unit = { },
     onNavigateToTrustedNetworks: () -> Unit = { },
     onNavigateToWireGuardImport: () -> Unit = { },
@@ -172,11 +170,6 @@ fun SettingsScreen(
                 onSetAutoUpdateEnable = { viewModel.setAutoUpdateEnabled(it) },
                 onNavigateToGeoIp = onNavigateToGeoIp
             )
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // ── Interface & Theme ────────────────────────────────
-            InterfaceSection(onNavigateToAppearance = onNavigateToAppearance)
 
             Spacer(modifier = Modifier.height(20.dp))
 

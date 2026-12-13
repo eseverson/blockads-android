@@ -52,7 +52,6 @@ class VpnEngineCoordinatorTest {
         every { odohRelayUrl } returns flowOf("")
         every { splitDnsZones } returns flowOf("lan")
         every { preferredIPType } returns flowOf("auto")
-        every { appLanguage } returns flowOf(AppPreferences.LANGUAGE_EN)
         every { getSelectedBrowsersSnapshot() } returns setOf("com.android.chrome")
         every { getSelectedBrowsersOrNullSnapshot() } returns setOf("com.android.chrome")
         coEvery { getWhitelistedAppsSnapshot() } returns setOf("com.bank")

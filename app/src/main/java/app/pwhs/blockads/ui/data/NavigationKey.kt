@@ -47,9 +47,6 @@ data object AppManagementKey : NavKey
 data object TrustedNetworksKey : NavKey
 
 @Serializable
-data object AppearanceKey : NavKey
-
-@Serializable
 data object DomainRulesKey : NavKey
 
 @Serializable

@@ -160,8 +160,7 @@ class VpnEngineCoordinator(
         val preferredIPType = appPrefs.preferredIPType.first()
         goTunnelAdapter.setPreferredIPType(preferredIPType)
 
-        val appLang = appPrefs.appLanguage.first()
-        app.pwhs.blockads.utils.LocaleHelper.syncLocalAssetLanguage(context, appLang)
+        app.pwhs.blockads.utils.LocaleHelper.syncLocalAssetLanguage(context)
     }
 
     suspend fun isTrustedNetworkWithSystemDns(): Boolean {
@@ -322,9 +321,6 @@ class VpnEngineCoordinator(
                     goTunnelAdapter.updateTries()
                     goTunnelAdapter.updateCosmeticRules()
                 }
-            }
-            appPrefs.appLanguage.collectLatest { lang ->
-                app.pwhs.blockads.utils.LocaleHelper.syncLocalAssetLanguage(context, lang)
             }
         }
     }
