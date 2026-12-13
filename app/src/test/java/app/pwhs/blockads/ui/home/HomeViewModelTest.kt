@@ -2,12 +2,8 @@ package app.pwhs.blockads.ui.home
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
-import app.pwhs.blockads.data.dao.CustomDnsRuleDao
 import app.pwhs.blockads.data.dao.DnsLogDao
-import app.pwhs.blockads.data.dao.FilterListDao
-import app.pwhs.blockads.data.dao.WhitelistDomainDao
 import app.pwhs.blockads.data.datastore.AppPreferences
-import app.pwhs.blockads.data.entities.FilterList
 import app.pwhs.blockads.data.repository.FilterListRepository
 import app.pwhs.blockads.service.AdBlockVpnService
 import app.pwhs.blockads.service.RootProxyService
@@ -70,19 +66,6 @@ class HomeViewModelTest {
         every { domainCount } answers { this@HomeViewModelTest.domainCount.value }
     }
 
-    private val filterListDao: FilterListDao = mockk(relaxed = true) {
-        every { getAll() } returns flowOf(
-            listOf(
-                FilterList(id = 1, name = "ads", url = "a"),
-                FilterList(id = 2, name = "mal", url = "m", category = FilterList.CATEGORY_SECURITY),
-            )
-        )
-    }
-    private val whitelistDomainDao: WhitelistDomainDao = mockk(relaxed = true) {
-        every { getAll() } returns flowOf(emptyList())
-    }
-    private val customDnsRuleDao: CustomDnsRuleDao = mockk(relaxed = true)
-
     private val context: android.content.Context = ApplicationProvider.getApplicationContext()
 
     private val vm by lazy {
@@ -90,10 +73,7 @@ class HomeViewModelTest {
             context,
             appPrefs,
             dnsLogDao,
-            repo,
-            filterListDao,
-            whitelistDomainDao,
-            customDnsRuleDao
+            repo
         )
     }
 
@@ -161,9 +141,8 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `security filter ids and simple mirrors come from storage`() {
-        keepHot(vm.securityFilterIds, vm.totalCount, vm.pausedByTrusted, vm.pausedTrustedSsid, vm.domainCount)
-        assertEquals(setOf("2"), vm.securityFilterIds.value)
+    fun `simple mirrors come from storage`() {
+        keepHot(vm.totalCount, vm.pausedByTrusted, vm.pausedTrustedSsid, vm.domainCount)
         assertEquals(50_000, vm.totalCount.value)
         assertTrue(vm.pausedByTrusted.value)
         assertEquals("Home", vm.pausedTrustedSsid.value)

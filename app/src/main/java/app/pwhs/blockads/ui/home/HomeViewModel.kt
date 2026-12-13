@@ -6,21 +6,11 @@ import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pwhs.blockads.R
-import app.pwhs.blockads.data.dao.CustomDnsRuleDao
 import app.pwhs.blockads.data.dao.DnsLogDao
-import app.pwhs.blockads.data.dao.FilterListDao
-import app.pwhs.blockads.data.dao.WhitelistDomainDao
 import app.pwhs.blockads.data.datastore.AppPreferences
-import app.pwhs.blockads.data.entities.DnsLogEntry
-import app.pwhs.blockads.data.entities.FilterList
-import app.pwhs.blockads.data.entities.HourlyStat
 import app.pwhs.blockads.data.entities.ProxyProfile
 import app.pwhs.blockads.data.entities.ShadowsocksProfile
-import app.pwhs.blockads.data.entities.TopBlockedDomain
-import app.pwhs.blockads.data.entities.WhitelistDomain
 import app.pwhs.blockads.data.entities.WireGuardProfile
-import app.pwhs.blockads.data.network.NetworkSpeed
-import app.pwhs.blockads.data.network.NetworkSpeedMonitor
 import app.pwhs.blockads.data.repository.FilterListRepository
 import app.pwhs.blockads.service.AdBlockVpnService
 import app.pwhs.blockads.service.IptablesManager
@@ -29,8 +19,6 @@ import app.pwhs.blockads.service.ServiceController
 import app.pwhs.blockads.service.VpnState
 import app.pwhs.blockads.ui.event.UiEvent
 import app.pwhs.blockads.ui.event.toast
-import app.pwhs.blockads.ui.home.data.RecentLogFilter
-import app.pwhs.blockads.utils.CustomRuleParser
 import app.pwhs.blockads.utils.configIssue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -43,7 +31,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
@@ -56,14 +43,7 @@ class HomeViewModel(
     private val appPrefs: AppPreferences,
     dnsLogDao: DnsLogDao,
     private val filterRepo: FilterListRepository,
-    filterListDao: FilterListDao,
-    private val whitelistDomainDao: WhitelistDomainDao,
-    private val customDnsRuleDao: CustomDnsRuleDao,
 ) : ViewModel() {
-
-    val whitelistedDomains: StateFlow<Set<String>> = whitelistDomainDao.getAll()
-        .map { list -> list.filter { it.isEnabled }.map { it.domain.lowercase() }.toSet() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
     private val _events = Channel<UiEvent>(Channel.BUFFERED)
     val events: Flow<UiEvent> = _events.receiveAsFlow()
@@ -100,51 +80,9 @@ class HomeViewModel(
     val vpnRevokedByAnotherApp: StateFlow<Boolean> = appPrefs.vpnRevokedByAnotherApp
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    val stabilityTipDismissed: StateFlow<Boolean> = appPrefs.stabilityTipDismissed
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
-
-    val stabilityTipDismissedAt: StateFlow<Long> = appPrefs.stabilityTipDismissedAt
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
-
-    val stabilityTipLastBatteryIgnored: StateFlow<Boolean> = appPrefs.stabilityTipLastBatteryIgnored
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
-
-    val stabilityTipLastAlwaysOn: StateFlow<Boolean> = appPrefs.stabilityTipLastAlwaysOn
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
-
     fun dismissVpnRevokedWarning() {
         viewModelScope.launch {
             appPrefs.setVpnRevokedByAnotherApp(false)
-        }
-    }
-
-    fun dismissStabilityTip(batteryIgnored: Boolean = false, alwaysOn: Boolean = false) {
-        markTipDismissedThisSession()
-        viewModelScope.launch {
-            appPrefs.recordStabilityTipDismissed(batteryIgnored, alwaysOn)
-        }
-    }
-
-    fun updateStabilityTipHardwareState(batteryIgnored: Boolean, alwaysOn: Boolean) {
-        viewModelScope.launch {
-            appPrefs.updateStabilityTipHardwareState(batteryIgnored, alwaysOn)
-        }
-    }
-
-    val dismissedFeatureTips: StateFlow<Set<String>> = appPrefs.dismissedFeatureTips
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
-
-    private val _hasInteractedWithTipThisSession = MutableStateFlow(false)
-    val hasInteractedWithTipThisSession: StateFlow<Boolean> = _hasInteractedWithTipThisSession.asStateFlow()
-
-    fun markTipDismissedThisSession() {
-        _hasInteractedWithTipThisSession.value = true
-    }
-
-    fun dismissFeatureTip(tipId: String) {
-        markTipDismissedThisSession()
-        viewModelScope.launch {
-            appPrefs.dismissFeatureTip(tipId)
         }
     }
 
@@ -181,36 +119,6 @@ class HomeViewModel(
 
     val totalCount: StateFlow<Int> = dnsLogDao.getTotalCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-
-    private val _recentFilter = MutableStateFlow(RecentLogFilter.BLOCKED)
-    val recentFilter: StateFlow<RecentLogFilter> = _recentFilter.asStateFlow()
-
-    val recentLogs: StateFlow<List<DnsLogEntry>> = combine(
-        _recentFilter,
-        dnsLogDao.getRecentBlocked(5),
-        dnsLogDao.getRecentLogs(5)
-    ) { filter, blocked, all ->
-        if (filter == RecentLogFilter.BLOCKED) blocked else all
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val recentBlocked: StateFlow<List<DnsLogEntry>> = recentLogs
-
-    fun setRecentFilter(filter: RecentLogFilter) {
-        _recentFilter.value = filter
-    }
-
-    val networkSpeed: StateFlow<NetworkSpeed> = NetworkSpeedMonitor.observeNetworkSpeed()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NetworkSpeed())
-
-    val hourlyStats: StateFlow<List<HourlyStat>> = dnsLogDao.getHourlyStats()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val topBlockedDomains: StateFlow<List<TopBlockedDomain>> = dnsLogDao.getTopBlockedDomains()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val securityFilterIds: StateFlow<Set<String>> = filterListDao.getAll()
-        .map { list -> list.filter { it.category == FilterList.CATEGORY_SECURITY }.map { it.id.toString() }.toSet() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -294,76 +202,6 @@ class HomeViewModel(
                 _filterLoadFailed.value = true
             } finally {
                 _isLoading.value = false
-            }
-        }
-    }
-
-    fun addToWhitelist(domain: String) {
-        viewModelScope.launch {
-            val cleanDomain = domain.trim().lowercase()
-            val exists = whitelistDomainDao.exists(cleanDomain)
-            if (exists == 0) {
-                whitelistDomainDao.insert(WhitelistDomain(domain = cleanDomain))
-                filterRepo.loadWhitelist()
-                _events.toast(R.string.log_whitelisted, listOf(": $cleanDomain"))
-            } else {
-                _events.toast(R.string.log_already_whitelisted)
-            }
-        }
-    }
-
-    fun removeFromWhitelist(domain: String) {
-        viewModelScope.launch {
-            val cleanDomain = domain.trim().lowercase()
-            whitelistDomainDao.deleteByDomain(cleanDomain)
-            filterRepo.loadWhitelist()
-            _events.toast(R.string.whitelist_domain_removed)
-        }
-    }
-
-    fun addWildcardWhitelist(domain: String) {
-        viewModelScope.launch {
-            val cleanDomain = domain.trim().lowercase()
-            val domainRuleText = "@@||$cleanDomain^"
-            val wildcardRuleText = "@@||*.$cleanDomain^"
-
-            var addedAny = false
-            if (customDnsRuleDao.exists(domainRuleText) == 0) {
-                val domainRule = CustomRuleParser.parseRule(domainRuleText)
-                if (domainRule != null) {
-                    customDnsRuleDao.insert(domainRule)
-                    addedAny = true
-                }
-            }
-            if (customDnsRuleDao.exists(wildcardRuleText) == 0) {
-                val wildcardRule = CustomRuleParser.parseRule(wildcardRuleText)
-                if (wildcardRule != null) {
-                    customDnsRuleDao.insert(wildcardRule)
-                    addedAny = true
-                }
-            }
-            if (addedAny) {
-                filterRepo.loadCustomRules()
-                _events.toast(R.string.log_wildcard_whitelisted, listOf(cleanDomain))
-            } else {
-                _events.toast(R.string.log_already_whitelisted)
-            }
-        }
-    }
-
-    fun addToCustomBlockRules(domain: String) {
-        viewModelScope.launch {
-            val cleanDomain = domain.trim().lowercase()
-            val ruleText = CustomRuleParser.formatBlockRule(cleanDomain)
-            val rule = CustomRuleParser.parseRule(ruleText)
-            if (rule != null) {
-                if (customDnsRuleDao.exists(rule.rule) == 0) {
-                    customDnsRuleDao.insert(rule)
-                    filterRepo.loadCustomRules()
-                    _events.toast(R.string.rule_added)
-                } else {
-                    _events.toast(R.string.blocklist_domain_already_exists)
-                }
             }
         }
     }

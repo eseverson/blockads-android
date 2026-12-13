@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -40,7 +39,6 @@ fun StatCard(
     value: String,
     color: Color,
     modifier: Modifier = Modifier,
-    chartData: List<Float> = emptyList(),
     showChevron: Boolean = false,
     onClick: (() -> Unit)? = null
 ) {
@@ -92,16 +90,6 @@ fun StatCard(
                         color = TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (chartData.isNotEmpty()) {
-                    MiniBarChart(
-                        data = chartData,
-                        color = color,
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .height(32.dp)
-                            .width(56.dp)
                     )
                 }
             }

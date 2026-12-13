@@ -34,16 +34,7 @@ class VpnSecurityPreferences(private val dataStore: DataStore<Preferences>) {
         val KEY_PAUSED_BY_TRUSTED = booleanPreferencesKey("paused_by_trusted")
         val KEY_PAUSED_TRUSTED_SSID = stringPreferencesKey("paused_trusted_ssid")
         val KEY_VPN_REVOKED_BY_ANOTHER_APP = booleanPreferencesKey("vpn_revoked_by_another_app")
-        val KEY_STABILITY_TIP_DISMISSED = booleanPreferencesKey("stability_tip_dismissed")
-        val KEY_STABILITY_TIP_DISMISSED_AT = longPreferencesKey("stability_tip_dismissed_at")
-        val KEY_STABILITY_TIP_LAST_BATTERY_IGNORED =
-            booleanPreferencesKey("stability_tip_last_battery_ignored")
-        val KEY_STABILITY_TIP_LAST_ALWAYS_ON =
-            booleanPreferencesKey("stability_tip_last_always_on")
-        val KEY_DISMISSED_FEATURE_TIPS = stringSetPreferencesKey("dismissed_feature_tips")
         val KEY_PREFERRED_IP_TYPE = stringPreferencesKey("preferred_ip_type")
-        val KEY_HAS_RATED_APP = booleanPreferencesKey("has_rated_app")
-        val KEY_RATE_PROMPT_LAST_DISMISSED = longPreferencesKey("rate_prompt_last_dismissed")
 
         const val PREFERRED_IP_AUTO = "auto"
         const val PREFERRED_IP_IPV4 = "ipv4"
@@ -65,26 +56,6 @@ class VpnSecurityPreferences(private val dataStore: DataStore<Preferences>) {
             prefs.remove(KEY_PAUSED_TRUSTED_SSID)
             prefs.remove(KEY_PREFERRED_IP_TYPE)
         }
-    }
-
-    val stabilityTipDismissed: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_STABILITY_TIP_DISMISSED] ?: false
-    }
-
-    val stabilityTipDismissedAt: Flow<Long> = dataStore.data.map { prefs ->
-        prefs[KEY_STABILITY_TIP_DISMISSED_AT] ?: 0L
-    }
-
-    val stabilityTipLastBatteryIgnored: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_STABILITY_TIP_LAST_BATTERY_IGNORED] ?: false
-    }
-
-    val stabilityTipLastAlwaysOn: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_STABILITY_TIP_LAST_ALWAYS_ON] ?: false
-    }
-
-    val dismissedFeatureTips: Flow<Set<String>> = dataStore.data.map { prefs ->
-        prefs[KEY_DISMISSED_FEATURE_TIPS] ?: emptySet()
     }
 
     val vpnRevokedByAnotherApp: Flow<Boolean> = dataStore.data.map { prefs ->
@@ -272,48 +243,6 @@ class VpnSecurityPreferences(private val dataStore: DataStore<Preferences>) {
         }
     }
 
-    suspend fun setStabilityTipDismissed(value: Boolean) {
-        dataStore.edit { prefs ->
-            prefs[KEY_STABILITY_TIP_DISMISSED] = value
-            if (value) {
-                prefs[KEY_STABILITY_TIP_DISMISSED_AT] = System.currentTimeMillis()
-            } else {
-                prefs[KEY_STABILITY_TIP_DISMISSED_AT] = 0L
-            }
-        }
-    }
-
-    suspend fun recordStabilityTipDismissed(batteryIgnored: Boolean, alwaysOn: Boolean) {
-        dataStore.edit { prefs ->
-            prefs[KEY_STABILITY_TIP_DISMISSED_AT] = System.currentTimeMillis()
-            prefs[KEY_STABILITY_TIP_LAST_BATTERY_IGNORED] = batteryIgnored
-            prefs[KEY_STABILITY_TIP_LAST_ALWAYS_ON] = alwaysOn
-            prefs[KEY_STABILITY_TIP_DISMISSED] = true
-        }
-    }
-
-    suspend fun updateStabilityTipHardwareState(batteryIgnored: Boolean, alwaysOn: Boolean) {
-        dataStore.edit { prefs ->
-            val lastBattery = prefs[KEY_STABILITY_TIP_LAST_BATTERY_IGNORED]
-            val lastAlwaysOn = prefs[KEY_STABILITY_TIP_LAST_ALWAYS_ON]
-
-            if ((lastBattery == true && !batteryIgnored) || (lastAlwaysOn == true && !alwaysOn)) {
-                prefs[KEY_STABILITY_TIP_DISMISSED_AT] = 0L
-                prefs[KEY_STABILITY_TIP_DISMISSED] = false
-            }
-
-            prefs[KEY_STABILITY_TIP_LAST_BATTERY_IGNORED] = batteryIgnored
-            prefs[KEY_STABILITY_TIP_LAST_ALWAYS_ON] = alwaysOn
-        }
-    }
-
-    suspend fun dismissFeatureTip(tipId: String) {
-        dataStore.edit { prefs ->
-            val current = prefs[KEY_DISMISSED_FEATURE_TIPS] ?: emptySet()
-            prefs[KEY_DISMISSED_FEATURE_TIPS] = current + tipId
-        }
-    }
-
     val preferredIPType: Flow<String> = dataStore.data.map { prefs ->
         prefs[KEY_PREFERRED_IP_TYPE] ?: PREFERRED_IP_AUTO
     }
@@ -324,22 +253,6 @@ class VpnSecurityPreferences(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { prefs ->
             prefs[KEY_PREFERRED_IP_TYPE] = type
         }
-    }
-
-    val hasRatedApp: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_HAS_RATED_APP] ?: false
-    }
-
-    val ratePromptLastDismissed: Flow<Long> = dataStore.data.map { prefs ->
-        prefs[KEY_RATE_PROMPT_LAST_DISMISSED] ?: 0L
-    }
-
-    suspend fun setHasRatedApp(rated: Boolean) {
-        dataStore.edit { prefs -> prefs[KEY_HAS_RATED_APP] = rated }
-    }
-
-    suspend fun setRatePromptLastDismissed(timestamp: Long) {
-        dataStore.edit { prefs -> prefs[KEY_RATE_PROMPT_LAST_DISMISSED] = timestamp }
     }
 
     suspend fun reset() {

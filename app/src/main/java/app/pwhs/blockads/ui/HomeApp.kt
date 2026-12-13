@@ -75,7 +75,6 @@ import app.pwhs.blockads.ui.filter.FilterSetupScreen
 import app.pwhs.blockads.ui.filter.detail.FilterDetailScreen
 import app.pwhs.blockads.ui.firewall.FirewallScreen
 import app.pwhs.blockads.ui.home.HomeScreen
-import app.pwhs.blockads.ui.home.component.HomeFeatureTipType
 import app.pwhs.blockads.ui.httpsfiltering.HttpsFilteringScreen
 import app.pwhs.blockads.ui.logs.LogsScreen
 import app.pwhs.blockads.ui.settings.SettingsScreen
@@ -203,18 +202,9 @@ fun HomeApp(
                             showBottomBar = false
                             homeStack.add(LogsKey(filterStatus))
                         },
-                        onNavigateToLogsWithQuery = { domain ->
+                        onNavigateToProxyVpn = {
                             showBottomBar = false
-                            homeStack.add(LogsKey(searchQuery = domain))
-                        },
-                        onNavigateToFeature = { featureType ->
-                            showBottomBar = false
-                            when (featureType) {
-                                HomeFeatureTipType.APP_MANAGEMENT -> homeStack.add(AppManagementKey)
-                                HomeFeatureTipType.TRUSTED_NETWORKS -> homeStack.add(TrustedNetworksKey)
-                                HomeFeatureTipType.HTTPS_FILTERING -> homeStack.add(HttpsFilteringKey)
-                                HomeFeatureTipType.WIREGUARD -> homeStack.add(WireGuardImportKey)
-                            }
+                            homeStack.add(WireGuardImportKey)
                         }
                     )
                 }

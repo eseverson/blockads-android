@@ -128,10 +128,7 @@ val appModule = module {
             context = androidContext(),
             appPrefs = get(),
             dnsLogDao = get(),
-            filterRepo = get(),
-            filterListDao = get(),
-            whitelistDomainDao = get(),
-            customDnsRuleDao = get()
+            filterRepo = get()
         )
     }
     viewModel {

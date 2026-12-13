@@ -102,11 +102,6 @@ class AppPreferences internal constructor(
     val httpsFilteringEnabled: Flow<Boolean> get() = vpnSecurity.httpsFilteringEnabled
     val filterHttp3: Flow<Boolean> get() = vpnSecurity.filterHttp3
     val vpnRevokedByAnotherApp: Flow<Boolean> get() = vpnSecurity.vpnRevokedByAnotherApp
-    val stabilityTipDismissed: Flow<Boolean> get() = vpnSecurity.stabilityTipDismissed
-    val stabilityTipDismissedAt: Flow<Long> get() = vpnSecurity.stabilityTipDismissedAt
-    val stabilityTipLastBatteryIgnored: Flow<Boolean> get() = vpnSecurity.stabilityTipLastBatteryIgnored
-    val stabilityTipLastAlwaysOn: Flow<Boolean> get() = vpnSecurity.stabilityTipLastAlwaysOn
-    val dismissedFeatureTips: Flow<Set<String>> get() = vpnSecurity.dismissedFeatureTips
     val preferredIPType: Flow<String> get() = vpnSecurity.preferredIPType
 
     // ── DNS Flows ────────────────────────────────────────────────────────
@@ -179,12 +174,6 @@ class AppPreferences internal constructor(
     suspend fun setPausedByTrusted(value: Boolean, ssid: String = "") = vpnSecurity.setPausedByTrusted(value, ssid)
     suspend fun getPausedByTrustedSnapshot(): Boolean = vpnSecurity.getPausedByTrustedSnapshot()
     suspend fun setVpnRevokedByAnotherApp(value: Boolean) = vpnSecurity.setVpnRevokedByAnotherApp(value)
-    suspend fun setStabilityTipDismissed(value: Boolean) = vpnSecurity.setStabilityTipDismissed(value)
-    suspend fun recordStabilityTipDismissed(batteryIgnored: Boolean, alwaysOn: Boolean) =
-        vpnSecurity.recordStabilityTipDismissed(batteryIgnored, alwaysOn)
-    suspend fun updateStabilityTipHardwareState(batteryIgnored: Boolean, alwaysOn: Boolean) =
-        vpnSecurity.updateStabilityTipHardwareState(batteryIgnored, alwaysOn)
-    suspend fun dismissFeatureTip(tipId: String) = vpnSecurity.dismissFeatureTip(tipId)
     suspend fun getPreferredIPTypeSnapshot(): String = vpnSecurity.getPreferredIPTypeSnapshot()
     suspend fun setPreferredIPType(type: String) = vpnSecurity.setPreferredIPType(type)
 
@@ -271,12 +260,6 @@ class AppPreferences internal constructor(
     suspend fun setSsProfile(profile: ShadowsocksProfile) = shadowsocks.addProfile(profile)
     suspend fun deleteSsProfile(id: String) = shadowsocks.deleteProfile(id)
     suspend fun renameSsProfile(id: String, newName: String) = shadowsocks.renameProfile(id, newName)
-
-    val hasRatedApp: Flow<Boolean> get() = vpnSecurity.hasRatedApp
-    suspend fun setHasRatedApp(rated: Boolean) = vpnSecurity.setHasRatedApp(rated)
-
-    val ratePromptLastDismissed: Flow<Long> get() = vpnSecurity.ratePromptLastDismissed
-    suspend fun setRatePromptLastDismissed(timestamp: Long) = vpnSecurity.setRatePromptLastDismissed(timestamp)
 
     suspend fun resetSettings() {
         dataStore.edit { prefs ->
