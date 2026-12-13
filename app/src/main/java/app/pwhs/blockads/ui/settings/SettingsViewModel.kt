@@ -30,7 +30,6 @@ import app.pwhs.blockads.utils.CustomRuleParser
 import app.pwhs.blockads.worker.FilterUpdateScheduler
 import app.pwhs.blockads.service.IptablesManager
 import app.pwhs.blockads.service.RootProxyService
-import app.pwhs.blockads.utils.CrashReportingManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
@@ -59,9 +58,6 @@ class SettingsViewModel(
 
     val filterLists: StateFlow<List<FilterList>> = filterListDao.getAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val crashReportingEnabled: StateFlow<Boolean> = appPrefs.crashReportingEnabled
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val hideFromRecents: StateFlow<Boolean> = appPrefs.hideFromRecents
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
@@ -136,13 +132,6 @@ class SettingsViewModel(
 
     fun setAutoReconnect(enabled: Boolean) {
         viewModelScope.launch { appPrefs.setAutoReconnect(enabled) }
-    }
-
-    fun setCrashReportingEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            appPrefs.setCrashReportingEnabled(enabled)
-            CrashReportingManager.toggleSentry(getApplication(), enabled)
-        }
     }
 
     fun setHideFromRecents(enabled: Boolean) {
@@ -296,7 +285,6 @@ class SettingsViewModel(
             }
 
             scheduleUpdates()
-            CrashReportingManager.toggleSentry(getApplication(), false)
 
             _events.toast(R.string.settings_reset_success)
         }

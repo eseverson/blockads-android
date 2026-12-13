@@ -27,7 +27,6 @@ class VpnSecurityPreferences(private val dataStore: DataStore<Preferences>) {
         val KEY_HTTPS_FILTERING_ENABLED = booleanPreferencesKey("https_filtering_enabled")
         val KEY_FILTER_HTTP3 = booleanPreferencesKey("filter_http3")
         val KEY_SELECTED_BROWSERS = stringSetPreferencesKey("selected_browsers")
-        val KEY_CRASH_REPORTING_ENABLED = booleanPreferencesKey("crash_reporting_enabled")
         val KEY_HIDE_FROM_RECENTS = booleanPreferencesKey("hide_from_recents")
         val KEY_TRUSTED_SSIDS = stringSetPreferencesKey("trusted_ssids")
         val KEY_PAUSE_ON_TRUSTED = booleanPreferencesKey("pause_on_trusted")
@@ -58,7 +57,6 @@ class VpnSecurityPreferences(private val dataStore: DataStore<Preferences>) {
             prefs.remove(KEY_HTTPS_FILTERING_ENABLED)
             prefs.remove(KEY_FILTER_HTTP3)
             prefs.remove(KEY_SELECTED_BROWSERS)
-            prefs.remove(KEY_CRASH_REPORTING_ENABLED)
             prefs.remove(KEY_HIDE_FROM_RECENTS)
             prefs.remove(KEY_TRUSTED_SSIDS)
             prefs.remove(KEY_PAUSE_ON_TRUSTED)
@@ -128,10 +126,6 @@ class VpnSecurityPreferences(private val dataStore: DataStore<Preferences>) {
 
     val filterHttp3: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_FILTER_HTTP3] ?: true
-    }
-
-    val crashReportingEnabled: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_CRASH_REPORTING_ENABLED] ?: false
     }
 
     val hideFromRecents: Flow<Boolean> = dataStore.data.map { prefs ->
@@ -228,10 +222,6 @@ class VpnSecurityPreferences(private val dataStore: DataStore<Preferences>) {
         } catch (_: Exception) {
             null
         }
-    }
-
-    suspend fun setCrashReportingEnabled(enabled: Boolean) {
-        dataStore.edit { prefs -> prefs[KEY_CRASH_REPORTING_ENABLED] = enabled }
     }
 
     suspend fun setHideFromRecents(enabled: Boolean) {

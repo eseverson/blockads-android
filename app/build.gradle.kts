@@ -6,7 +6,6 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.sentry)
     alias(libs.plugins.kover)
 }
 
@@ -190,10 +189,6 @@ android {
             keepDebugSymbols.add("**/libdatastore_shared_counter.so")
             keepDebugSymbols.add("**/libgojni.so")
         }
-
-        resources {
-            excludes += "**/sentry-debug-meta.properties"
-        }
     }
 }
 
@@ -276,7 +271,6 @@ dependencies {
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
-    implementation(libs.sentry.android)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
@@ -318,20 +312,4 @@ kover {
             }
         }
     }
-}
-
-sentry {
-    // Disable Proguard mapping entirely — prevents sentry-debug-meta.properties
-    // from being generated (contains random UUID that breaks reproducible builds)
-    includeProguardMapping = false
-    includeSourceContext = false
-    autoUploadProguardMapping = false
-    autoUploadSourceContext = false
-
-    // Disable instrumentation that causes manifest/UUID changes
-    tracingInstrumentation { enabled = false }
-    autoInstallation { enabled = false }
-
-    // Disable telemetry and dependency reporting that cause non-deterministic builds
-    includeDependenciesReport = false
 }

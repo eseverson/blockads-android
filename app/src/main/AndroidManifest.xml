@@ -86,35 +86,6 @@
             </intent-filter>
         </service>
 
-
-        <meta-data
-            android:name="io.sentry.dsn"
-            android:value="https://c89904e159a2c44d9ba4b7a2c73ba8aa@o4506280416247808.ingest.us.sentry.io/4506280418279424" />
-
-        <meta-data
-            android:name="io.sentry.send-default-pii"
-            android:value="false" />
-
-        <meta-data
-            android:name="io.sentry.traces.user-interaction.enable"
-            android:value="false" />
-
-        <meta-data
-            android:name="io.sentry.attach-screenshot"
-            android:value="false" />
-
-        <meta-data
-            android:name="io.sentry.attach-view-hierarchy"
-            android:value="true" />
-
-        <meta-data
-            android:name="io.sentry.traces.sample-rate"
-            android:value="0.1" />
-            
-        <meta-data
-            android:name="io.sentry.auto-init"
-            android:value="false" />
-
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

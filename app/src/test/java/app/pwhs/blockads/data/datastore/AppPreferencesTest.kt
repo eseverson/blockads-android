@@ -66,7 +66,6 @@ class AppPreferencesTest {
             assertEquals(-1L, activeProfileId.first())
             assertTrue(recordDnsLogs.first())
             assertFalse(firewallEnabled.first())
-            assertFalse(crashReportingEnabled.first())
             assertFalse(hideFromRecents.first())
             assertTrue(trustedSsids.first().isEmpty())
             assertFalse(pauseOnTrustedEnabled.first())
@@ -109,7 +108,6 @@ class AppPreferencesTest {
             setHttpsFilteringEnabled(true)
             setFilterHttp3(false)
             setSelectedBrowsers(setOf("com.browser"))
-            setCrashReportingEnabled(true)
             setHideFromRecents(true)
             setTrustedSsids(setOf("Home"))
             toggleTrustedSsid("Office")
@@ -140,7 +138,6 @@ class AppPreferencesTest {
             assertTrue(getHttpsFilteringEnabledSnapshot())
             assertFalse(getFilterHttp3Snapshot())
             assertEquals(setOf("com.browser"), getSelectedBrowsersSnapshot())
-            assertTrue(crashReportingEnabled.first())
             assertTrue(hideFromRecents.first())
             assertEquals(setOf("Home", "Office"), getTrustedSsidsSnapshot())
             assertTrue(getPauseOnTrustedEnabledSnapshot())
@@ -192,7 +189,6 @@ class AppPreferencesTest {
             setSafeSearchEnabled(true)
             setAutoReconnect(false)
             setRoutingMode(AppPreferences.ROUTING_MODE_ROOT)
-            setCrashReportingEnabled(true)
 
             resetSettings()
 
@@ -205,7 +201,6 @@ class AppPreferencesTest {
             assertFalse(safeSearchEnabled.first())
             assertTrue(autoReconnect.first())
             assertEquals(AppPreferences.ROUTING_MODE_DIRECT, routingMode.first())
-            assertFalse(crashReportingEnabled.first())
             assertEquals(AppPreferences.ROUTING_MODE_DIRECT, directBoot.routingMode)
             assertTrue(directBoot.autoReconnect)
         }

@@ -4,11 +4,12 @@ import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
 import androidx.work.WorkManager
+import java.io.File
 
 /**
  * Clears state that features removed from the app left behind on upgraded installs. Their worker classes are gone,
  * so persisted unique work would keep firing and fail to instantiate; their notification channels would linger in
- * the system settings.
+ * the system settings; their caches would keep taking space.
  */
 object RemovedFeatureCleanup {
 
@@ -26,7 +27,14 @@ object RemovedFeatureCleanup {
         "blockads_milestone_channel",
     )
 
+    /** Cache directories only removed features wrote to (the Sentry SDK's envelope cache). */
+    val REMOVED_CACHE_DIRS = listOf(
+        "sentry",
+    )
+
     fun run(context: Context) {
+        REMOVED_CACHE_DIRS.forEach { File(context.cacheDir, it).deleteRecursively() }
+
         val workManager = WorkManager.getInstance(context)
         REMOVED_UNIQUE_WORK.forEach { workManager.cancelUniqueWork(it) }
 

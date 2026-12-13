@@ -65,7 +65,6 @@ fun SettingsScreen(
     val autoUpdateWifiOnly by viewModel.autoUpdateWifiOnly.collectAsStateWithLifecycle()
     val autoUpdateNotification by viewModel.autoUpdateNotification.collectAsStateWithLifecycle()
     val filterBuildMode by viewModel.filterBuildMode.collectAsStateWithLifecycle()
-    val crashReportingEnabled by viewModel.crashReportingEnabled.collectAsStateWithLifecycle()
     val hideFromRecents by viewModel.hideFromRecents.collectAsStateWithLifecycle()
     val routingMode by viewModel.routingMode.collectAsStateWithLifecycle()
     val excludeLan by viewModel.excludeLan.collectAsStateWithLifecycle()
@@ -171,8 +170,6 @@ fun SettingsScreen(
 
             // ── Privacy & System ─────────────────────────────────
             PrivacySection(
-                crashReportingEnabled = crashReportingEnabled,
-                onSetCrashReportingEnabled = { viewModel.setCrashReportingEnabled(it) },
                 hideFromRecents = hideFromRecents,
                 onSetHideFromRecents = { viewModel.setHideFromRecents(it) }
             )

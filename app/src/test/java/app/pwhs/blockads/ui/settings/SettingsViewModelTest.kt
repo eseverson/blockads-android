@@ -19,7 +19,6 @@ import app.pwhs.blockads.ui.MainDispatcherRule
 import app.pwhs.blockads.ui.event.UiEvent
 import app.pwhs.blockads.ui.keepHot
 import app.pwhs.blockads.ui.settle
-import app.pwhs.blockads.utils.CrashReportingManager
 import app.pwhs.blockads.worker.ConfigUpdateScheduler
 import app.pwhs.blockads.worker.FilterUpdateScheduler
 import io.mockk.Runs
@@ -60,11 +59,10 @@ class SettingsViewModelTest {
 
     @Before
     fun setUp() {
-        mockkObject(ServiceController, FilterUpdateScheduler, ConfigUpdateScheduler, CrashReportingManager, IptablesManager)
+        mockkObject(ServiceController, FilterUpdateScheduler, ConfigUpdateScheduler, IptablesManager)
         every { ServiceController.requestRestart(any()) } just Runs
         coEvery { FilterUpdateScheduler.scheduleFilterUpdate(any(), any()) } just Runs
         coEvery { ConfigUpdateScheduler.scheduleConfigUpdate(any(), any()) } just Runs
-        every { CrashReportingManager.toggleSentry(any(), any()) } just Runs
     }
 
     @After
@@ -133,13 +131,6 @@ class SettingsViewModelTest {
             appPrefs.setAutoUpdateWifiOnly(false)
         }
         coVerify(exactly = 3) { FilterUpdateScheduler.scheduleFilterUpdate(any(), appPrefs) }
-    }
-
-    @Test
-    fun `crash reporting toggle persists and applies to Sentry`() {
-        newVm().setCrashReportingEnabled(true)
-        coVerify { appPrefs.setCrashReportingEnabled(true) }
-        verify { CrashReportingManager.toggleSentry(any(), true) }
     }
 
     @Test
@@ -237,6 +228,5 @@ class SettingsViewModelTest {
         coVerify { appPrefs.resetSettings() }
         verify { ServiceController.requestRestart(any()) }
         coVerify { FilterUpdateScheduler.scheduleFilterUpdate(any(), appPrefs) }
-        verify { CrashReportingManager.toggleSentry(any(), false) }
     }
 }

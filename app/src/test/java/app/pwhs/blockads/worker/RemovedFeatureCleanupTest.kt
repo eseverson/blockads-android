@@ -11,11 +11,13 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
@@ -60,6 +62,18 @@ class RemovedFeatureCleanupTest {
         RemovedFeatureCleanup.run(h.app)
 
         RemovedFeatureCleanup.REMOVED_NOTIFICATION_CHANNELS.forEach { assertNull(it, notificationManager.getNotificationChannel(it)) }
+    }
+
+    @Test
+    fun `deletes caches of removed features and leaves other caches alone`() {
+        val removed = RemovedFeatureCleanup.REMOVED_CACHE_DIRS.map { File(h.app.cacheDir, it) }
+        removed.forEach { File(it, "envelope").apply { parentFile!!.mkdirs(); writeText("x") } }
+        val kept = File(h.app.cacheDir, "logs/app.log").apply { parentFile!!.mkdirs(); writeText("x") }
+
+        RemovedFeatureCleanup.run(h.app)
+
+        removed.forEach { assertFalse(it.path, it.exists()) }
+        assertTrue(kept.exists())
     }
 
     @Test

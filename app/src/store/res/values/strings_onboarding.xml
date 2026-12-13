@@ -10,7 +10,4 @@
     <string name="onboarding_complete_title">You\'re All Set!</string>
     <string name="onboarding_complete_desc">ZephyrNG is ready. Tap \&quot;Get Started\&quot; to manage your DNS and proxy tunnels.</string>
     <string name="onboarding_complete_stats">Tap \&quot;Get Started\&quot; to begin</string>
-    <string name="onboarding_crash_report_title">Help Improve ZephyrNG</string>
-    <string name="onboarding_crash_report_desc">ZephyrNG is completely privacy-first. We would like your permission to collect anonymous crash reports to help us fix bugs promptly.\n\nThis is strictly OPT-IN, contains NO personal identifiable information (PII), and can be disabled anytime in Settings.</string>
-    <string name="onboarding_crash_report_btn_yes">Yes, help improve ZephyrNG</string>
 </resources>
