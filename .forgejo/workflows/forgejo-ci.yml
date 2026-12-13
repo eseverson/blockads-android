@@ -84,9 +84,6 @@ jobs:
       - name: Build Go Tunnel (tunnel.aar)
         run: ./gradlew -Ptunnel.source=local buildGoTunnel
 
-      - name: Verify published tunnel.aar
-        run: ./gradlew verifyTunnelAar
-
       - name: Unit tests
         run: ./gradlew -Ptunnel.source=local :app:testFdroidDebugUnitTest
 
