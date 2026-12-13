@@ -18,13 +18,6 @@
     <string name="status_protected">Protégé</string>
     <string name="status_connecting">Connexion</string>
     <string name="status_unprotected">Non protégé</string>
-    <string name="widget_description">Activer ou désactiver le blocage des publicités et consulter les statistiques</string>
-    <string name="widget_toggle_description">Activer/désactiver le blocage des publicités</string>
-    <string name="widget_blocked_today">Bloqué aujourd\'hui</string>
-    <string name="widget_protected">Protégé</string>
-    <string name="widget_unprotected">Off</string>
-    <string name="shortcut_toggle_vpn">Activer/désactiver le blocage des publicités</string>
-    <string name="shortcut_toggle_vpn_short">Activer/désactiver le VPN</string>
     <string name="vpn_conflict_title">Connexion bloquée</string>
     <string name="vpn_conflict_desc">Android n\'autorise qu\'une seule connexion VPN à la fois. Un autre VPN est actuellement actif sur votre appareil.\n\nVeuillez d\'abord vous déconnecter de l\'autre VPN ou désactiver l\'option « VPN toujours actif » dans les Paramètres avant de vous connecter à BlockAds.</string>
     <string name="vpn_phase_loading_filters">Chargement des listes de filtres…</string>

@@ -18,13 +18,6 @@
     <string name="status_protected">Terlindungi</string>
     <string name="status_connecting">Menghubungkan</string>
     <string name="status_unprotected">Tidak Terlindungi</string>
-    <string name="widget_description">Nyalakan/matikan pemblokiran iklan dan lihat statistik</string>
-    <string name="widget_toggle_description">Nyalakan/matikan pemblokiran iklan</string>
-    <string name="widget_blocked_today">Diblokir hari ini</string>
-    <string name="widget_protected">Terlindungi</string>
-    <string name="widget_unprotected">Mati</string>
-    <string name="shortcut_toggle_vpn">Nyalakan/Matikan Pemblokiran Iklan</string>
-    <string name="shortcut_toggle_vpn_short">Nyalakan/Matikan VPN</string>
     <string name="vpn_phase_loading_filters">Memuat daftar filter…</string>
     <string name="vpn_phase_preparing_dns">Menyiapkan DNS…</string>
     <string name="vpn_phase_establishing">Membangun VPN…</string>

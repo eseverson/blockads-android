@@ -18,9 +18,6 @@
     <string name="status_protected">Protegido</string>
     <string name="status_connecting">Conectando</string>
     <string name="status_unprotected">Sin protección</string>
-    <string name="widget_description">Activa o desactiva el bloqueo de anuncios y consulta las estadísticas</string>
-    <string name="widget_toggle_description">Alternar bloqueo de anuncios</string>
-    <string name="widget_blocked_today">Blocked today</string>
     <string name="accessibility_toggle_vpn">Alternar protección VPN</string>
     <string name="accessibility_vpn_active">La protección VPN está activa</string>
     <string name="accessibility_vpn_inactive">La protección VPN está inactiva</string>
@@ -33,10 +30,6 @@
     <string name="vpn_phase_establishing">Estableciendo túnel VPN…</string>
     <string name="vpn_paused_title">BlockAds en pausa</string>
     <string name="vpn_paused_text">El bloqueo de anuncios está pausado por 1 hora. Se reanudará automáticamente.</string>
-    <string name="widget_protected">Protegido</string>
-    <string name="widget_unprotected">Apagado</string>
-    <string name="shortcut_toggle_vpn">Alternar bloqueo de anuncios</string>
-    <string name="shortcut_toggle_vpn_short">Alternar VPN</string>
     <string name="vpn_phase_waiting_network">Esperando red…</string>
     <string name="wireguard_import_title">Importación de WireGuard</string>
     <string name="wireguard_import_button">Importar .conf</string>

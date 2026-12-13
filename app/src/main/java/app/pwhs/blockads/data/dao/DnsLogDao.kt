@@ -14,7 +14,6 @@ import app.pwhs.blockads.data.entities.DnsLogEntry
 import app.pwhs.blockads.data.entities.HourlyStat
 import app.pwhs.blockads.data.entities.MonthlyStat
 import app.pwhs.blockads.data.entities.WeeklyStat
-import app.pwhs.blockads.data.entities.WidgetStats
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -52,38 +51,6 @@ interface DnsLogDao {
 
     @Query("SELECT COUNT(*) FROM dns_logs")
     fun getTotalCount(): Flow<Int>
-
-    @Query("SELECT COALESCE(SUM(CASE WHEN isBlocked = 1 THEN 1 ELSE 0 END), 0) AS blocked, COUNT(*) AS total FROM dns_logs")
-    suspend fun getWidgetStats(): WidgetStats
-
-    @Query("SELECT COALESCE(SUM(CASE WHEN isBlocked = 1 THEN 1 ELSE 0 END), 0) AS blocked, COUNT(*) AS total FROM dns_logs WHERE timestamp > :since")
-    suspend fun getWidgetStatsSince(since: Long): WidgetStats
-
-    @Query(
-        """
-        SELECT CAST(strftime('%s', strftime('%Y-%m-%d %H:00', timestamp / 1000, 'unixepoch', 'localtime'), 'utc')
-                   AS INTEGER) * 1000 AS hour,
-               COUNT(*) AS total,
-               SUM(CASE WHEN isBlocked = 1 THEN 1 ELSE 0 END) AS blocked
-        FROM dns_logs
-        WHERE timestamp > :since
-        GROUP BY hour
-        ORDER BY hour ASC
-    """
-    )
-    suspend fun getHourlyStatsForWidget(since: Long): List<HourlyStat>
-
-    @Query(
-        """
-        SELECT domain, COUNT(*) AS count
-        FROM dns_logs
-        WHERE isBlocked = 1
-        GROUP BY domain
-        ORDER BY count DESC
-        LIMIT :limit
-    """
-    )
-    suspend fun getTopBlockedDomainsForWidget(limit: Int = 5): List<TopBlockedDomain>
 
     @Query("DELETE FROM dns_logs")
     suspend fun clearAll()

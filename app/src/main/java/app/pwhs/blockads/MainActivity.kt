@@ -36,12 +36,9 @@ import org.koin.java.KoinJavaComponent.getKoin
 class MainActivity : ComponentActivity() {
 
     companion object {
-        const val EXTRA_START_VPN = "extra_start_vpn"
         const val EXTRA_SHOW_VPN_CONFLICT_DIALOG = "extra_show_vpn_conflict_dialog"
-        const val ACTION_TOGGLE_SHORTCUT = "app.pwhs.blockads.ACTION_TOGGLE_SHORTCUT"
     }
 
-    private var widgetIntentHandled = false
     private val _showVpnConflictDialog = mutableStateOf(false)
 
     private val vpnPermissionLauncher = registerForActivityResult(
@@ -127,8 +124,6 @@ class MainActivity : ComponentActivity() {
             _showVpnConflictDialog.value = true
             intent.removeExtra(EXTRA_SHOW_VPN_CONFLICT_DIALOG)
         }
-        handleWidgetIntent(intent)
-        handleShortcutIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -137,49 +132,6 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(EXTRA_SHOW_VPN_CONFLICT_DIALOG, false)) {
             _showVpnConflictDialog.value = true
             intent.removeExtra(EXTRA_SHOW_VPN_CONFLICT_DIALOG)
-        }
-        widgetIntentHandled = false
-        handleWidgetIntent(intent)
-        handleShortcutIntent(intent)
-    }
-
-    private fun handleWidgetIntent(intent: Intent?) {
-        if (!widgetIntentHandled && intent?.getBooleanExtra(EXTRA_START_VPN, false) == true) {
-            widgetIntentHandled = true
-            val appPrefs: AppPreferences = getKoin().get()
-            val routingMode = runBlocking { appPrefs.routingMode.first() }
-
-            if (routingMode == AppPreferences.ROUTING_MODE_ROOT) {
-                if (!RootProxyService.isRunning) handleVpnToggle()
-            } else {
-                if (!AdBlockVpnService.isRunning) handleVpnToggle()
-            }
-        }
-    }
-
-    private fun handleShortcutIntent(intent: Intent?) {
-        if (intent?.action == ACTION_TOGGLE_SHORTCUT) {
-            val appPrefs: AppPreferences = getKoin().get()
-            val routingMode = runBlocking { appPrefs.routingMode.first() }
-
-            if (routingMode == AppPreferences.ROUTING_MODE_ROOT) {
-                if (RootProxyService.isRunning) {
-                    RootProxyService.stop(this)
-                } else {
-                    handleVpnToggle()
-                }
-            } else {
-                if (AdBlockVpnService.isRunning) {
-                    val stopIntent = Intent(this, AdBlockVpnService::class.java).apply {
-                        action = AdBlockVpnService.ACTION_STOP
-                    }
-                    startService(stopIntent)
-                } else {
-                    handleVpnToggle()
-                }
-            }
-            // Clear the action so it doesn't re-trigger
-            intent.action = null
         }
     }
 

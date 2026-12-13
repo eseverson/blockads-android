@@ -18,13 +18,6 @@
     <string name="status_protected">Захищено</string>
     <string name="status_connecting">Підключення</string>
     <string name="status_unprotected">Не захищено</string>
-    <string name="widget_description">Вмикайте/вимикайте блокування реклами та дивіться статистику</string>
-    <string name="widget_toggle_description">Перемкнути блокування реклами</string>
-    <string name="widget_blocked_today">Заблоковано сьогодні</string>
-    <string name="widget_protected">Захищено</string>
-    <string name="widget_unprotected">Вимкнено</string>
-    <string name="shortcut_toggle_vpn">Перемкнути блокування реклами</string>
-    <string name="shortcut_toggle_vpn_short">Перемкнути VPN</string>
     <string name="vpn_phase_loading_filters">Завантаження списків фільтрів…</string>
     <string name="vpn_phase_preparing_dns">Підготовка DNS…</string>
     <string name="vpn_phase_establishing">Встановлення VPN-з\'єднання…</string>

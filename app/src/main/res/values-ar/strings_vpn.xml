@@ -6,8 +6,6 @@
     <string name="accessibility_vpn_inactive">حماية VPN غير نشطة</string>
     <string name="notification_channel_description">يظهر عندما يكون حجب الإعلانات VPN نشطًا</string>
     <string name="notification_channel_name">خدمة حجب الإعلانات</string>
-    <string name="shortcut_toggle_vpn">تبديل حظر الإعلانات</string>
-    <string name="shortcut_toggle_vpn_short">تبديل VPN</string>
     <string name="status_connecting">جاري الاتصال</string>
     <string name="status_protected">محمي</string>
     <string name="status_unprotected">غير محمي</string>
@@ -29,11 +27,6 @@
     <string name="vpn_stopped_action_enable">تمكين</string>
     <string name="vpn_stopped_text">تم تعطيل حظر الإعلانات. انقر على تمكين للاستئناف.</string>
     <string name="vpn_stopped_title">تم إيقاف BlockAds مؤقتًا</string>
-    <string name="widget_blocked_today">محظور اليوم</string>
-    <string name="widget_description">تبديل حظر الإعلانات تشغيل/إيقاف وعرض الإحصائيات</string>
-    <string name="widget_protected">محمي</string>
-    <string name="widget_toggle_description">تبديل حظر الإعلانات</string>
-    <string name="widget_unprotected">إيقاف</string>
     <string name="vpn_phase_loading_filters">جاري تحميل قوائم التصفية…</string>
     <string name="vpn_phase_preparing_dns">جاري إعداد DNS…</string>
     <string name="vpn_phase_establishing">جاري إنشاء نفق VPN…</string>

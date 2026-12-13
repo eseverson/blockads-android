@@ -18,13 +18,6 @@
     <string name="status_protected">Защищено</string>
     <string name="status_connecting">Подключение</string>
     <string name="status_unprotected">Не защищено</string>
-    <string name="widget_description">Включайте/выключайте блокировку рекламы и смотрите статистику</string>
-    <string name="widget_toggle_description">Включить/выключить блокировку рекламы</string>
-    <string name="widget_blocked_today">Заблокировано сегодня</string>
-    <string name="widget_protected">Защищено</string>
-    <string name="widget_unprotected">Выкл.</string>
-    <string name="shortcut_toggle_vpn">Переключить блокировку рекламы</string>
-    <string name="shortcut_toggle_vpn_short">Переключить VPN</string>
     <string name="vpn_notification_stats_today">Сегодня заблокировано %1$d реклам | Время работы %2$s</string>
     <string name="vpn_notification_action_pause">Пауза на 1ч</string>
     <string name="vpn_notification_action_stop">Остановить</string>

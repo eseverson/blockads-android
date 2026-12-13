@@ -19,13 +19,6 @@
     <string name="status_connecting">Қосылуда</string>
     <string name="status_paused">Кідіртілді</string>
     <string name="status_unprotected">Қорғалмаған</string>
-    <string name="widget_description">Жарнама бұғаттауын қосыңыз/өшіріңіз және статистиканы көріңіз</string>
-    <string name="widget_toggle_description">Жарнама бұғаттауын қосу/өшіру</string>
-    <string name="widget_blocked_today">Бүгін бұғатталды</string>
-    <string name="widget_protected">Қорғалған</string>
-    <string name="widget_unprotected">Өшірулі</string>
-    <string name="shortcut_toggle_vpn">Жарнама бұғаттауын қосу/өшіру</string>
-    <string name="shortcut_toggle_vpn_short">VPN қосу/өшіру</string>
     <string name="vpn_conflict_title">Қосылым бұғатталды</string>
     <string name="vpn_conflict_desc">Android бір уақытта тек бір VPN қосылымына рұқсат етеді. Қазір құрылғыңызда басқа VPN белсенді.\n\nBlockAds-ты қосу алдында басқа VPN-ды ажыратыңыз немесе «Параметрлер» бөлімінде «Әрқашан қосулы VPN» опциясын өшіріңіз.</string>
     <string name="vpn_phase_loading_filters">Сүзгі тізімдері жүктелуде…</string>

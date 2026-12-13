@@ -48,7 +48,7 @@ class VpnSessionControllerTest {
         assertTrue(f.status.startTimestamp > 0)
         val tail = f.events.dropWhile { it != "privateDns" }
         assertEquals(
-            listOf("privateDns", "notify", "widget", "battery", "periodic+", "configure", "watcher", "startTunnel(0,{wg})"),
+            listOf("privateDns", "notify", "battery", "periodic+", "configure", "watcher", "startTunnel(0,{wg})"),
             tail,
         )
     }

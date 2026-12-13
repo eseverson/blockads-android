@@ -18,13 +18,6 @@
     <string name="status_protected">מוגן</string>
     <string name="status_connecting">מתחבר</string>
     <string name="status_unprotected">לא מוגן</string>
-    <string name="widget_description">הפעל/כבה את חסימת הפרסומות והצג סטטיסטיקות</string>
-    <string name="widget_toggle_description">הפעל/כבה חסימת פרסומות</string>
-    <string name="widget_blocked_today">נחסמו היום</string>
-    <string name="widget_protected">מוגן</string>
-    <string name="widget_unprotected">כבוי</string>
-    <string name="shortcut_toggle_vpn">הפעל/כבה חסימת פרסומות</string>
-    <string name="shortcut_toggle_vpn_short">הפעל/כבה VPN</string>
     <string name="vpn_conflict_title">חיבור חסום</string>
     <string name="vpn_conflict_desc">Android מאפשר רק חיבור VPN אחד בכל פעם. אפליקציית VPN אחרת פעילה כרגע במכשיר שלך.\n\nאנא נתק את ה-VPN האחר או בטל את האפשרות \&quot;VPN פעיל תמיד\&quot; בהגדרות לפני התחברות ל-BlockAds.</string>
     <string name="vpn_phase_loading_filters">טוען רשימות סינון…</string>

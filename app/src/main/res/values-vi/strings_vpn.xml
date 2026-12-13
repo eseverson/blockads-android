@@ -22,13 +22,6 @@
     <string name="status_protected">Được bảo vệ</string>
     <string name="status_connecting">Đang kết nối</string>
     <string name="status_unprotected">Chưa bảo vệ</string>
-    <string name="widget_description">Bật tắt chặn quảng cáo và xem thống kê</string>
-    <string name="widget_toggle_description">Bật tắt chặn quảng cáo</string>
-    <string name="widget_blocked_today">Đã chặn hôm nay</string>
-    <string name="widget_protected">Đang bảo vệ</string>
-    <string name="widget_unprotected">Tắt</string>
-    <string name="shortcut_toggle_vpn">Bật/Tắt chặn quảng cáo</string>
-    <string name="shortcut_toggle_vpn_short">Bật/Tắt VPN</string>
     <string name="vpn_notification_stats_today">Đã chặn %1$d quảng cáo hôm nay | Uptime %2$s</string>
     <string name="vpn_notification_action_pause">Tạm dừng 1h</string>
     <string name="vpn_notification_action_stop">Dừng</string>

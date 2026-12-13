@@ -18,13 +18,6 @@
     <string name="status_protected">Chronione</string>
     <string name="status_connecting">Łączenie</string>
     <string name="status_unprotected">Niechronione</string>
-    <string name="widget_description">Włącz/wyłącz blokowanie reklam i przeglądaj statystyki</string>
-    <string name="widget_toggle_description">Przełącz blokowanie reklam</string>
-    <string name="widget_blocked_today">Zablokowane dzisiaj</string>
-    <string name="widget_protected">Chronione</string>
-    <string name="widget_unprotected">Wyłączone</string>
-    <string name="shortcut_toggle_vpn">Przełącz blokowanie reklam</string>
-    <string name="shortcut_toggle_vpn_short">Przełącz VPN</string>
     <string name="vpn_phase_loading_filters">Ładowanie list filtrów…</string>
     <string name="vpn_phase_preparing_dns">Przygotowywanie DNS…</string>
     <string name="vpn_phase_establishing">Nawiązywanie połączenia VPN…</string>

@@ -18,13 +18,6 @@
     <string name="status_protected">Protetto</string>
     <string name="status_connecting">Connessione</string>
     <string name="status_unprotected">Non protetto</string>
-    <string name="widget_description">Attiva/disattiva il blocco annunci e visualizza le statistiche</string>
-    <string name="widget_toggle_description">Attiva/disattiva blocco annunci</string>
-    <string name="widget_blocked_today">Bloccati oggi</string>
-    <string name="widget_protected">Protetto</string>
-    <string name="widget_unprotected">Spento</string>
-    <string name="shortcut_toggle_vpn">Attiva/Disattiva Blocco Annunci</string>
-    <string name="shortcut_toggle_vpn_short">Attiva/Disattiva VPN</string>
     <string name="vpn_notification_stats_today">%1$d annunci bloccati oggi | Attivo %2$s</string>
     <string name="vpn_notification_action_pause">Pausa 1h</string>
     <string name="vpn_notification_action_stop">Ferma</string>

@@ -241,7 +241,6 @@ class VpnSessionController(
                 host.updateNotification()
                 Timber.d("VPN established successfully")
 
-                host.broadcastWidgetUpdate()
                 host.logBatteryStatus()
                 network.startPeriodicMonitoring()
 

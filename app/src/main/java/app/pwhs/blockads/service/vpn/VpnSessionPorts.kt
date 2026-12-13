@@ -26,7 +26,6 @@ interface VpnSessionHost {
     fun stopForeground(removeNotification: Boolean)
     fun stopSelf()
     fun refreshPrivateDnsState()
-    fun broadcastWidgetUpdate()
     fun logBatteryStatus()
     fun scheduleStopFinalization(onFinalized: () -> Unit)
     fun onFullyStopped()

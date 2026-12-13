@@ -18,13 +18,6 @@
     <string name="status_protected">Protegido</string>
     <string name="status_connecting">Conectando</string>
     <string name="status_unprotected">Desprotegido</string>
-    <string name="widget_description">Ative/desative o bloqueio de anúncios e veja as estatísticas</string>
-    <string name="widget_toggle_description">Alternar bloqueio de anúncios</string>
-    <string name="widget_blocked_today">Bloqueados hoje</string>
-    <string name="widget_protected">Protegido</string>
-    <string name="widget_unprotected">Desativado</string>
-    <string name="shortcut_toggle_vpn">Alternar bloqueio de anúncios</string>
-    <string name="shortcut_toggle_vpn_short">Alternar VPN</string>
     <string name="vpn_phase_loading_filters">Carregando listas de filtros…</string>
     <string name="vpn_phase_preparing_dns">Preparando DNS…</string>
     <string name="vpn_phase_establishing">Estabelecendo VPN…</string>

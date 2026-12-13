@@ -31,7 +31,6 @@ import app.pwhs.blockads.utils.AppNameResolver
 import app.pwhs.blockads.utils.BatteryMonitor
 import app.pwhs.blockads.utils.VpnUtils
 import app.pwhs.blockads.utils.startOfDayMillis
-import app.pwhs.blockads.widget.AdBlockWidgetProvider
 import app.pwhs.blockads.worker.VpnResumeWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -355,7 +354,6 @@ class AdBlockVpnService : VpnService() {
         if (status.state.value == VpnState.STOPPED) return
         val notification = buildCurrentNotification()
         vpnNotificationManager.updateNotification(notification)
-        AdBlockWidgetProvider.sendUpdateBroadcast(this)
     }
 
     private val sessionHost = object : VpnSessionHost {
@@ -384,13 +382,12 @@ class AdBlockVpnService : VpnService() {
             }
         }
 
-        override fun broadcastWidgetUpdate() = AdBlockWidgetProvider.sendUpdateBroadcast(this@AdBlockVpnService)
         override fun logBatteryStatus() = batteryMonitor.logBatteryStatus()
 
         override fun scheduleStopFinalization(onFinalized: () -> Unit) =
             VpnUtils.scheduleStopFinalization(applicationContext, onFinalized)
 
-        override fun onFullyStopped() = AdBlockWidgetProvider.sendUpdateBroadcast(applicationContext)
+        override fun onFullyStopped() = Unit
     }
 
     private val sessionEngine = object : VpnSessionEngine {

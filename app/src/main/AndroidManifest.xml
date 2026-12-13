@@ -41,16 +41,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <intent-filter>
-                <action android:name="app.pwhs.blockads.ACTION_TOGGLE_SHORTCUT" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-            <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
             </intent-filter>
-
-            <meta-data
-                android:name="android.app.shortcuts"
-                android:resource="@xml/shortcuts" />
         </activity>
 
         <activity
@@ -108,32 +100,6 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
-
-        <!-- Home screen widget -->
-        <receiver
-            android:name=".widget.AdBlockWidgetProvider"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_info" />
-        </receiver>
-
-        <receiver
-            android:name=".widget.WidgetToggleReceiver"
-            android:exported="false" />
-
-        <!-- Tasker / Automation integration -->
-        <receiver
-            android:name=".receiver.TaskerReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="app.pwhs.blockads.TASKER_START" />
-                <action android:name="app.pwhs.blockads.TASKER_STOP" />
-            </intent-filter>
-        </receiver>
 
 
         <meta-data

@@ -18,13 +18,6 @@
     <string name="status_protected">Geschützt</string>
     <string name="status_connecting">Verbinden</string>
     <string name="status_unprotected">Ungeschützt</string>
-    <string name="widget_description">Werbeblockierung ein/aus và Statistiken ansehen</string>
-    <string name="widget_toggle_description">Werbeblockierung umschalten</string>
-    <string name="widget_blocked_today">Heute blockiert</string>
-    <string name="widget_protected">Geschützt</string>
-    <string name="widget_unprotected">Aus</string>
-    <string name="shortcut_toggle_vpn">Werbeblockierung umschalten</string>
-    <string name="shortcut_toggle_vpn_short">VPN umschalten</string>
     <string name="vpn_phase_loading_filters">Filterlisten werden geladen…</string>
     <string name="vpn_phase_preparing_dns">DNS wird vorbereitet…</string>
     <string name="vpn_phase_establishing">VPN wird aufgebaut…</string>

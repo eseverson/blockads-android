@@ -18,9 +18,6 @@
     <string name="status_protected">保護中</string>
     <string name="status_connecting">接続中</string>
     <string name="status_unprotected">保護されていません</string>
-    <string name="widget_description">広告ブロックのオン/オフを切り替えて統計情報を確認</string>
-    <string name="widget_toggle_description">広告ブロックの切り替え</string>
-    <string name="widget_blocked_today">本日のブロック数</string>
     <string name="accessibility_toggle_vpn">VPN保護の切り替え</string>
     <string name="accessibility_vpn_active">VPN保護が有効です</string>
     <string name="accessibility_vpn_inactive">VPN保護が無効です</string>
@@ -33,10 +30,6 @@
     <string name="vpn_phase_establishing">VPNトンネルを確立中…</string>
     <string name="vpn_paused_title">BlockAdsは一時停止中です</string>
     <string name="vpn_paused_text">広告ブロックを1時間一時停止しました。自動的に再開されます。</string>
-    <string name="widget_protected">保護されています</string>
-    <string name="widget_unprotected">オフ</string>
-    <string name="shortcut_toggle_vpn">広告ブロックの切り替え</string>
-    <string name="shortcut_toggle_vpn_short">VPNの切り替え</string>
     <string name="vpn_phase_waiting_network">ネットワーク待機中…</string>
     <string name="wireguard_import_title">WireGuard インポート</string>
     <string name="wireguard_import_button">.conf をインポート</string>

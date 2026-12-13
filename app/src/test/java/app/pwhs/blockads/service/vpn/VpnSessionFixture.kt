@@ -88,7 +88,6 @@ class VpnSessionFixture(test: TestScope) {
             if (destroyOnStopSelf) controller.onDestroy()
         }
         override fun refreshPrivateDnsState() { events += "privateDns" }
-        override fun broadcastWidgetUpdate() { events += "widget" }
         override fun logBatteryStatus() { events += "battery" }
         override fun scheduleStopFinalization(onFinalized: () -> Unit) { finalizers += onFinalized }
         override fun onFullyStopped() { events += "fullyStopped" }

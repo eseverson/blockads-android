@@ -18,13 +18,6 @@
     <string name="status_protected">&quot;Korunmuş&quot;</string>
     <string name="status_connecting">&quot;Bağlantı kurmak&quot;</string>
     <string name="status_unprotected">&quot;Korumasız&quot;</string>
-    <string name="widget_description">&quot;Reklam engellemeyi açıp kapatın ve istatistikleri görüntüleyin.&quot;</string>
-    <string name="widget_toggle_description">&quot;Reklam engellemeyi aç/kapat&quot;</string>
-    <string name="widget_blocked_today">&quot;Bugün engellendi&quot;</string>
-    <string name="widget_protected">&quot;Korunmuş&quot;</string>
-    <string name="widget_unprotected">&quot;Kapalı&quot;</string>
-    <string name="shortcut_toggle_vpn">&quot;Reklam Engellemeyi Aç/Kapat&quot;</string>
-    <string name="shortcut_toggle_vpn_short">&quot;VPN'i Aç/Kapat&quot;</string>
     <string name="vpn_phase_loading_filters">Filtre listeleri yükleniyor…</string>
     <string name="vpn_phase_preparing_dns">DNS hazırlanıyor…</string>
     <string name="vpn_phase_establishing">VPN tüneli kuruluyor…</string>
