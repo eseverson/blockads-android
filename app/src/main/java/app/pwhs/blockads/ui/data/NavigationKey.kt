@@ -68,12 +68,6 @@ data class ProxyEditKey(val profileId: String? = null) : NavKey
 data object HttpsFilteringKey : NavKey
 
 @Serializable
-data class BrowserKey(val initialUrl: String = "https://m.youtube.com") : NavKey
-
-@Serializable
-data object ElementRulesKey : NavKey
-
-@Serializable
 data object CertInstallationWizardKey : NavKey
 
 @Serializable

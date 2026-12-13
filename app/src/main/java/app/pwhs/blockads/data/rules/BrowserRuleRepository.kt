@@ -1,6 +1,5 @@
-package app.pwhs.blockads.ui.browser.rules
+package app.pwhs.blockads.data.rules
 
-import app.pwhs.blockads.ui.browser.interceptor.BrowserAdBlocker
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.HttpResponse
@@ -18,7 +17,7 @@ import kotlinx.serialization.json.Json
 import timber.log.Timber
 
 /**
- * Repository interface for managing browser ad blocking rules dynamically.
+ * Repository for the over-the-air rule package the tunnel's cosmetic and HTTPS filtering read.
  */
 interface BrowserRuleRepository {
     val currentRules: StateFlow<BrowserRulePackage>
@@ -55,11 +54,6 @@ class BrowserRuleRepositoryImpl(
 
     private val _updateStatus = MutableStateFlow<BrowserRuleUpdateStatus>(BrowserRuleUpdateStatus.Idle)
     override val updateStatus: StateFlow<BrowserRuleUpdateStatus> = _updateStatus.asStateFlow()
-
-    init {
-        // Initialize BrowserAdBlocker with the active rule set immediately
-        BrowserAdBlocker.applyRulePackage(_currentRules.value)
-    }
 
     override suspend fun checkAndUpdate(customUrl: String?): Result<Boolean> = withContext(ioDispatcher) {
         val targetUrl = customUrl ?: DEFAULT_RULES_URL
@@ -116,7 +110,6 @@ class BrowserRuleRepositoryImpl(
             val saved = storage.savePackage(finalPackage)
             if (saved) {
                 _currentRules.value = finalPackage
-                BrowserAdBlocker.applyRulePackage(finalPackage)
                 _updateStatus.value = BrowserRuleUpdateStatus.Updated(
                     version = finalPackage.version,
                     domainsCount = finalPackage.adDomains.size
@@ -187,7 +180,6 @@ class BrowserRuleRepositoryImpl(
     override suspend fun resetToDefaults(): Unit = withContext(ioDispatcher) {
         val defaults = storage.resetToDefaults()
         _currentRules.value = defaults
-        BrowserAdBlocker.applyRulePackage(defaults)
         _updateStatus.value = BrowserRuleUpdateStatus.Idle
         Timber.i("Reset browser rules to baseline defaults (v%d)", defaults.version)
     }

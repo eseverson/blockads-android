@@ -5,8 +5,7 @@ import androidx.work.NetworkType
 import androidx.work.WorkInfo
 import app.pwhs.blockads.data.datastore.AppPreferences
 import app.pwhs.blockads.service.GoTunnelAdapter
-import app.pwhs.blockads.ui.browser.rules.BrowserRuleRepository
-import app.pwhs.blockads.ui.browser.rules.BrowserRuleUpdateWorker
+import app.pwhs.blockads.data.rules.BrowserRuleRepository
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk

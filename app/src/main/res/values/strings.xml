@@ -23,7 +23,6 @@
     <string name="home_paused_trusted_short">Paused on a trusted network</string>
     <string name="cancel">Cancel</string>
     <string name="ok" translatable="false">OK</string>
-    <string name="nav_browser">Browser</string>
     <string name="open_settings">Open Settings</string>
     <string name="accessibility_stat_card">%1$s: %2$s</string>
     <string name="accessibility_navigate_back">Navigate back</string>

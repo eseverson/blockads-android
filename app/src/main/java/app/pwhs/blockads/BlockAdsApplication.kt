@@ -51,7 +51,7 @@ class BlockAdsApplication : Application() {
 
             FilterUpdateScheduler.scheduleFilterUpdate(this@BlockAdsApplication, appPreferences)
             app.pwhs.blockads.worker.ConfigUpdateScheduler.scheduleConfigUpdate(this@BlockAdsApplication, appPreferences)
-            app.pwhs.blockads.ui.browser.rules.BrowserRuleUpdateWorker.schedule(this@BlockAdsApplication)
+            app.pwhs.blockads.worker.BrowserRuleUpdateWorker.schedule(this@BlockAdsApplication)
             app.pwhs.blockads.worker.GeoIpUpdateWorker.schedule(this@BlockAdsApplication)
 
             RemovedFeatureCleanup.run(this@BlockAdsApplication)

@@ -112,7 +112,6 @@ fun HomeScreen(
     viewModel: HomeViewModel = koinViewModel(),
     onNavigateToLogScreen: (LogFilterStatus) -> Unit = {},
     onNavigateToLogsWithQuery: (String) -> Unit = {},
-    onNavigateToBrowser: (String) -> Unit = {},
     onNavigateToFeature: (HomeFeatureTipType) -> Unit = {},
 ) {
     val vpnEnabled by viewModel.vpnEnabled.collectAsStateWithLifecycle()
@@ -169,8 +168,7 @@ fun HomeScreen(
                     isLoading = isLoading,
                     filterLoadFailed = filterLoadFailed,
                     viewModel = viewModel,
-                    onNavigateToLogScreen = { onNavigateToLogScreen(LogFilterStatus.ALL) },
-                    onNavigateToBrowser = onNavigateToBrowser
+                    onNavigateToLogScreen = { onNavigateToLogScreen(LogFilterStatus.ALL) }
                 )
             }
         ) { innerPadding ->

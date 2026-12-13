@@ -1,4 +1,4 @@
-package app.pwhs.blockads.ui.browser.rules
+package app.pwhs.blockads.data.rules
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

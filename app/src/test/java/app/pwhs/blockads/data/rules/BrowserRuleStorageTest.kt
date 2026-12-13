@@ -1,9 +1,7 @@
-package app.pwhs.blockads.ui.browser
+package app.pwhs.blockads.data.rules
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import app.pwhs.blockads.ui.browser.rules.BrowserRulePackage
-import app.pwhs.blockads.ui.browser.rules.BrowserRuleStorage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

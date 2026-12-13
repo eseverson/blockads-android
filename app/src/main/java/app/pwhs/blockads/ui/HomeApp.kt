@@ -25,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -51,12 +50,7 @@ import app.pwhs.blockads.ui.appmanagement.AppManagementScreen
 import app.pwhs.blockads.ui.data.AboutKey
 import app.pwhs.blockads.ui.data.AppManagementKey
 import app.pwhs.blockads.ui.data.AppearanceKey
-import app.pwhs.blockads.ui.browser.BrowserActivity
-import app.pwhs.blockads.ui.browser.BrowserScreen
-import app.pwhs.blockads.ui.browser.elementrules.ElementRulesScreen
 import app.pwhs.blockads.ui.data.BottomBarScreen
-import app.pwhs.blockads.ui.data.BrowserKey
-import app.pwhs.blockads.ui.data.ElementRulesKey
 import app.pwhs.blockads.ui.data.DnsProviderKey
 import app.pwhs.blockads.ui.data.DomainRulesKey
 import app.pwhs.blockads.ui.data.FilterDetailKey
@@ -100,7 +94,6 @@ fun HomeApp(
     onRequestVpnPermission: () -> Unit = {},
     onShowVpnConflictDialog: () -> Unit = {}
 ) {
-    val context = LocalContext.current
     val appPrefs: AppPreferences = koinInject()
     val showBottomNavLabels by appPrefs.showBottomNavLabels.collectAsStateWithLifecycle(
         initialValue = true,
@@ -225,9 +218,6 @@ fun HomeApp(
                         onNavigateToLogsWithQuery = { domain ->
                             showBottomBar = false
                             homeStack.add(LogsKey(searchQuery = domain))
-                        },
-                        onNavigateToBrowser = { url ->
-                            context.startActivity(BrowserActivity.createIntent(context, url))
                         },
                         onNavigateToFeature = { featureType ->
                             showBottomBar = false
@@ -437,24 +427,6 @@ fun HomeApp(
                 }
                 entry<TailscaleKey> {
                     TailscaleScreen(
-                        onNavigateBack = {
-                            safePop(currentBackStack)
-                        }
-                    )
-                }
-                entry<BrowserKey> { key ->
-                    BrowserScreen(
-                        initialUrl = key.initialUrl,
-                        onCloseBrowser = {
-                            safePop(currentBackStack)
-                        },
-                        onNavigateToElementRules = {
-                            currentBackStack.add(ElementRulesKey)
-                        }
-                    )
-                }
-                entry<ElementRulesKey> {
-                    ElementRulesScreen(
                         onNavigateBack = {
                             safePop(currentBackStack)
                         }

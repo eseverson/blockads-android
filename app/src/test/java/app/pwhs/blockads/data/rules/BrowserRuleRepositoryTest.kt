@@ -1,10 +1,5 @@
-package app.pwhs.blockads.ui.browser
+package app.pwhs.blockads.data.rules
 
-import app.pwhs.blockads.ui.browser.interceptor.BrowserAdBlocker
-import app.pwhs.blockads.ui.browser.rules.BrowserRulePackage
-import app.pwhs.blockads.ui.browser.rules.BrowserRuleRepositoryImpl
-import app.pwhs.blockads.ui.browser.rules.BrowserRuleStorage
-import app.pwhs.blockads.ui.browser.rules.BrowserRuleUpdateStatus
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -20,7 +15,6 @@ import io.mockk.verify
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -47,9 +41,6 @@ class BrowserRuleRepositoryTest {
     private val redirects = mutableMapOf<String, String>()
     private val requested = mutableListOf<String>()
 
-    @After
-    fun tearDown() = resetBrowserAdBlocker()
-
     private fun json(pkg: BrowserRulePackage) = Json.encodeToString(BrowserRulePackage.serializer(), pkg)
 
     private fun serve(url: String = BrowserRuleRepositoryImpl.DEFAULT_RULES_URL, status: HttpStatusCode = HttpStatusCode.OK, body: String) {
@@ -75,10 +66,9 @@ class BrowserRuleRepositoryTest {
     )
 
     @Test
-    fun `construction applies the active package to the blocker`() = runTest {
+    fun `construction loads the active package`() = runTest {
         val r = repo(StandardTestDispatcher(testScheduler))
         assertEquals(active, r.currentRules.value)
-        assertEquals(2, BrowserAdBlocker.domainsCount)
         assertEquals(BrowserRuleUpdateStatus.Idle, r.updateStatus.value)
     }
 
@@ -102,7 +92,6 @@ class BrowserRuleRepositoryTest {
         assertEquals(18L, saved.captured.version)
         assertEquals(remote.adDomains, r.currentRules.value.adDomains)
         assertEquals(BrowserRuleUpdateStatus.Updated(18, 1), r.updateStatus.value)
-        assertEquals(1, BrowserAdBlocker.domainsCount)
     }
 
     @Test
@@ -129,13 +118,12 @@ class BrowserRuleRepositoryTest {
     }
 
     @Test
-    fun `higher version with empty adDomains keeps the blocker's current domains`() = runTest {
+    fun `higher version with empty adDomains is applied`() = runTest {
         serve(body = json(BrowserRulePackage(version = 18, adDomains = emptyList())))
         val r = repo(StandardTestDispatcher(testScheduler))
 
         assertTrue(r.checkAndUpdate().getOrThrow())
         assertEquals(BrowserRuleUpdateStatus.Updated(18, 0), r.updateStatus.value)
-        assertEquals(2, BrowserAdBlocker.domainsCount)
     }
 
     @Test
@@ -254,6 +242,5 @@ class BrowserRuleRepositoryTest {
         r.resetToDefaults()
         assertEquals(defaults, r.currentRules.value)
         assertEquals(BrowserRuleUpdateStatus.Idle, r.updateStatus.value)
-        assertEquals(1, BrowserAdBlocker.domainsCount)
     }
 }

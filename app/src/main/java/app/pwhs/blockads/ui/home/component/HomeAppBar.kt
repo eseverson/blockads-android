@@ -43,8 +43,7 @@ fun HomeAppBar(
     isLoading: Boolean,
     filterLoadFailed: Boolean,
     viewModel: HomeViewModel,
-    onNavigateToLogScreen: () -> Unit,
-    onNavigateToBrowser: (String) -> Unit = {}
+    onNavigateToLogScreen: () -> Unit
 ) {
     val telegramUri = stringResource(R.string.telegram_link).toUri()
     val testBlockUri = stringResource(R.string.test_block_link).toUri()
@@ -125,14 +124,6 @@ fun HomeAppBar(
             }
         },
         actions = {
-            IconButton(onClick = { onNavigateToBrowser("https://m.youtube.com") }) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_browser),
-                    contentDescription = stringResource(R.string.nav_browser),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
             IconButton(onClick = onNavigateToLogScreen) {
                 Icon(
                     painter = painterResource(R.drawable.ic_history),

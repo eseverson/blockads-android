@@ -1,6 +1,7 @@
-package app.pwhs.blockads.ui.browser.rules
+package app.pwhs.blockads.worker
 
 import android.content.Context
+import app.pwhs.blockads.data.rules.BrowserRuleRepository
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -14,7 +15,8 @@ import timber.log.Timber
 import java.util.concurrent.TimeUnit
 
 /**
- * Background worker that periodically checks for and downloads dynamic browser filter updates.
+ * Background worker that periodically checks for and downloads updates to the rule package (browser_rules.json,
+ * modules.json) the tunnel's cosmetic filtering and HTTPS filtering read.
  */
 class BrowserRuleUpdateWorker(
     context: Context,
@@ -25,7 +27,9 @@ class BrowserRuleUpdateWorker(
     private val goTunnelAdapter: app.pwhs.blockads.service.GoTunnelAdapter by inject()
 
     companion object {
-        const val WORK_NAME = "browser_rule_update_work"
+        // Renamed from "browser_rule_update_work" when the worker left the browser package: work persisted under the
+        // old name points at the old class name, so RemovedFeatureCleanup cancels it and this name starts fresh.
+        const val WORK_NAME = "rule_package_update_work"
 
         fun schedule(context: Context) {
             val constraints = Constraints.Builder()

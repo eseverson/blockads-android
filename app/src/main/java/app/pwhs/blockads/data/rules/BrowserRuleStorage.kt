@@ -1,4 +1,4 @@
-package app.pwhs.blockads.ui.browser.rules
+package app.pwhs.blockads.data.rules
 
 import android.content.Context
 import kotlinx.serialization.json.Json

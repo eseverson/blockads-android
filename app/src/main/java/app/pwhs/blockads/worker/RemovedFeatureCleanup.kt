@@ -15,10 +15,13 @@ object RemovedFeatureCleanup {
     /** Unique work names the removed schedulers used. */
     val REMOVED_UNIQUE_WORK = listOf(
         "daily_summary_work",
+        // Not a removed feature: BrowserRuleUpdateWorker moved out of the browser package and now uses a new name.
+        "browser_rule_update_work",
     )
 
     val REMOVED_NOTIFICATION_CHANNELS = listOf(
         "blockads_daily_summary_channel",
+        "browser_media_channel",
     )
 
     fun run(context: Context) {
