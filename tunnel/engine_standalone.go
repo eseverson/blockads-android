@@ -86,33 +86,6 @@ func (e *Engine) standaloneForward(w dns.ResponseWriter, r *dns.Msg, appName str
 	_ = w.WriteMsg(&respMsg)
 }
 
-func (e *Engine) standaloneRedirect(w dns.ResponseWriter, r *dns.Msg, redirectDomain, appName string, startTime time.Time) bool {
-	ip := e.safeSearch.GetCachedIP(redirectDomain)
-	if ip == nil {
-		var err error
-		ip, err = e.lookupIP(redirectDomain)
-		if err != nil {
-			return false
-		}
-		e.safeSearch.CacheIP(redirectDomain, ip)
-	}
-
-	m := new(dns.Msg)
-	m.SetReply(r)
-	m.Rcode = dns.RcodeSuccess
-
-	if r.Question[0].Qtype == dns.TypeA {
-		rr, _ := dns.NewRR(fmt.Sprintf("%s 300 IN A %s", r.Question[0].Name, ip.String()))
-		m.Answer = append(m.Answer, rr)
-	}
-
-	e.totalQueries.Add(1)
-	_ = w.WriteMsg(m)
-	elapsed := time.Since(startTime).Milliseconds()
-	e.notifyLog(strings.TrimSuffix(r.Question[0].Name, "."), false, r.Question[0].Qtype, elapsed, appName, ip.String(), "")
-	return true
-}
-
 // StartStandalone starts the engine in DNS-only standalone mode on 127.0.0.1:port
 // It bypasses TUN and directly serves incoming UDP/TCP DNS queries.
 func (e *Engine) StartStandalone(port int) error {

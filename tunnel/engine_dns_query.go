@@ -101,22 +101,6 @@ func (e *Engine) handleDNSQuery(queryInfo *DNSQueryInfo) {
 		return
 	}
 
-	// SafeSearch check
-	ssResult := e.safeSearch.Check(domain, queryInfo.QueryType)
-	if ssResult.Action == ActionRedirect {
-		if e.handleSafeSearchRedirect(queryInfo, ssResult.RedirectDomain, appName, startTime) {
-			return
-		}
-		// If redirect IP resolution failed, fall through to normal resolution
-	}
-
-	// YouTube restricted mode check
-	if isYT, ytDomain := e.safeSearch.CheckYouTube(domain, queryInfo.QueryType); isYT {
-		if e.handleSafeSearchRedirect(queryInfo, ytDomain, appName, startTime) {
-			return
-		}
-	}
-
 	// ── Early Return for Custom Rules Override ──
 	// Checks custom allow/block and whitelist rules in Kotlin BEFORE checking the fast-path Tries.
 	// 1 = Block Override, 0 = Allow Override, -1 = No Custom Rule
@@ -178,31 +162,6 @@ func (e *Engine) handleDNSQuery(queryInfo *DNSQueryInfo) {
 
 	// Forward to upstream DNS
 	e.handleForward(queryInfo, appName, startTime)
-}
-
-// handleSafeSearchRedirect handles a SafeSearch/YouTube redirect.
-func (e *Engine) handleSafeSearchRedirect(queryInfo *DNSQueryInfo, redirectDomain string, appName string, startTime time.Time) bool {
-	// Check cache first
-	ip := e.safeSearch.GetCachedIP(redirectDomain)
-	if ip == nil {
-		// Lazy resolve over the configured protocol
-		var err error
-		ip, err = e.lookupIP(redirectDomain)
-		if err != nil {
-			logf("SafeSearch resolve failed for %s: %v", redirectDomain, err)
-			return false
-		}
-		e.safeSearch.CacheIP(redirectDomain, ip)
-		logf("SafeSearch resolved: %s → %s", redirectDomain, ip.String())
-	}
-
-	response := BuildRedirectResponse(queryInfo, ip)
-	e.writeToTUN(response)
-	e.totalQueries.Add(1)
-
-	elapsed := time.Since(startTime).Milliseconds()
-	e.notifyLog(queryInfo.Domain, false, queryInfo.QueryType, elapsed, appName, ip.String(), "")
-	return true
 }
 
 // handleFirewallBlock handles a DNS query blocked by the per-app firewall.

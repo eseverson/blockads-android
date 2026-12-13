@@ -11,7 +11,6 @@ import (
 	"github.com/nqmgaming/blockads-tunnel/internal/proxy/trojan"
 	"github.com/nqmgaming/blockads-tunnel/internal/proxy/vless"
 	"github.com/nqmgaming/blockads-tunnel/internal/proxy/vmess"
-	"github.com/nqmgaming/blockads-tunnel/internal/safesearch"
 	"github.com/nqmgaming/blockads-tunnel/internal/scriptlet"
 	"github.com/nqmgaming/blockads-tunnel/internal/shadowsocks"
 	"github.com/nqmgaming/blockads-tunnel/internal/trie"
@@ -23,9 +22,6 @@ import (
 type BloomFilter = bloom.BloomFilter
 type BloomBuilder = bloom.BloomBuilder
 type MmapTrie = trie.MmapTrie
-type SafeSearch = safesearch.SafeSearch
-type SafeSearchResult = safesearch.SafeSearchResult
-type SafeSearchAction = safesearch.SafeSearchAction
 type ScriptletRule = scriptlet.Rule
 type scriptletStore = scriptlet.Store
 
@@ -53,9 +49,6 @@ type ResponseType = packet.ResponseType
 type packetPipe = packet.PacketPipe
 
 const (
-	ActionNone     = safesearch.ActionNone
-	ActionRedirect = safesearch.ActionRedirect
-
 	ProtocolPlain = internaldns.ProtocolPlain
 	ProtocolDoH   = internaldns.ProtocolDoH
 	ProtocolDoT   = internaldns.ProtocolDoT
@@ -79,7 +72,6 @@ var (
 	NewBloomBuilder     = bloom.NewBloomBuilder
 	LoadBloomFilter     = bloom.LoadBloomFilter
 	LoadMmapTrie        = trie.LoadMmapTrie
-	NewSafeSearch       = safesearch.NewSafeSearch
 	buildScriptletStore = scriptlet.BuildStore
 	parseScriptletRules = scriptlet.ParseRules
 	scriptletRuntimeJS  = scriptlet.RuntimeJS

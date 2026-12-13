@@ -1,5 +1,3 @@
-const ActionNone internal/safesearch.SafeSearchAction = 0
-const ActionRedirect internal/safesearch.SafeSearchAction = 1
 type AppResolver interface
 	method AppResolver.ResolveApp(sourcePort int, sourceIP []byte, destIP []byte, destPort int) string
 type AppUidResolver interface
@@ -121,7 +119,6 @@ type Engine struct
 	method Engine.SetQuanXConfig(content string) (int, error)
 	method Engine.SetRuleManifestJSON(jsonStr string) error
 	method Engine.SetRulesetConfig(content string) (int, error)
-	method Engine.SetSafeSearch(enabled bool)
 	method Engine.SetScriptletRules(content string)
 	method Engine.SetScriptletRulesFromFile(filePath string) error
 	method Engine.SetScriptletsRuntime(js string)
@@ -133,7 +130,6 @@ type Engine struct
 	method Engine.SetTries(adTriePathsCsv string, secTriePathsCsv string, adBloomPathsCsv string, secBloomPathsCsv string)
 	method Engine.SetUIDResolver(r UIDResolver)
 	method Engine.SetUseTcpStack(enabled bool)
-	method Engine.SetYouTubeRestricted(enabled bool)
 	method Engine.Start(fd int, protector SocketProtector, wgConfigJSON string)
 	method Engine.StartFull(fd int, protector SocketProtector)
 	method Engine.StartStackMitm(certDir string) string
@@ -180,7 +176,6 @@ func NewEngine() *Engine
 var NewMitmFilter func() *internal/mitm.MitmFilter
 var NewResolver func(protectFn func(fd int) bool) *internal/dns.Resolver
 func NewRouter() *Router
-var NewSafeSearch func() *internal/safesearch.SafeSearch
 func NewTcpIpStack() *TcpIpStack
 var NewWgOutbound func(tunDev github.com/amnezia-vpn/amneziawg-go/v3/tun.Device, ipcConfig string, protectFn func(fd int) bool) (*internal/wireguard.WgOutbound, error)
 type OutboundAdapter interface
@@ -273,18 +268,6 @@ type RulesetMatcher = internal/config.Matcher
 	method RulesetMatcher.Rules() []internal/config.Rule
 	method RulesetMatcher.RulesCount() int
 	method RulesetMatcher.SetGeoIPLookup(fn func(net.IP) string)
-type SafeSearch = internal/safesearch.SafeSearch
-	method SafeSearch.CacheIP(domain string, ip net.IP)
-	method SafeSearch.Check(domain string, queryType uint16) internal/safesearch.SafeSearchResult
-	method SafeSearch.CheckYouTube(domain string, queryType uint16) (bool, string)
-	method SafeSearch.ClearCache()
-	method SafeSearch.GetCachedIP(domain string) net.IP
-	method SafeSearch.SetEnabled(enabled bool)
-	method SafeSearch.SetYouTubeRestricted(enabled bool)
-type SafeSearchAction = internal/safesearch.SafeSearchAction
-type SafeSearchResult = internal/safesearch.SafeSearchResult
-	field SafeSearchResult.Action internal/safesearch.SafeSearchAction
-	field SafeSearchResult.RedirectDomain string
 type ScriptletRule = internal/scriptlet.Rule
 	field ScriptletRule.Domains []string
 	field ScriptletRule.Name string

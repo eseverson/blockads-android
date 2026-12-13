@@ -37,16 +37,6 @@ func (e *Engine) SetBlockResponseType(responseType string) {
 	e.responseType.Store(ParseResponseType(responseType))
 }
 
-// SetSafeSearch enables or disables SafeSearch enforcement.
-func (e *Engine) SetSafeSearch(enabled bool) {
-	e.safeSearch.SetEnabled(enabled)
-}
-
-// SetYouTubeRestricted enables or disables YouTube restricted mode.
-func (e *Engine) SetYouTubeRestricted(enabled bool) {
-	e.safeSearch.SetYouTubeRestricted(enabled)
-}
-
 // SetSplitDNSZones configures which domain zones should be resolved via the
 // WireGuard DNS server instead of the upstream DNS. Zones are comma-separated
 // suffixes (e.g., "internal,local,lan,corp"). The WireGuard DNS server is

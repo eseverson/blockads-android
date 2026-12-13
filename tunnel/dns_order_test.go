@@ -56,11 +56,6 @@ func blockedApp(e *Engine) {
 	e.SetFirewallChecker(&fakeFirewall{block: map[string]bool{"com.blocked": true}})
 }
 
-func cachedSafeSearch(e *Engine) {
-	e.SetSafeSearch(true)
-	e.safeSearch.CacheIP("forcesafesearch.google.com", net.IPv4(216, 239, 38, 120))
-}
-
 func checkParity(t *testing.T, scenarios []orderScenario) {
 	up := startUpstream(t, defaultUpstream)
 	for _, sc := range scenarios {
@@ -91,7 +86,6 @@ func TestDNSPathParity(t *testing.T) {
 		{"trie", "ads.example.com", func(e *Engine) { e.SetTries(adTrie, "", adBloom, "") }},
 		{"DoH bootstrap", "dns.google", func(e *Engine) { e.SetDoHBlocklist("dns.google") }},
 		{"firewall", "clean.example", blockedApp},
-		{"safesearch", "www.google.com", cachedSafeSearch},
 	})
 }
 
@@ -132,22 +126,14 @@ func TestBloomLoadFailureFallsBackToTrie(t *testing.T) {
 
 // The two paths apply the checks in different orders, and only the
 // standalone path consults DomainChecker.IsBlocked.
-//   - TUN: firewall, split DNS, DoH, SafeSearch, custom rules, tries.
-//   - standalone: DoH, firewall, custom rules, SafeSearch, tries, IsBlocked.
+//   - TUN: firewall, split DNS, DoH, custom rules, tries.
+//   - standalone: DoH, firewall, custom rules, tries, IsBlocked.
 func TestDNSPathParityKnownDivergence(t *testing.T) {
 	t.Skip("known bug: TUN and standalone DNS paths order their checks differently")
 	checkParity(t, []orderScenario{
 		{"DoH domain from firewalled app", "dns.google", func(e *Engine) {
 			e.SetDoHBlocklist("dns.google")
 			blockedApp(e)
-		}},
-		{"custom block vs safesearch", "www.google.com", func(e *Engine) {
-			cachedSafeSearch(e)
-			e.SetDomainChecker(&fakeChecker{custom: map[string]int{"www.google.com": 1}})
-		}},
-		{"custom allow vs safesearch", "www.google.com", func(e *Engine) {
-			cachedSafeSearch(e)
-			e.SetDomainChecker(&fakeChecker{custom: map[string]int{"www.google.com": 0}})
 		}},
 		{"IsBlocked fallback", "kotlin.example", func(e *Engine) {
 			e.SetDomainChecker(&fakeChecker{blocked: map[string]bool{"kotlin.example": true}})
@@ -162,8 +148,8 @@ func (blockEverything) IsBlocked(string) bool        { return true }
 func (blockEverything) GetBlockReason(string) string { return "" }
 func (blockEverything) HasCustomRule(string) int     { return 1 }
 
-// FuzzServeDNS feeds arbitrary wire messages through serveDNS on the block,
-// SafeSearch and local-asset paths (the ones that build answers with
+// FuzzServeDNS feeds arbitrary wire messages through serveDNS on the block
+// and local-asset paths (the ones that build answers with
 // dns.NewRR). The fake writer packs every reply like the real server does.
 func FuzzServeDNS(f *testing.F) {
 	for _, q := range []*dns.Msg{
@@ -186,12 +172,7 @@ func FuzzServeDNS(f *testing.F) {
 	nx := NewEngine()
 	nx.SetBlockResponseType("NXDOMAIN")
 	nx.SetDomainChecker(blockEverything{})
-	ss := NewEngine()
-	ss.SetSafeSearch(true)
-	ss.SetYouTubeRestricted(true)
-	ss.safeSearch.CacheIP("forcesafesearch.google.com", net.IPv4(216, 239, 38, 120))
-	ss.safeSearch.CacheIP("strict.bing.com", net.IPv4(204, 79, 197, 220))
-	ss.safeSearch.CacheIP("restrict.youtube.com", net.IPv4(216, 239, 38, 119))
+	bare := NewEngine()
 	// No resolver: anything not answered locally gets SERVFAIL.
 
 	f.Fuzz(func(t *testing.T, raw []byte) {
@@ -199,7 +180,7 @@ func FuzzServeDNS(f *testing.F) {
 		if err := m.Unpack(raw); err != nil {
 			return
 		}
-		for _, e := range []*Engine{block, nx, ss} {
+		for _, e := range []*Engine{block, nx, bare} {
 			w := &fakeWriter{remote: udpClient(1)}
 			e.ServeDNS(w, m.Copy())
 			if len(m.Question) > 0 && w.writes != 1 {

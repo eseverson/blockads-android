@@ -195,19 +195,6 @@ func (e *Engine) serveDNS(w dns.ResponseWriter, r *dns.Msg, appOverride string) 
 		}
 	}
 
-	// 2. SafeSearch / YouTube Check
-	ssResult := e.safeSearch.Check(domain, queryType)
-	if ssResult.Action == ActionRedirect {
-		if e.standaloneRedirect(w, r, ssResult.RedirectDomain, appName, startTime) {
-			return
-		}
-	}
-	if isYT, ytDomain := e.safeSearch.CheckYouTube(domain, queryType); isYT {
-		if e.standaloneRedirect(w, r, ytDomain, appName, startTime) {
-			return
-		}
-	}
-
 	// 3. Fast Native Go Tries (Security then Ads)
 	filters := e.acquireFilters()
 	matchedIDs := filters.match(domain, false)

@@ -232,8 +232,6 @@ func (e *Engine) stopAndUnlock() {
 	oldResolver := e.resolver
 	e.resolver = nil
 
-	e.safeSearch.ClearCache()
-
 	e.swapFilters(nil)
 
 	oldUdp := e.standaloneUdp

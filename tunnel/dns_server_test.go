@@ -116,29 +116,6 @@ func TestServeDNSPipeline(t *testing.T) {
 				e.SetDomainChecker(&fakeChecker{blocked: map[string]bool{"kotlin.example": true}, reason: map[string]string{"kotlin.example": "easylist"}})
 			},
 			wantIPs: "0.0.0.0", wantLog: true, wantBlocked: true, wantBy: "easylist", wantApp: "RootProxy"},
-		{name: "safesearch cached A", domain: "www.google.com", qtype: dns.TypeA,
-			setup: func(e *Engine) {
-				e.SetSafeSearch(true)
-				e.safeSearch.CacheIP("forcesafesearch.google.com", net.IPv4(216, 239, 38, 120))
-			},
-			wantIPs: "216.239.38.120", wantLog: true, wantApp: "RootProxy", wantResolved: "216.239.38.120"},
-		{name: "safesearch lazy resolve", domain: "www.bing.com", qtype: dns.TypeA,
-			setup:   func(e *Engine) { e.SetSafeSearch(true) },
-			wantIPs: "192.0.2.1", wantLog: true, wantApp: "RootProxy", wantResolved: "192.0.2.1"},
-		{name: "safesearch resolve failure forwards", domain: "www.google.com", qtype: dns.TypeA,
-			setup:    func(e *Engine) { e.SetSafeSearch(true) },
-			upstream: noAFor("forcesafesearch.google.com"),
-			wantIPs:  "192.0.2.1", wantLog: true, wantApp: "RootProxy"},
-		{name: "youtube cached", domain: "www.youtube.com", qtype: dns.TypeA,
-			setup: func(e *Engine) {
-				e.SetYouTubeRestricted(true)
-				e.safeSearch.CacheIP("restrict.youtube.com", net.IPv4(216, 239, 38, 119))
-			},
-			wantIPs: "216.239.38.119", wantLog: true, wantApp: "RootProxy", wantResolved: "216.239.38.119"},
-		{name: "youtube resolve failure forwards", domain: "www.youtube.com", qtype: dns.TypeA,
-			setup:    func(e *Engine) { e.SetYouTubeRestricted(true) },
-			upstream: noAFor("restrict.youtube.com"),
-			wantIPs:  "192.0.2.1", wantLog: true, wantApp: "RootProxy"},
 		{name: "upstream block", domain: "clean.example", qtype: dns.TypeA, upstream: answerWith("A 0.0.0.0"),
 			wantIPs: "0.0.0.0", wantLog: true, wantBlocked: true, wantBy: "upstream_dns", wantApp: "RootProxy"},
 		{name: "resolver failure SERVFAIL", domain: "clean.example", qtype: dns.TypeA,
@@ -237,13 +214,6 @@ func TestServeDNSEdgeCases(t *testing.T) {
 	e.ServeDNS(w, msgFor("clean.example", dns.TypeA))
 	if w.msg == nil || w.msg.Rcode != dns.RcodeServerFailure {
 		t.Errorf("no resolver reply = %v, want SERVFAIL", w.msg)
-	}
-	// ... and SafeSearch can't lazily resolve either, so it forwards (and fails).
-	e.SetSafeSearch(true)
-	w = &fakeWriter{remote: udpClient(1)}
-	e.ServeDNS(w, msgFor("www.google.com", dns.TypeA))
-	if w.msg == nil || w.msg.Rcode != dns.RcodeServerFailure {
-		t.Errorf("no resolver SafeSearch reply = %v, want SERVFAIL", w.msg)
 	}
 }
 
@@ -375,15 +345,16 @@ func TestLookupIPNoPublicPlaintextFallback(t *testing.T) {
 	}
 }
 
-// The standalone SafeSearch redirect lookup must also stay on the encrypted
-// transport.
-func TestStandaloneSafeSearchRedirectStaysEncrypted(t *testing.T) {
+// With encrypted DNS configured, lookupIP (the engine-internal resolve the MITM
+// proxy uses) must use that transport, not plaintext UDP to the primary server.
+func TestLookupIPStaysEncrypted(t *testing.T) {
 	up := startUpstream(t, defaultUpstream)
 	e, _ := newServeEngine(t, up.addr)
-	e.SetSafeSearch(true)
 	e.resolver.Configure(ProtocolDoH, up.addr, "", "https://"+deadUpstream+"/dns-query")
 
-	e.serveDNS(&fakeWriter{remote: udpClient(1)}, msgFor("www.google.com", dns.TypeA), "")
+	if _, err := e.lookupIP("clean.example"); err == nil {
+		t.Error("lookupIP succeeded through a dead DoH endpoint")
+	}
 	if n := up.count.Load(); n != 0 {
 		t.Errorf("plaintext upstream got %d queries, want 0", n)
 	}

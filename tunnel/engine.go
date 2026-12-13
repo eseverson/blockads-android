@@ -2,8 +2,7 @@
 //
 // This package is designed to be compiled with gomobile bind and used from
 // Android Kotlin code. It handles TUN packet processing, DNS query forwarding
-// (Plain/DoH/DoT/DoQ), domain blocking, SafeSearch enforcement, and
-// YouTube restricted mode.
+// (Plain/DoH/DoT/DoQ), and domain blocking.
 //
 // The exported API uses only gomobile-compatible types (string, []byte, int, bool).
 package tunnel
@@ -85,7 +84,6 @@ type Engine struct {
 	responseType    hook[ResponseType]
 	logCallback     hook[LogCallback]
 	resolver        *Resolver
-	safeSearch      *SafeSearch
 	domainChecker   hook[DomainChecker]
 	firewallChecker hook[FirewallChecker]
 	appResolver     hook[AppResolver]
@@ -208,8 +206,7 @@ type Stats struct {
 func NewEngine() *Engine {
 	router := NewRouter()
 	e := &Engine{
-		safeSearch: NewSafeSearch(),
-		router:     router,
+		router: router,
 	}
 	e.interceptor = NewDnsInterceptor(e, router)
 	return e

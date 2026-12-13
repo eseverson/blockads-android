@@ -18,19 +18,6 @@ func defaultUpstream(r *dns.Msg) *dns.Msg {
 	return answerWith("A 192.0.2.1")(r)
 }
 
-// noAFor answers name with no records and everything else like
-// defaultUpstream, so a redirect lookup for name fails while forwarding works.
-func noAFor(name string) func(*dns.Msg) *dns.Msg {
-	return func(r *dns.Msg) *dns.Msg {
-		if r.Question[0].Name == dns.Fqdn(name) {
-			m := new(dns.Msg)
-			m.SetReply(r)
-			return m
-		}
-		return defaultUpstream(r)
-	}
-}
-
 type pipelineCase struct {
 	name     string
 	domain   string
@@ -150,35 +137,6 @@ func TestHandleDNSQueryPipeline(t *testing.T) {
 			wantRcode: dns.RcodeServerFailure, wantLog: true},
 		{name: "local asset host", domain: LocalAssetHost, qtype: dns.TypeA,
 			wantIPs: "64.29.17.100"},
-		{name: "safesearch cached redirect", domain: "www.google.com", qtype: dns.TypeA,
-			setup: func(t *testing.T, h *tunHarness, _ *upstream) {
-				h.e.SetSafeSearch(true)
-				h.e.safeSearch.CacheIP("forcesafesearch.google.com", net.IPv4(216, 239, 38, 120))
-			},
-			wantIPs: "216.239.38.120", wantLog: true, wantResolved: "216.239.38.120"},
-		{name: "safesearch lazy resolve via primary", domain: "www.bing.com", qtype: dns.TypeA,
-			setup:   func(t *testing.T, h *tunHarness, _ *upstream) { h.e.SetSafeSearch(true) },
-			wantIPs: "192.0.2.1", wantLog: true, wantResolved: "192.0.2.1", wantUpstream: 1},
-		{name: "safesearch AAAA redirect is empty", domain: "www.google.com", qtype: dns.TypeAAAA,
-			setup: func(t *testing.T, h *tunHarness, _ *upstream) {
-				h.e.SetSafeSearch(true)
-				h.e.safeSearch.CacheIP("forcesafesearch.google.com", net.IPv4(216, 239, 38, 120))
-			},
-			wantLog: true, wantResolved: "216.239.38.120"},
-		{name: "safesearch resolve failure falls through to forward", domain: "www.google.com", qtype: dns.TypeA,
-			setup:    func(t *testing.T, h *tunHarness, _ *upstream) { h.e.SetSafeSearch(true) },
-			upstream: noAFor("forcesafesearch.google.com"),
-			wantIPs:  "192.0.2.1", wantLog: true, wantUpstream: 2},
-		{name: "youtube restricted redirect", domain: "m.youtube.com", qtype: dns.TypeA,
-			setup: func(t *testing.T, h *tunHarness, _ *upstream) {
-				h.e.SetYouTubeRestricted(true)
-				h.e.safeSearch.CacheIP("restrict.youtube.com", net.IPv4(216, 239, 38, 120))
-			},
-			wantIPs: "216.239.38.120", wantLog: true, wantResolved: "216.239.38.120"},
-		{name: "youtube resolve failure falls through", domain: "m.youtube.com", qtype: dns.TypeA,
-			setup:    func(t *testing.T, h *tunHarness, _ *upstream) { h.e.SetYouTubeRestricted(true) },
-			upstream: noAFor("restrict.youtube.com"),
-			wantIPs:  "192.0.2.1", wantLog: true, wantUpstream: 2},
 	}
 
 	for _, tc := range cases {
@@ -228,21 +186,6 @@ func TestHandleDNSQueryPipeline(t *testing.T) {
 	}
 }
 
-// With encrypted DNS configured, the SafeSearch redirect lookup must use that
-// transport, not plaintext UDP to the primary server.
-func TestSafeSearchRedirectStaysEncrypted(t *testing.T) {
-	up := startUpstream(t, defaultUpstream)
-	h := newTunHarness(t, up.addr)
-	h.e.SetSafeSearch(true)
-	h.e.resolver.Configure(ProtocolDoH, up.addr, "", "https://"+deadUpstream+"/dns-query")
-
-	h.e.handleDNSQuery(queryInfo(t, "www.google.com", dns.TypeA))
-	h.mustRead(t)
-	if n := up.count.Load(); n != 0 {
-		t.Errorf("plaintext upstream got %d queries, want 0", n)
-	}
-}
-
 func TestHandleDNSQueryStats(t *testing.T) {
 	up := startUpstream(t, defaultUpstream)
 	h := newTunHarness(t, up.addr)
@@ -282,12 +225,6 @@ func TestHandleDNSQueryDropsWhenStoppedOrNoResolver(t *testing.T) {
 	h.e.handleDNSQuery(queryInfo(t, "clean.example", dns.TypeA))
 	if m := h.read(t, 100*time.Millisecond); m != nil {
 		t.Errorf("engine without resolver answered: %v", m)
-	}
-	// Without a resolver SafeSearch can't resolve and falls through too.
-	h.e.SetSafeSearch(true)
-	h.e.handleDNSQuery(queryInfo(t, "www.google.com", dns.TypeA))
-	if m := h.read(t, 100*time.Millisecond); m != nil {
-		t.Errorf("engine without resolver answered SafeSearch: %v", m)
 	}
 	if up.count.Load() != 0 {
 		t.Errorf("upstream saw %d queries, want 0", up.count.Load())
