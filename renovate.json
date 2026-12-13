@@ -1,22 +1,35 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "Self-contained so it also resolves on the public GitHub mirror; mirrors the shared me/ci preset's rules that apply to a Gradle + Go repo.",
-  "extends": ["config:recommended", ":dependencyDashboard"],
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard"
+  ],
   "timezone": "America/Los_Angeles",
-  "labels": ["dependencies"],
-  "postUpdateOptions": ["gomodTidy"],
+  "labels": [
+    "dependencies"
+  ],
+  "postUpdateOptions": [
+    "gomodTidy"
+  ],
   "constraints": {
     "java": "21",
     "go": "1.26"
   },
   "ignoreDeps": [
     "gvisor.dev/gvisor",
-    "github.com/xjasonlyu/tun2socks/v2"
+    "github.com/xjasonlyu/tun2socks/v2",
+    "java"
   ],
   "packageRules": [
     {
       "description": "Batch all non-major updates into one reviewable PR.",
-      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "pin",
+        "digest"
+      ],
       "groupName": "non-major dependencies",
       "groupSlug": "non-major"
     }
