@@ -3,25 +3,25 @@ module github.com/nqmgaming/blockads-tunnel
 go 1.26.1
 
 require (
-	github.com/amnezia-vpn/amneziawg-go/v3 v3.1.20260828
-	github.com/apernet/hysteria/core/v2 v2.13.0
-	github.com/apernet/hysteria/extras/v2 v2.13.0
-	github.com/apernet/quic-go v0.63.1-0.20261004180939-a10df75c260c
+	github.com/amnezia-vpn/amneziawg-go/v3 v3.1.20261116
+	github.com/apernet/hysteria/core/v2 v2.14.0
+	github.com/apernet/hysteria/extras/v2 v2.14.0
+	github.com/apernet/quic-go v0.65.0
 	github.com/cloudflare/odoh-go v1.0.0
-	github.com/gofrs/uuid/v5 v5.3.2
+	github.com/gofrs/uuid/v5 v5.5.1
 	github.com/gorilla/websocket v1.5.3
 	github.com/jedisct1/go-dnsstamps v0.0.0-20260518121737-6579dc73e4a2
-	github.com/miekg/dns v1.1.72
+	github.com/miekg/dns v1.1.74
 	github.com/refraction-networking/utls v1.8.2
-	github.com/sagernet/gomobile v0.1.12
-	github.com/sagernet/sing v0.7.8-0.20250909124511-ab3827767cea
+	github.com/sagernet/gomobile v0.1.13
+	github.com/sagernet/sing v0.9.6
 	github.com/sagernet/sing-shadowsocks v0.2.9
 	github.com/sagernet/sing-vmess v0.2.8
 	github.com/xjasonlyu/tun2socks/v2 v2.6.0
-	golang.org/x/crypto v0.57.0
-	golang.org/x/mobile v0.0.0-20240520174638-fa72addaaa1b
-	golang.org/x/net v0.58.0
-	golang.org/x/sys v0.48.0
+	golang.org/x/crypto v0.61.0
+	golang.org/x/mobile v0.0.0-20261210021432-8278c22f72ca
+	golang.org/x/net v0.65.0
+	golang.org/x/sys v0.51.0
 	gvisor.dev/gvisor v0.0.0-20250606233247-e3c4c4cad86f
 )
 
