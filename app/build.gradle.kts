@@ -115,6 +115,12 @@ android {
             // A non-UTC, half-hour zone so local-vs-UTC date bugs fail on UTC CI runners too.
             it.environment("TZ", "Asia/Kolkata")
             it.systemProperty("user.timezone", "Asia/Kolkata")
+            // Fetch Robolectric's android-all runtime jars from Google's Maven Central mirror: repo1.maven.org rate-limits
+            // (429) the 213MB SDK 36 jar for our IP, which fails every Robolectric test class.
+            it.systemProperty(
+                "robolectric.dependency.repo.url",
+                "https://maven-central.storage-download.googleapis.com/maven2",
+            )
         }
     }
 
